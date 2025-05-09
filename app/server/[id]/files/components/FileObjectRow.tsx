@@ -279,19 +279,19 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
           )}
         </div>
 
-        {/* Extremely aggressive file name truncation */}
-        <div className="flex-1 max-w-[50px] xs:max-w-[100px] sm:max-w-[150px] md:max-w-[200px] lg:max-w-none truncate">
+        {/* File name with proper truncation */}
+        <div className="flex-1 truncate">
           {isParentDir ? 'Parent Directory' : file.name}
         </div>
 
         {file.isFile && (
-          <div className="w-16 flex-none text-right mr-2 hidden sm:block whitespace-nowrap">
+          <div className="w-1/6 text-right mr-4 hidden sm:block whitespace-nowrap">
             {formatFileSize(file.size)}
           </div>
         )}
 
         {!isParentDir && (
-          <div className="w-24 flex-none text-right mr-2 hidden md:block whitespace-nowrap" title={file.modifiedAt.toString()}>
+          <div className="w-1/5 text-right mr-4 hidden md:block whitespace-nowrap" title={file.modifiedAt.toString()}>
             {Math.abs(differenceInHours(file.modifiedAt, new Date())) > 48
               ? format(file.modifiedAt, 'MMM do, yyyy h:mma')
               : formatDistanceToNow(file.modifiedAt, { addSuffix: true })}
@@ -319,7 +319,7 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
   if (isParentDir) {
     return (
       <div
-        className="flex items-center w-full max-w-full border-b last:border-b-0 hover:bg-gray-50 cursor-pointer overflow-hidden"
+        className="flex items-center w-full border-b last:border-b-0 hover:bg-gray-50 cursor-pointer overflow-hidden"
         data-name={file.name}
       >
         {fileRowContent}

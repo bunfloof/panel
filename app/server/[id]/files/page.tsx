@@ -142,7 +142,7 @@ export default function FilesPage() {
   return (
     <div className="container mx-auto py-6">
       <div className="bg-white rounded-lg shadow">
-        <div className="p-6">
+
           <h2 className="text-2xl font-bold mb-6">File Manager</h2>
 
           <div className="flex flex-wrap-reverse md:flex-nowrap mb-4">
@@ -238,7 +238,7 @@ export default function FilesPage() {
               </div>
             )}
           </div>
-        </div>
+
       </div>
     </div>
   )
