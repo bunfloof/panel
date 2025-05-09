@@ -1,0 +1,159 @@
+'use client'
+
+import { useState } from 'react'
+import { useParams } from 'next/navigation'
+import { join } from 'path'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { createDirectory } from '@/api/server/files'
+import { useFilesStore } from '@/stores/filesStore'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Code } from '@/components/ui/code'
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import * as z from 'zod'
+
+interface NewDirectoryButtonProps {
+  className?: string
+  onComplete?: () => void
+}
+
+export default function NewDirectoryButton({
+  className,
+  onComplete,
+}: NewDirectoryButtonProps) {
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const params = useParams<{ id: string }>()
+  const serverId = params.id
+
+  const { directory } = useFilesStore()
+
+  // Set up form validation
+  const formSchema = z.object({
+    directoryName: z.string().min(1, 'Directory name is required'),
+  })
+
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      directoryName: '',
+    },
+  })
+
+  const onSubmit = async (values: z.infer<typeof formSchema>) => {
+    setIsSubmitting(true)
+    setError(null)
+
+    try {
+      await createDirectory(serverId, directory, values.directoryName)
+
+      // Reset and close
+      form.reset()
+      setIsDialogOpen(false)
+
+      // Trigger refresh callback instead of page reload
+      if (onComplete) {
+        onComplete()
+      }
+    } catch (error) {
+      console.error('Failed to create directory:', error)
+      setError('Failed to create directory. Please try again.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <>
+      <Button
+        variant="outline"
+        onClick={() => setIsDialogOpen(true)}
+        className={className}
+      >
+        Create Directory
+      </Button>
+
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create Directory</DialogTitle>
+          </DialogHeader>
+
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              {error && (
+                <Alert variant="destructive" className="mb-4">
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
+
+              <FormField
+                control={form.control}
+                name="directoryName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Name</FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        placeholder="Enter directory name"
+                        autoFocus
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="text-sm text-muted-foreground">
+                <span>This directory will be created as </span>
+                <Code>
+                  /home/container/
+                  <span className="text-blue-500">
+                    {join(directory, form.watch('directoryName')).replace(
+                      /^(\.\.\/|\/)+/,
+                      ''
+                    )}
+                  </span>
+                </Code>
+              </div>
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsDialogOpen(false)}
+                  disabled={isSubmitting}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? 'Creating...' : 'Create'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
