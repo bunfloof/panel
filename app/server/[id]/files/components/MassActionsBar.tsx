@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useParams } from 'next/navigation'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import {
   Dialog,
   DialogContent,
@@ -14,7 +15,7 @@ import {
 import { useFilesStore } from '@/stores/filesStore'
 import { compressFiles, deleteFiles } from '@/api/server/files'
 import { Transition } from '@headlessui/react'
-import RenameFileModal from './RenameFileModal'
+import MoveFileModal from './MoveFileModal'
 
 type ActionType = 'delete' | 'move' | 'update'
 
@@ -89,9 +90,9 @@ export default function MassActionsBar({
       {/* Loading overlay */}
       {loading && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded-lg shadow-lg text-center">
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-500 mx-auto mb-4"></div>
-            <p className="text-gray-700">{loadingMessage}</p>
+          <div className="rounded-lg text-center">
+            <Spinner size="lg" className="mx-auto mb-4 text-neutral-300" />
+            <p className="text-neutral-300">{loadingMessage}</p>
           </div>
         </div>
       )}
@@ -138,11 +139,10 @@ export default function MassActionsBar({
 
       {/* Move files modal */}
       {showMoveModal && (
-        <RenameFileModal
+        <MoveFileModal
           open={showMoveModal}
           onOpenChange={setShowMoveModal}
           files={selectedFiles}
-          useMoveTerminology
           onComplete={() => {
             if (onActionComplete) {
               onActionComplete('move', selectedFiles)
@@ -161,23 +161,27 @@ export default function MassActionsBar({
           leave="transition ease-in duration-150"
           leaveFrom="opacity-100 translate-y-0"
           leaveTo="opacity-0 translate-y-4"
-          className="pointer-events-auto mb-6"
         >
-          <div className="flex items-center space-x-3 bg-black/80 backdrop-blur-sm rounded-lg p-4 shadow-lg">
-            <Button variant="secondary" onClick={() => setShowMoveModal(true)}>
-              Move
-            </Button>
+          <div className="pointer-events-auto mb-6">
+            <div className="flex items-center space-x-3 bg-black/80 backdrop-blur-sm rounded-lg p-4 shadow-lg">
+              <Button
+                variant="secondary"
+                onClick={() => setShowMoveModal(true)}
+              >
+                Move
+              </Button>
 
-            <Button variant="secondary" onClick={handleArchive}>
-              Archive
-            </Button>
+              <Button variant="secondary" onClick={handleArchive}>
+                Archive
+              </Button>
 
-            <Button
-              variant="destructive"
-              onClick={() => setShowConfirmDelete(true)}
-            >
-              Delete
-            </Button>
+              <Button
+                variant="destructive"
+                onClick={() => setShowConfirmDelete(true)}
+              >
+                Delete
+              </Button>
+            </div>
           </div>
         </Transition>
       </div>

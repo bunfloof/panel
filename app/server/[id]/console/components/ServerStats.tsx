@@ -1,235 +1,466 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useServerStore } from '@/stores/serverStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Tooltip as ChartTooltip,
+  Filler,
+  Legend,
+} from 'chart.js'
+import { Line } from 'react-chartjs-2'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
+import { ArrowDown, ArrowUp } from 'lucide-react'
+import StreamingPlugin from '@robloche/chartjs-plugin-streaming'
+import 'chartjs-adapter-date-fns'
 
-interface ServerResourceStats {
-  memory: {
-    current: number
-    max: number
+// Register Chart.js components
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  ChartTooltip,
+  Filler,
+  Legend,
+  StreamingPlugin
+)
+
+// Format bytes like Pterodactyl
+const bytesToString = (bytes: number) => {
+  // Log the value (for debugging)
+  console.log('Formatting bytes value:', bytes, typeof bytes)
+
+  // Handle all possible invalid cases
+  if (bytes === undefined || bytes === null || isNaN(bytes) || bytes <= 0) {
+    return '0 Bytes'
   }
-  cpu: {
-    current: number
-    max: number
+
+  const k = 1024
+  const sizes = ['Bytes', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB']
+  const i = Math.floor(Math.log(bytes) / Math.log(k))
+
+  // Safety check to avoid any NaN or infinity
+  if (!isFinite(i) || i < 0 || i >= sizes.length) {
+    return '0 Bytes'
   }
-  disk: {
-    current: number
-    max: number
-  }
-  uptime: number
-  state: string
+
+  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(0))} ${sizes[i]}`
+}
+
+// Format time
+const formatTime = (date: Date) => {
+  return date.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
 }
 
 export default function ServerStats() {
-  const { status, isConnected } = useServerStore()
+  const { server, status, isConnected } = useServerStore()
   const { addListener, removeListener } = useWebSocketStore()
+  const memoryLimit = server?.limits?.memory || 1000
+  const cpuLimit = server?.limits?.cpu || 100
+  const previous = useRef<Record<'rx' | 'tx', number>>({ rx: -1, tx: -1 })
 
-  const [stats, setStats] = useState<ServerResourceStats>({
-    memory: { current: 0, max: 0 },
-    cpu: { current: 0, max: 100 }, // Set a default max of 100%
-    disk: { current: 0, max: 0 },
-    uptime: 0,
-    state: 'offline',
+  // Refs to store chart data that persists through re-renders and state changes
+  const cpuDataRef = useRef<any[]>([])
+  const memoryDataRef = useRef<any[]>([])
+  const networkInDataRef = useRef<any[]>([])
+  const networkOutDataRef = useRef<any[]>([])
+
+  // Latest stats values
+  const latestStats = useRef({
+    cpu: 0,
+    memory: 0,
+    rxRate: 0,
+    txRate: 0,
   })
 
-  useEffect(() => {
-    console.log('[DEBUG] Setting up stats listener, connected:', isConnected)
+  // Simple check if the server is truly offline (not starting or stopping)
+  const isOffline = status === 'offline' || !isConnected
 
-    // Listen for stats updates
-    const handleStats = (args: any) => {
-      console.log('[DEBUG] Received stats data:', args)
+  // Common chart datasets - pull data from refs
+  const cpuData: any = {
+    datasets: [
+      {
+        fill: true,
+        label: 'CPU',
+        data: cpuDataRef.current,
+        borderColor: '#10B981', // tailwind: green-500
+        backgroundColor: 'rgba(16, 185, 129, 0.5)', // tailwind: green-500 with opacity
+      },
+    ],
+  }
+
+  const memoryData: any = {
+    datasets: [
+      {
+        fill: true,
+        label: 'Memory',
+        data: memoryDataRef.current,
+        borderColor: '#3B82F6', // tailwind: blue-500
+        backgroundColor: 'rgba(59, 130, 246, 0.5)', // tailwind: blue-500 with opacity
+      },
+    ],
+  }
+
+  const networkData: any = {
+    datasets: [
+      {
+        fill: true,
+        label: 'Network In',
+        data: networkInDataRef.current,
+        borderColor: '#FBBF24', // tailwind: yellow-400
+        backgroundColor: 'rgba(251, 191, 36, 0.5)', // tailwind: yellow-400 with opacity
+      },
+      {
+        fill: true,
+        label: 'Network Out',
+        data: networkOutDataRef.current,
+        borderColor: '#3B82F6', // tailwind: blue-500
+        backgroundColor: 'rgba(59, 130, 246, 0.5)', // tailwind: blue-500 with opacity
+      },
+    ],
+  }
+
+  // Special effect to clear data when server truly goes offline
+  useEffect(() => {
+    if (status === 'offline') {
+      // Only clear the data when the server is actually offline
+      // This preserves data during starting->running and running->stopping transitions
+      cpuDataRef.current = []
+      memoryDataRef.current = []
+      networkInDataRef.current = []
+      networkOutDataRef.current = []
+    }
+  }, [status === 'offline']) // Only run when offline state changes
+
+  // WebSocket listener setup
+  useEffect(() => {
+    const handleStats = (data: any) => {
+      // Only process stats if server is not offline
+      if (isOffline) return
 
       try {
-        // Check if args exists and has at least one element
-        if (!args || !Array.isArray(args) || args.length === 0) {
-          console.log('[DEBUG] Invalid stats data format - empty args')
+        // Parse the data
+        let values
+        try {
+          values = typeof data[0] === 'string' ? JSON.parse(data[0]) : data[0]
+        } catch (e) {
+          console.error('Failed to parse stats data:', e)
           return
         }
 
-        // We need to parse the JSON string from the first element of args
-        let statsData
+        // Network calculations
+        const rxRate =
+          previous.current.rx < 0
+            ? 0
+            : Math.max(0, values.network.rx_bytes - previous.current.rx)
+        const txRate =
+          previous.current.tx < 0
+            ? 0
+            : Math.max(0, values.network.tx_bytes - previous.current.tx)
 
-        // Handle different formats that might be returned
-        if (typeof args[0] === 'string') {
-          // The server sends a JSON string as the first argument
-          try {
-            statsData = JSON.parse(args[0])
-            console.log('[DEBUG] Successfully parsed stats data:', statsData)
-          } catch (err) {
-            console.error('[DEBUG] Error parsing stats JSON:', err)
-            return
-          }
-        } else if (typeof args[0] === 'object') {
-          // The server directly sends an object
-          statsData = args[0]
-        } else {
-          console.log('[DEBUG] Unexpected stats data format:', typeof args[0])
-          return
+        // Update latest stats ref (used by the streaming charts)
+        latestStats.current = {
+          cpu: values.cpu_absolute,
+          memory: Math.floor(values.memory_bytes / 1024 / 1024),
+          rxRate,
+          txRate,
         }
 
-        // Now use the parsed data
-        if (statsData) {
-          setStats({
-            memory: {
-              current: statsData.memory_bytes || 0,
-              max: statsData.memory_limit_bytes || 0,
-            },
-            cpu: {
-              current: statsData.cpu_absolute || 0,
-              max: 100, // CPU is typically a percentage, max is 100
-            },
-            disk: {
-              current: statsData.disk_bytes || 0,
-              max: statsData.disk_limit_bytes || statsData.disk_bytes * 2 || 1, // If no limit is provided, assume 2x the current
-            },
-            uptime: statsData.uptime || 0,
-            state: statsData.state || 'unknown',
-          })
+        // Update previous network values
+        previous.current = {
+          rx: values.network.rx_bytes,
+          tx: values.network.tx_bytes,
         }
       } catch (error) {
-        console.error('[DEBUG] Error processing stats data:', error)
+        console.error('Error processing stats data:', error)
       }
     }
 
-    // Register listener for both 'stats' and 'stat' events
+    // Register listener regardless of server status
     addListener('stats', handleStats)
-    addListener('stat', handleStats) // Some implementations use singular
 
     // Cleanup
     return () => {
       removeListener('stats', handleStats)
-      removeListener('stat', handleStats)
     }
-  }, [addListener, removeListener, isConnected])
+  }, [addListener, removeListener, isOffline])
 
-  // Format values for display
-  const formatBytes = (bytes: number) => {
-    if (bytes === 0) return '0 B'
-    const k = 1024
-    const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
-    const i = Math.floor(Math.log(bytes) / Math.log(k))
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+  // Chart options - all use the same basic onRefresh that checks isOffline
+  const createOnRefresh = (chartUpdateFn: (chart: any) => void) => {
+    return (chart: any) => {
+      if (isOffline) return // Don't add data if offline
+      chartUpdateFn(chart)
+    }
   }
 
-  const formatUptime = (seconds: number) => {
-    if (seconds === 0) return 'Server Offline'
-
-    const days = Math.floor(seconds / 86400)
-    const hours = Math.floor((seconds % 86400) / 3600)
-    const minutes = Math.floor((seconds % 3600) / 60)
-
-    let result = ''
-    if (days > 0) result += days + 'd '
-    if (hours > 0) result += hours + 'h '
-    if (minutes > 0) result += minutes + 'm '
-    if (result === '') result = 'Just started'
-
-    return result.trim()
+  // Chart options
+  const cpuOptions: any = {
+    responsive: true,
+    maintainAspectRatio: true,
+    aspectRatio: 2,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        enabled: true,
+        mode: 'index',
+        intersect: false,
+        backgroundColor: 'rgba(31, 41, 55, 0.8)',
+        callbacks: {
+          title: (context: any) => formatTime(new Date(context[0].parsed.x)),
+          label: (context: any) => `CPU: ${context.parsed.y.toFixed(2)}%`,
+        },
+      },
+    },
+    scales: {
+      x: {
+        type: 'realtime',
+        realtime: {
+          duration: 20000, // Display 20 seconds of data
+          refresh: 1000, // Update every 1000ms
+          delay: 1000, // Slight delay to ensure smooth animation
+          frameRate: 30, // Higher frame rate for smoother animation
+          pause: false, // Don't pause when chart is hovered
+          onRefresh: createOnRefresh((chart) => {
+            // Add directly to our persistent ref
+            cpuDataRef.current.push({
+              x: Date.now(),
+              y: latestStats.current.cpu,
+            })
+          }),
+        },
+        grid: { display: false },
+        ticks: { display: false },
+      },
+      y: {
+        max: cpuLimit,
+        min: 0,
+        grid: {
+          display: true,
+          color: '#9CA3AF',
+          lineWidth: 1,
+        },
+        ticks: {
+          display: true,
+          count: 3,
+          color: '#E5E7EB',
+          callback: (value: any) =>
+            value === 0 ? '0.00%' : `${value.toFixed(2)}%`,
+        },
+      },
+    },
+    elements: {
+      point: { radius: 0 },
+      line: { tension: 0.3, borderWidth: 2 },
+    },
   }
 
-  // Server status should be based on stats.state
-  const serverOffline =
-    (stats.state !== 'running' && stats.state !== 'starting') || !isConnected
+  const memoryOptions: any = {
+    responsive: true,
+    maintainAspectRatio: true,
+    aspectRatio: 2,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        enabled: true,
+        mode: 'index',
+        intersect: false,
+        backgroundColor: 'rgba(31, 41, 55, 0.8)',
+        callbacks: {
+          title: (context: any) => formatTime(new Date(context[0].parsed.x)),
+          label: (context: any) => `Memory: ${context.parsed.y.toFixed(0)} MiB`,
+        },
+      },
+    },
+    scales: {
+      x: {
+        type: 'realtime',
+        realtime: {
+          duration: 20000,
+          refresh: 1000,
+          delay: 1000,
+          frameRate: 30,
+          pause: false,
+          onRefresh: createOnRefresh((chart) => {
+            // Add directly to our persistent ref
+            memoryDataRef.current.push({
+              x: Date.now(),
+              y: latestStats.current.memory,
+            })
+          }),
+        },
+        grid: { display: false },
+        ticks: { display: false },
+      },
+      y: {
+        suggestedMax: memoryLimit,
+        min: 0,
+        grid: {
+          display: true,
+          color: '#9CA3AF',
+          lineWidth: 1,
+        },
+        ticks: {
+          display: true,
+          count: 3,
+          color: '#E5E7EB',
+          callback: (value: any) => `${value} MiB`,
+        },
+      },
+    },
+    elements: {
+      point: { radius: 0 },
+      line: { tension: 0.3, borderWidth: 2 },
+    },
+  }
+
+  const networkOptions: any = {
+    responsive: true,
+    maintainAspectRatio: true,
+    aspectRatio: 2,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        enabled: true,
+        mode: 'index',
+        intersect: false,
+        backgroundColor: 'rgba(31, 41, 55, 0.8)',
+        callbacks: {
+          title: (context: any) => formatTime(new Date(context[0].parsed.x)),
+          label: (context: any) => {
+            const label = context.dataset.label || ''
+            return `${label}: ${bytesToString(context.parsed.y)}`
+          },
+        },
+      },
+    },
+    scales: {
+      x: {
+        type: 'realtime',
+        realtime: {
+          duration: 20000,
+          refresh: 1000,
+          delay: 1000,
+          frameRate: 30,
+          pause: false,
+          onRefresh: createOnRefresh((chart) => {
+            // Add directly to our persistent refs
+            networkInDataRef.current.push({
+              x: Date.now(),
+              y: latestStats.current.rxRate,
+            })
+            networkOutDataRef.current.push({
+              x: Date.now(),
+              y: latestStats.current.txRate,
+            })
+          }),
+        },
+        grid: { display: false },
+        ticks: { display: false },
+      },
+      y: {
+        min: 0,
+        grid: {
+          display: true,
+          color: '#9CA3AF',
+          lineWidth: 1,
+        },
+        ticks: {
+          display: true,
+          count: 3,
+          color: '#E5E7EB',
+          callback: (value: any) => {
+            // Ensure we always return "0 Bytes" for anything that's not a valid number
+            if (
+              value === undefined ||
+              value === null ||
+              isNaN(value) ||
+              value === 0
+            ) {
+              return '0 Bytes'
+            }
+            return bytesToString(value)
+          },
+        },
+      },
+    },
+    elements: {
+      point: { radius: 0 },
+      line: { tension: 0.3, borderWidth: 2 },
+    },
+  }
 
   return (
-    <div className="p-6 grid grid-cols-1 md:grid-cols-4 gap-4">
-      {/* Memory Usage */}
-      <div className="bg-gray-50 rounded-lg p-4 shadow-sm">
-        <h3 className="text-gray-500 text-sm font-medium">Memory</h3>
-        <div className="mt-1">
-          <div className="flex justify-between">
-            <span className="text-gray-900 text-lg font-medium">
-              {serverOffline ? 'N/A' : formatBytes(stats.memory.current)}
-            </span>
-            <span className="text-gray-500 text-sm">
-              {serverOffline ? '' : `/ ${formatBytes(stats.memory.max)}`}
-            </span>
-          </div>
-          <div className="mt-2 h-2 relative max-w-xl rounded-full overflow-hidden">
-            <div className="w-full h-full bg-gray-200 absolute"></div>
-            <div
-              className="h-full bg-blue-500 absolute"
-              style={{
-                width:
-                  serverOffline || stats.memory.max === 0
-                    ? '0%'
-                    : `${Math.min(
-                        (stats.memory.current / stats.memory.max) * 100,
-                        100
-                      )}%`,
-              }}
-            ></div>
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-4">
+      {/* CPU Chart */}
+      <div className="bg-gray-700 rounded-lg p-4 shadow-sm">
+        <h3 className="text-gray-100 font-medium mb-2">CPU Load</h3>
+        <div className="relative w-full" style={{ paddingBottom: '50%' }}>
+          <div className="absolute inset-0">
+            <Line data={cpuData} options={cpuOptions} />
           </div>
         </div>
       </div>
 
-      {/* CPU Usage */}
-      <div className="bg-gray-50 rounded-lg p-4 shadow-sm">
-        <h3 className="text-gray-500 text-sm font-medium">CPU</h3>
-        <div className="mt-1">
-          <div className="flex justify-between">
-            <span className="text-gray-900 text-lg font-medium">
-              {serverOffline ? 'N/A' : `${stats.cpu.current.toFixed(2)}%`}
-            </span>
-            <span className="text-gray-500 text-sm">
-              {serverOffline ? '' : `/ ${stats.cpu.max}%`}
-            </span>
-          </div>
-          <div className="mt-2 h-2 relative max-w-xl rounded-full overflow-hidden">
-            <div className="w-full h-full bg-gray-200 absolute"></div>
-            <div
-              className="h-full bg-green-500 absolute"
-              style={{
-                width: serverOffline
-                  ? '0%'
-                  : `${Math.min(
-                      (stats.cpu.current / stats.cpu.max) * 100,
-                      100
-                    )}%`,
-              }}
-            ></div>
+      {/* Memory Chart */}
+      <div className="bg-gray-700 rounded-lg p-4 shadow-sm">
+        <h3 className="text-gray-100 font-medium mb-2">Memory</h3>
+        <div className="relative w-full" style={{ paddingBottom: '50%' }}>
+          <div className="absolute inset-0">
+            <Line data={memoryData} options={memoryOptions} />
           </div>
         </div>
       </div>
 
-      {/* Disk Usage */}
-      <div className="bg-gray-50 rounded-lg p-4 shadow-sm">
-        <h3 className="text-gray-500 text-sm font-medium">Disk</h3>
-        <div className="mt-1">
-          <div className="flex justify-between">
-            <span className="text-gray-900 text-lg font-medium">
-              {serverOffline ? 'N/A' : formatBytes(stats.disk.current)}
-            </span>
-            <span className="text-gray-500 text-sm">
-              {serverOffline ? '' : `/ ${formatBytes(stats.disk.max)}`}
-            </span>
-          </div>
-          <div className="mt-2 h-2 relative max-w-xl rounded-full overflow-hidden">
-            <div className="w-full h-full bg-gray-200 absolute"></div>
-            <div
-              className="h-full bg-yellow-500 absolute"
-              style={{
-                width:
-                  serverOffline || stats.disk.max === 0
-                    ? '0%'
-                    : `${Math.min(
-                        (stats.disk.current / stats.disk.max) * 100,
-                        100
-                      )}%`,
-              }}
-            ></div>
+      {/* Network Chart */}
+      <div className="bg-gray-700 rounded-lg p-4 shadow-sm">
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="text-gray-100 font-medium">Network</h3>
+          <div className="flex items-center gap-2">
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="flex items-center">
+                    <ArrowDown className="h-4 w-4 text-yellow-400" />
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Inbound</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="flex items-center">
+                    <ArrowUp className="h-4 w-4 text-blue-500" />
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Outbound</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           </div>
         </div>
-      </div>
-
-      {/* Uptime */}
-      <div className="bg-gray-50 rounded-lg p-4 shadow-sm">
-        <h3 className="text-gray-500 text-sm font-medium">Uptime</h3>
-        <div className="mt-1">
-          <span className="text-gray-900 text-lg font-medium">
-            {serverOffline ? 'Server Offline' : formatUptime(stats.uptime)}
-          </span>
+        <div className="relative w-full" style={{ paddingBottom: '50%' }}>
+          <div className="absolute inset-0">
+            <Line data={networkData} options={networkOptions} />
+          </div>
         </div>
       </div>
     </div>

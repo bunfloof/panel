@@ -5,14 +5,17 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { ChevronRightIcon } from 'lucide-react'
+import { Spinner } from '@/components/ui/spinner'
 import 'xterm/css/xterm.css'
 import { useServerStore } from '@/stores/serverStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
 import { useConsoleStore } from '@/stores/consoleStore'
+import { useParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 
 export default function ConsoleClient() {
   // Use our stores
-  const { server, status, isConnected } = useServerStore()
+  const { server, status, isConnected, fetchServer } = useServerStore()
   const { sendPowerAction } = useWebSocketStore()
   const {
     command,
@@ -23,12 +26,22 @@ export default function ConsoleClient() {
     setTerminalReady,
     setupEventHandlers,
   } = useConsoleStore()
+  const params = useParams()
+  const router = useRouter()
 
   // Terminal refs for direct manipulation
   const terminalRef = useRef<HTMLDivElement>(null)
   const terminalInitialized = useRef<boolean>(false)
   const terminalInstance = useRef<any>(null)
   const fitAddon = useRef<any>(null)
+  const refreshTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const previousStateRef = useRef<{
+    isInstalling: boolean
+    status: string | null
+  }>({
+    isInstalling: false,
+    status: null,
+  })
 
   // Basic xterm color theme
   const theme = {
@@ -58,6 +71,108 @@ export default function ConsoleClient() {
     const cleanup = setupEventHandlers()
     return cleanup
   }, [setupEventHandlers])
+
+  // Auto-refresh when server state changes from installing/restoring to ready
+  useEffect(() => {
+    // Clear any existing timer
+    if (refreshTimerRef.current) {
+      clearInterval(refreshTimerRef.current)
+      refreshTimerRef.current = null
+    }
+
+    const serverId = params.id as string
+    const isInstalling = server?.isInstalling || false
+    const isRestoringBackup = status === 'restoring_backup'
+
+    // Check if we're in a state that requires monitoring
+    if (isInstalling || isRestoringBackup) {
+      // Store current state for comparison
+      previousStateRef.current = {
+        isInstalling: isInstalling,
+        status: status,
+      }
+
+      console.log(
+        '[DEBUG] Server in installation/restoration state, starting status polling'
+      )
+
+      // If we already have a connection, don't start polling
+      if (isConnected) {
+        console.log(
+          '[DEBUG] WebSocket already connected, skipping polling setup'
+        )
+        return
+      }
+
+      // Poll every 5 seconds to check if installation/restoration is complete
+      refreshTimerRef.current = setInterval(async () => {
+        // Stop polling if we have a connection now
+        if (isConnected) {
+          console.log('[DEBUG] WebSocket now connected, stopping polling')
+          if (refreshTimerRef.current) {
+            clearInterval(refreshTimerRef.current)
+            refreshTimerRef.current = null
+          }
+          return
+        }
+
+        console.log(
+          '[DEBUG] Polling server status during installation/restoration'
+        )
+        const serverInfo = await fetchServer(serverId)
+
+        // Check if state changed from installing/restoring to ready
+        const wasInstalling = previousStateRef.current.isInstalling
+        const wasRestoringBackup =
+          previousStateRef.current.status === 'restoring_backup'
+        const isNowInstalling = serverInfo?.isInstalling || false
+        const isNowRestoringBackup = status === 'restoring_backup'
+
+        if (
+          (wasInstalling || wasRestoringBackup) &&
+          !isNowInstalling &&
+          !isNowRestoringBackup
+        ) {
+          console.log(
+            '[DEBUG] Server finished installing/restoring, checking connection status'
+          )
+
+          // Clear interval
+          if (refreshTimerRef.current) {
+            clearInterval(refreshTimerRef.current)
+            refreshTimerRef.current = null
+          }
+
+          // Only refresh the page if not connected already
+          if (!isConnected) {
+            console.log(
+              '[DEBUG] No active WebSocket connection, refreshing page'
+            )
+            router.refresh()
+          } else {
+            console.log(
+              '[DEBUG] WebSocket already connected, skipping page refresh'
+            )
+          }
+        } else {
+          console.log('it never enters this conditional')
+        }
+
+        // Update previous state
+        previousStateRef.current = {
+          isInstalling: isNowInstalling,
+          status: status,
+        }
+      }, 5000)
+    }
+
+    return () => {
+      if (refreshTimerRef.current) {
+        clearInterval(refreshTimerRef.current)
+        refreshTimerRef.current = null
+      }
+    }
+  }, [server?.isInstalling, status, params.id, fetchServer, router])
 
   // Initialize terminal
   useEffect(() => {
@@ -99,7 +214,9 @@ export default function ConsoleClient() {
         terminal.loadAddon(new SearchAddon())
         terminal.loadAddon(new WebLinksAddon())
 
-        terminal.open(terminalRef.current)
+        // We can safely assert non-null here since the outer if condition already checks this
+        const terminalElement = terminalRef.current as HTMLDivElement
+        terminal.open(terminalElement)
         fit.fit()
 
         // Hide cursor with an escape sequence
@@ -203,12 +320,12 @@ export default function ConsoleClient() {
         {/* Loading overlay */}
         {!isConnected && (
           <div className="absolute inset-0 bg-black/50 flex items-center justify-center z-10 rounded-lg">
-            <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+            <Spinner size="lg" className="text-gray-300" />
           </div>
         )}
 
         {/* Terminal container */}
-        <div className="bg-black text-white p-4 rounded-t-lg font-mono h-96 overflow-y-auto relative">
+        <div className="bg-black pl-1 pt-1 text-white font-mono h-120 sm:h-170 overflow-y-auto relative">
           <div ref={terminalRef} className="h-full w-full" />
         </div>
 
@@ -217,14 +334,14 @@ export default function ConsoleClient() {
           <Input
             type="text"
             placeholder="Type a command..."
-            className="w-full p-2 border rounded-b-lg font-mono bg-gray-900 text-white focus:ring-2 focus:ring-blue-500"
+            className="w-full p-2 border-0 rounded-none font-mono bg-gray-900 text-white focus:ring-0 focus:ring-offset-0 focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none"
             disabled={!isConnected || isNodeUnderMaintenance}
             value={command}
             onChange={(e) => setCommand(e.target.value)}
             onKeyDown={handleCommandKeyDown}
           />
           <Button
-            className="absolute right-2 top-1/2 transform -translate-y-1/2 py-1 px-2 h-8"
+            className="absolute right-1 bg-gray-800 top-1/2 transform -translate-y-1/2 p-0 h-8 hover:bg-gray-700"
             disabled={!isConnected || isNodeUnderMaintenance}
             onClick={sendCommand}
           >

@@ -8,7 +8,7 @@ import { useFilesStore } from '@/stores/filesStore'
 import { getFileUploadUrl } from '@/api/server/files'
 import { httpErrorToHuman } from '@/api/http'
 import axios from 'axios'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { toast } from 'sonner'
 
 interface UploadButtonProps {
   className?: string
@@ -21,7 +21,6 @@ export default function UploadButton({
 }: UploadButtonProps) {
   const fileUploadInput = useRef<HTMLInputElement>(null)
   const [dragActive, setDragActive] = useState(false)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const params = useParams<{ id: string }>()
   const serverId = params.id
@@ -33,17 +32,6 @@ export default function UploadButton({
     removeFileUpload,
     clearFileUploads,
   } = useFilesStore()
-
-  // Clear error message after 5 seconds
-  useEffect(() => {
-    if (errorMessage) {
-      const timer = setTimeout(() => {
-        setErrorMessage(null)
-      }, 5000)
-
-      return () => clearTimeout(timer)
-    }
-  }, [errorMessage])
 
   // Create portal for upload overlay on drag
   useEffect(() => {
@@ -132,14 +120,12 @@ export default function UploadButton({
   const onFileSubmission = async (files: FileList) => {
     const fileList = Array.from(files)
 
-    // Clear any previous errors
-    setErrorMessage(null)
-
     // Check for folder uploads (not supported)
     if (
       fileList.some((file) => !file.size || (!file.type && file.size === 4096))
     ) {
-      setErrorMessage('Folder uploads are not supported')
+      // Use toast instead of setting error message
+      toast.error('Folder uploads are not supported')
       return
     }
 
@@ -184,7 +170,10 @@ export default function UploadButton({
         } catch (error) {
           // Handle specific file upload error
           const errorMsg = getErrorMessage(error)
-          setErrorMessage(`Error uploading ${file.name}: ${errorMsg}`)
+          // Replace error message with toast
+          toast.error(`Error uploading ${file.name}`, {
+            description: errorMsg,
+          })
           removeFileUpload(file.name)
           return { success: false, file, error }
         }
@@ -201,11 +190,16 @@ export default function UploadButton({
 
       if (anySuccess && onUploadComplete) {
         onUploadComplete()
+        // Show success toast for successfully uploaded files
+        toast.success('Files uploaded successfully')
       }
     } catch (error) {
       // Handle general upload errors (like getting the URL)
       console.error('Error uploading files:', error)
-      setErrorMessage(getErrorMessage(error))
+      // Replace error message with toast
+      toast.error('Failed to upload files', {
+        description: getErrorMessage(error),
+      })
       clearFileUploads()
     }
 
@@ -217,15 +211,6 @@ export default function UploadButton({
 
   return (
     <>
-      {/* Error message */}
-      {errorMessage && (
-        <div className="fixed bottom-4 right-4 z-50 max-w-md">
-          <Alert variant="destructive">
-            <AlertDescription>{errorMessage}</AlertDescription>
-          </Alert>
-        </div>
-      )}
-
       {/* Drag overlay */}
       {dragActive && (
         <div

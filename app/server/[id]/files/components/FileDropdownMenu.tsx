@@ -35,6 +35,7 @@ import { FileObject } from '@/api/server/files'
 import { useFilesStore } from '@/stores/filesStore'
 import RenameFileModal from './RenameFileModal'
 import ChmodFileModal from './ChmodFileModal'
+import MoveFileModal from './MoveFileModal'
 
 // API imports
 import deleteFiles from '@/api/server/files/deleteFiles'
@@ -190,8 +191,8 @@ export default function FileDropdownMenu({
   return (
     <>
       {/* Confirmation Dialog */}
-      <Dialog 
-        open={showConfirmation} 
+      <Dialog
+        open={showConfirmation}
         onOpenChange={(open) => {
           setShowConfirmation(open)
           if (!open) {
@@ -243,7 +244,25 @@ export default function FileDropdownMenu({
             document.body.style.pointerEvents = ''
           }}
         />
-      ) : modal ? (
+      ) : modal === 'move' ? (
+        <MoveFileModal
+          open={true}
+          onOpenChange={(open) => {
+            if (!open) {
+              handleModalClose()
+              // Ensure proper cleanup when modal closes
+              document.body.style.pointerEvents = ''
+            }
+          }}
+          files={[file.name]}
+          onComplete={() => {
+            if (onActionComplete) onActionComplete('move')
+            handleModalClose()
+            // Ensure proper cleanup when modal completes
+            document.body.style.pointerEvents = ''
+          }}
+        />
+      ) : modal === 'rename' ? (
         <RenameFileModal
           open={true}
           onOpenChange={(open) => {
@@ -254,10 +273,9 @@ export default function FileDropdownMenu({
             }
           }}
           files={[file.name]}
-          useMoveTerminology={modal === 'move'}
+          useMoveTerminology={false}
           onComplete={() => {
-            if (onActionComplete)
-              onActionComplete(modal === 'move' ? 'move' : 'update')
+            if (onActionComplete) onActionComplete('update')
             handleModalClose()
             // Ensure proper cleanup when modal completes
             document.body.style.pointerEvents = ''
@@ -266,10 +284,7 @@ export default function FileDropdownMenu({
       ) : null}
 
       {/* Dropdown Menu */}
-      <DropdownMenu 
-        open={isMenuOpen}
-        onOpenChange={setIsMenuOpen}
-      >
+      <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
         <DropdownMenuTrigger className="px-4 py-2 hover:text-gray-700 relative">
           <MoreHorizontalIcon />
 
@@ -280,8 +295,8 @@ export default function FileDropdownMenu({
             </div>
           )}
         </DropdownMenuTrigger>
-        <DropdownMenuContent 
-          align="end" 
+        <DropdownMenuContent
+          align="end"
           className="w-56 p-1" // Added p-1 for consistent padding with ContextMenu
         >
           <DropdownMenuItem

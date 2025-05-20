@@ -44,6 +44,7 @@ import {
 import { Button } from '@/components/ui/button'
 import RenameFileModal from './RenameFileModal'
 import ChmodFileModal from './ChmodFileModal'
+import MoveFileModal from './MoveFileModal'
 
 // API imports
 import deleteFiles from '@/api/server/files/deleteFiles'
@@ -85,7 +86,11 @@ const Clickable = memo(
       (file.isFile && (!file.isEditable() || !canReadContents)) ||
       (!file.isFile && !canRead)
     ) {
-      return <div className="flex flex-1 w-0 items-center px-2 py-2 overflow-hidden">{children}</div>
+      return (
+        <div className="flex flex-1 w-0 items-center px-2 py-2 overflow-hidden">
+          {children}
+        </div>
+      )
     }
 
     // Using path parameters for files, query parameters for directories
@@ -280,18 +285,21 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
         </div>
 
         {/* File name with proper truncation */}
-        <div className="flex-1 truncate">
+        <div className="flex-1 truncate text-sm">
           {isParentDir ? 'Parent Directory' : file.name}
         </div>
 
         {file.isFile && (
-          <div className="w-1/6 text-right mr-4 hidden sm:block whitespace-nowrap">
+          <div className="w-1/6 text-right mr-4 hidden sm:block whitespace-nowrap text-sm">
             {formatFileSize(file.size)}
           </div>
         )}
 
         {!isParentDir && (
-          <div className="w-1/5 text-right mr-4 hidden md:block whitespace-nowrap" title={file.modifiedAt.toString()}>
+          <div
+            className="w-1/5 text-right mr-4 hidden md:block whitespace-nowrap text-sm"
+            title={file.modifiedAt.toString()}
+          >
             {Math.abs(differenceInHours(file.modifiedAt, new Date())) > 48
               ? format(file.modifiedAt, 'MMM do, yyyy h:mma')
               : formatDistanceToNow(file.modifiedAt, { addSuffix: true })}
@@ -343,11 +351,10 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
       )}
 
       {showMoveModal && (
-        <RenameFileModal
+        <MoveFileModal
           open={showMoveModal}
           onOpenChange={() => setShowMoveModal(false)}
           files={[file.name]}
-          useMoveTerminology={true}
           onComplete={() => {
             if (onAction) onAction('move')
           }}

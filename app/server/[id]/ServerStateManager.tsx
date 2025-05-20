@@ -1,0 +1,243 @@
+'use client'
+
+import { useEffect, useRef } from 'react'
+import { useParams, usePathname } from 'next/navigation'
+import { useServerStore } from '@/stores/serverStore'
+import { useWebSocketStore } from '@/stores/websocketStore'
+import getServer from '@/api/server/getServer'
+
+/**
+ * ServerStateManager handles all the server state management logic:
+ * - Server initialization
+ * - WebSocket connection management
+ * - Status polling
+ * - Conflict state transitions
+ *
+ * It doesn't render anything visible - it just manages state.
+ */
+export function useServerStateManager() {
+  // Get params and current path
+  const params = useParams()
+  const pathname = usePathname()
+  const serverId = params.id as string
+
+  // Check if current tab is console
+  const isConsoleTab = pathname.endsWith('/console')
+
+  // Get store hooks
+  const {
+    fetchServer,
+    server,
+    loading,
+    error,
+    inConflictState,
+    status,
+    setPermissions,
+  } = useServerStore()
+  const { connect, disconnect } = useWebSocketStore()
+
+  // References for timers and state tracking
+  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null)
+  const previousConflictStateRef = useRef(inConflictState)
+
+  // Initialize server data and establish WebSocket connection
+  useEffect(() => {
+    const initServer = async () => {
+      console.log('[DEBUG] Initializing server:', serverId)
+      const serverInfo = await fetchServer(serverId)
+
+      // Also fetch permissions using the API
+      try {
+        // Get server info with permissions
+        const [_, permissions] = await getServer(serverId)
+        console.log('[DEBUG] Setting permissions:', permissions)
+
+        // Set the permissions in the store
+        setPermissions(permissions)
+      } catch (error) {
+        console.error('[ERROR] Failed to fetch permissions:', error)
+      }
+
+      // If we got server info, connect to websocket
+      if (serverInfo) {
+        console.log('[DEBUG] Server info loaded, connecting to websocket')
+        connect(serverInfo)
+      }
+    }
+
+    initServer()
+
+    // Cleanup on unmount
+    return () => {
+      console.log('[DEBUG] Cleaning up server state manager')
+      disconnect()
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current)
+      }
+    }
+  }, [serverId, fetchServer, connect, disconnect, setPermissions])
+
+  // Set up polling to check server status
+  useEffect(() => {
+    // Similar to the init, we should fetch permissions in polling too
+    const handlePolling = async () => {
+      // Get the current states each time
+      const currentConnected = useServerStore.getState().isConnected
+      const currentConflictState = useServerStore.getState().inConflictState
+      const currentIsConsole = pathname.endsWith('/console')
+      const currentShouldSkipPolling = currentIsConsole && currentConnected
+
+      // Stop polling if no longer in conflict or should skip (console + connected)
+      if (!currentConflictState || currentShouldSkipPolling) {
+        console.log(
+          '[DEBUG] Stopping polling - ' +
+            (!currentConflictState
+              ? 'no longer in conflict state'
+              : 'console page with active connection')
+        )
+        if (pollingIntervalRef.current) {
+          clearInterval(pollingIntervalRef.current)
+          pollingIntervalRef.current = null
+        }
+        return
+      }
+
+      console.log(
+        '[DEBUG] Polling server status' +
+          (currentIsConsole ? ' (console page)' : ' (non-console page)')
+      )
+      await fetchServer(serverId)
+
+      // Also refresh permissions
+      try {
+        const [_, permissions] = await getServer(serverId)
+        useServerStore.getState().setPermissions(permissions)
+      } catch (error) {
+        console.error(
+          '[ERROR] Failed to fetch permissions during polling:',
+          error
+        )
+      }
+    }
+
+    // Clear any existing interval
+    if (pollingIntervalRef.current) {
+      clearInterval(pollingIntervalRef.current)
+    }
+
+    // Check current connection and page state
+    const { isConnected } = useServerStore.getState()
+    const isConsole = isConsoleTab // Whether we're on the console page
+
+    // Only skip polling if:
+    // 1. We're in console tab AND
+    // 2. WebSocket is connected
+    const shouldSkipPolling = isConsole && isConnected
+
+    // Set up polling if in conflict state and not skipping
+    if (inConflictState && !shouldSkipPolling) {
+      console.log(
+        '[DEBUG] Starting polling for server status changes' +
+          (isConsole ? ' (console page)' : ' (non-console page)')
+      )
+
+      pollingIntervalRef.current = setInterval(handlePolling, 10000) // Poll every 10 seconds
+    } else if (shouldSkipPolling) {
+      console.log(
+        '[DEBUG] Not polling - console page with active WebSocket connection'
+      )
+    }
+
+    // Clean up on unmount or when conflict state changes
+    return () => {
+      if (pollingIntervalRef.current) {
+        console.log('[DEBUG] Stopping polling for server status changes')
+        clearInterval(pollingIntervalRef.current)
+      }
+    }
+  }, [
+    inConflictState,
+    fetchServer,
+    serverId,
+    isConsoleTab,
+    pathname,
+    setPermissions,
+  ])
+
+  // Detect transitions from conflict to non-conflict state and reconnect websocket
+  useEffect(() => {
+    const wasInConflict = previousConflictStateRef.current
+    const isNowInConflict = inConflictState
+
+    // Update the ref for next time
+    previousConflictStateRef.current = isNowInConflict
+
+    // If we transitioned OUT of conflict state
+    if (wasInConflict && !isNowInConflict) {
+      console.log(
+        '[DEBUG] Server exited conflict state, reconnecting websocket'
+      )
+
+      // Fetch fresh server data
+      const reconnectWebsocket = async () => {
+        try {
+          // Get fresh server info
+          const serverInfo = await fetchServer(serverId)
+
+          if (serverInfo) {
+            console.log(
+              '[DEBUG] Server info loaded, connecting to websocket after conflict resolution'
+            )
+
+            // First disconnect any existing connections
+            disconnect()
+
+            // Small delay before reconnecting
+            setTimeout(() => {
+              connect(serverInfo)
+              console.log('[DEBUG] Websocket reconnection initiated')
+            }, 500)
+          }
+        } catch (error) {
+          console.error(
+            '[DEBUG] Error reconnecting after conflict resolution:',
+            error
+          )
+        }
+      }
+
+      reconnectWebsocket()
+    }
+  }, [inConflictState, serverId, fetchServer, connect, disconnect])
+
+  // Log server state for debugging
+  useEffect(() => {
+    console.log('[DEBUG] Server state:', {
+      inConflictState,
+      server: server
+        ? {
+            isInstalling: server.isInstalling,
+            isTransferring: server.isTransferring,
+            isNodeUnderMaintenance: server.isNodeUnderMaintenance,
+            uuid: server.uuid,
+          }
+        : 'null',
+      status,
+      isConsoleTab,
+      loading,
+      storeState: {
+        directConflictState: useServerStore.getState().inConflictState,
+      },
+    })
+  }, [inConflictState, server, status, isConsoleTab, loading])
+
+  // Return all the state and data needed by the layout
+  return {
+    server,
+    status,
+    loading,
+    error,
+    inConflictState,
+    isConsoleTab,
+  }
+}

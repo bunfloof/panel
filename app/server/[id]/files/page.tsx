@@ -6,6 +6,7 @@ import { useFilesStore, cleanDirectoryPath } from '@/stores/filesStore'
 import { loadDirectory, FileObject } from '@/api/server/files'
 import { httpErrorToHuman } from '@/api/http'
 import useSWR, { mutate, SWRConfig } from 'swr'
+import { ArrowUpDown } from 'lucide-react'
 
 // Components
 import { Spinner } from '@/components/ui/spinner'
@@ -20,10 +21,33 @@ import FileObjectRow from './components/FileObjectRow'
 import FileActionCheckbox from './components/FileActionCheckbox'
 
 // Helper for sorting files (directories first, then alphabetically)
-const sortFiles = (files: FileObject[]): FileObject[] => {
-  const sortedFiles: FileObject[] = files
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .sort((a, b) => (a.isFile === b.isFile ? 0 : a.isFile ? 1 : -1))
+const sortFiles = (
+  files: FileObject[],
+  sortBy: string,
+  sortOrder: 'asc' | 'desc'
+): FileObject[] => {
+  const sortedFiles = [...files].sort((a, b) => {
+    // Always sort directories first
+    if (a.isFile !== b.isFile) {
+      return a.isFile ? 1 : -1
+    }
+
+    // Then sort by the selected column
+    switch (sortBy) {
+      case 'name':
+        return sortOrder === 'asc'
+          ? a.name.localeCompare(b.name)
+          : b.name.localeCompare(a.name)
+      case 'size':
+        return sortOrder === 'asc' ? a.size - b.size : b.size - a.size
+      case 'modified':
+        return sortOrder === 'asc'
+          ? a.modifiedAt.getTime() - b.modifiedAt.getTime()
+          : b.modifiedAt.getTime() - a.modifiedAt.getTime()
+      default:
+        return 0
+    }
+  })
 
   return sortedFiles.filter(
     (file, index) => index === 0 || file.name !== sortedFiles[index - 1].name
@@ -44,6 +68,8 @@ export default function FilesPage() {
   const serverId = params.id
 
   const [error, setError] = useState<string | null>(null)
+  const [sortBy, setSortBy] = useState<string>('name')
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
 
   // Files state management
   const { directory, selectedFiles, setDirectory, setSelectedFiles } =
@@ -67,12 +93,12 @@ export default function FilesPage() {
     isLoading,
     isValidating,
   } = useSWR(`${serverId}::${directory}`, directoryFetcher, {
-    revalidateOnFocus: false, // Don't revalidate on focus to prevent unnecessary requests
-    revalidateOnReconnect: false, // Don't revalidate on reconnect
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
     revalidateIfStale: true,
-    dedupingInterval: 5000, // Prevent multiple requests within 5 seconds
-    focusThrottleInterval: 10000, // If focus events happen rapidly, only revalidate at most once every 10 seconds
-    refreshInterval: 0, // Don't automatically refresh
+    dedupingInterval: 5000,
+    focusThrottleInterval: 10000,
+    refreshInterval: 0,
     onError: (err) => {
       console.error('Failed to load directory', err)
       setError(httpErrorToHuman(err))
@@ -127,6 +153,16 @@ export default function FilesPage() {
     mutate(`${serverId}::${directory}`)
   }, [serverId, directory])
 
+  // Handle sorting
+  const handleSort = (column: string) => {
+    if (sortBy === column) {
+      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')
+    } else {
+      setSortBy(column)
+      setSortOrder('asc')
+    }
+  }
+
   if (error) {
     return (
       <div className="p-6 rounded bg-red-50 border border-red-300 text-red-700">
@@ -141,104 +177,136 @@ export default function FilesPage() {
 
   return (
     <div className="container mx-auto py-6">
-      <div className="bg-white rounded-lg shadow">
+      <div className="flex flex-wrap-reverse md:flex-nowrap mb-4 md:mb-0 justify-between">
+        <FileManagerBreadcrumbs />
 
-          <h2 className="text-2xl font-bold mb-6">File Manager</h2>
+        <div className="grid grid-cols-2 sm:flex gap-2 mt-4 md:mt-0 w-full md:w-auto justify-start sm:justify-center md:justify-end mb-4 md:mb-0">
+          <div className="col-span-2 sm:col-span-1">
+            <FileManagerStatus />
+          </div>
+          <NewDirectoryButton
+            onComplete={() => handleFileOperation('add', [])}
+            className="col-span-2 sm:col-span-1 w-full md:w-auto sm:flex-1"
+          />
+          <UploadButton
+            onUploadComplete={() => handleFileOperation('add', [])}
+            className="col-span-1 w-full md:w-auto sm:flex-1"
+          />
+          <Link
+            href={`/server/${serverId}/files/new${
+              directory !== '/' ? `?dir=${directory}` : ''
+            }`}
+            className="col-span-1 w-full md:w-auto sm:flex-1"
+          >
+            <Button className="w-full md:w-auto">New File</Button>
+          </Link>
+        </div>
+      </div>
 
-          <div className="flex flex-wrap-reverse md:flex-nowrap mb-4">
-            <FileManagerBreadcrumbs
-              renderLeft={
-                <div className="mx-4">
+      <div className="relative py-2">
+        {isLoading && !files ? (
+          <div className="flex justify-center py-8">
+            <Spinner size="lg" />
+          </div>
+        ) : (
+          <>
+            {!files?.length ? (
+              <p className="text-sm text-gray-400 text-center py-8">
+                This directory seems to be empty.
+              </p>
+            ) : (
+              <div className="animate-fade-in">
+                {files.length > 250 && (
+                  <div className="rounded bg-amber-50 mb-4 p-3">
+                    <p className="text-amber-800 text-sm text-center">
+                      This directory is too large to display in the browser,
+                      limiting the output to the first 250 files.
+                    </p>
+                  </div>
+                )}
+
+                {/* Sorting Header */}
+                <div className="flex items-center border-b py-2 bg-gray-50 text-sm text-gray-500">
                   <FileActionCheckbox
                     checked={allFilesSelected}
                     onChange={onSelectAllClick}
                     disabled={isLoading || !files?.length}
                   />
-                </div>
-              }
-            />
-
-            <div className="flex mt-4 md:mt-0 space-x-2">
-              <FileManagerStatus />
-              <NewDirectoryButton
-                onComplete={() => handleFileOperation('add', [])}
-              />
-              <UploadButton
-                onUploadComplete={() => handleFileOperation('add', [])}
-              />
-              <Link
-                href={`/server/${serverId}/files/new${
-                  directory !== '/' ? `?dir=${directory}` : ''
-                }`}
-              >
-                <Button>New File</Button>
-              </Link>
-            </div>
-          </div>
-
-          <div className="relative">
-            {isLoading && !files ? (
-              <div className="flex justify-center py-8">
-                <Spinner size="lg" />
-              </div>
-            ) : (
-              <>
-                {!files?.length ? (
-                  <p className="text-sm text-gray-400 text-center py-8">
-                    This directory seems to be empty.
-                  </p>
-                ) : (
-                  <div className="animate-fade-in">
-                    {files.length > 250 && (
-                      <div className="rounded bg-amber-50 mb-4 p-3">
-                        <p className="text-amber-800 text-sm text-center">
-                          This directory is too large to display in the browser,
-                          limiting the output to the first 250 files.
-                        </p>
-                      </div>
-                    )}
-
-                    <div className="border rounded-md">
-                      {sortFiles(files.slice(0, 250)).map((file) => (
-                        <FileObjectRow
-                          key={file.key}
-                          file={file}
-                          onAction={(action, fileNames) => {
-                            if (action === 'delete') {
-                              handleFileOperation(
-                                'delete',
-                                fileNames || [file.name]
-                              )
-                            } else {
-                              handleFileOperation('update', fileNames || [])
-                            }
-                          }}
-                        />
-                      ))}
-                    </div>
-
-                    <MassActionsBar
-                      onActionComplete={(action, files) => {
-                        if (action === 'delete') {
-                          handleFileOperation('delete', files)
-                        } else {
-                          handleFileOperation('update', [])
-                        }
-                      }}
-                    />
+                  <div className="flex-1 flex items-center px-2">
+                    <button
+                      onClick={() => handleSort('name')}
+                      className="flex items-center gap-1 hover:text-gray-700 cursor-pointer"
+                    >
+                      Name
+                      {sortBy === 'name' && <ArrowUpDown className="h-4 w-4" />}
+                    </button>
                   </div>
-                )}
-              </>
-            )}
+                  <div className="w-1/6 text-right mr-4 hidden sm:block">
+                    <button
+                      onClick={() => handleSort('size')}
+                      className="hover:text-gray-700 cursor-pointer"
+                    >
+                      Size
+                      {sortBy === 'size' && (
+                        <ArrowUpDown className="h-4 w-4 inline-block ml-1" />
+                      )}
+                    </button>
+                  </div>
+                  <div className="w-1/5 text-right mr-4 hidden md:block">
+                    <button
+                      onClick={() => handleSort('modified')}
+                      className="hover:text-gray-700 cursor-pointer"
+                    >
+                      Modified
+                      {sortBy === 'modified' && (
+                        <ArrowUpDown className="h-4 w-4 inline-block ml-1" />
+                      )}
+                    </button>
+                  </div>
+                  <div className="w-10"></div>
+                </div>
 
-            {/* Subtle loading indicator for background revalidation */}
-            {isValidating && files && (
-              <div className="absolute top-0 right-0 m-4 bg-white p-2 rounded-full shadow-md">
-                <Spinner size="sm" />
+                <div className="">
+                  {sortFiles(files.slice(0, 250), sortBy, sortOrder).map(
+                    (file) => (
+                      <FileObjectRow
+                        key={file.key}
+                        file={file}
+                        onAction={(action, fileNames) => {
+                          if (action === 'delete') {
+                            handleFileOperation(
+                              'delete',
+                              fileNames || [file.name]
+                            )
+                          } else {
+                            handleFileOperation('update', fileNames || [])
+                          }
+                        }}
+                      />
+                    )
+                  )}
+                </div>
+
+                <MassActionsBar
+                  onActionComplete={(action, files) => {
+                    if (action === 'delete') {
+                      handleFileOperation('delete', files)
+                    } else {
+                      handleFileOperation('update', [])
+                    }
+                  }}
+                />
               </div>
             )}
-          </div>
+          </>
+        )}
 
+        {/* Subtle loading indicator for background revalidation */}
+        {isValidating && files && (
+          <div className="absolute top-0 right-0 m-4 bg-white p-2 rounded-full shadow-md">
+            <Spinner size="sm" />
+          </div>
+        )}
       </div>
     </div>
   )

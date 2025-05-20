@@ -1,109 +1,124 @@
-import http, { FractalResponseData, FractalResponseList } from '@/api/http';
-import { rawDataToServerAllocation, rawDataToServerEggVariable } from '@/api/transformers';
-import { ServerEggVariable, ServerStatus } from '@/api/server/types';
+import http, { FractalResponseData, FractalResponseList } from '@/api/http'
+import {
+  rawDataToServerAllocation,
+  rawDataToServerEggVariable,
+} from '@/api/transformers'
+import { ServerEggVariable, ServerStatus } from '@/api/server/types'
 
 export interface Allocation {
-    id: number;
-    ip: string;
-    alias: string | null;
-    port: number;
-    notes: string | null;
-    isDefault: boolean;
+  id: number
+  ip: string
+  alias: string | null
+  port: number
+  notes: string | null
+  isDefault: boolean
 }
 
 export interface Server {
-    id: string;
-    internalId: number | string;
-    uuid: string;
-    name: string;
-    node: string;
-    isNodeUnderMaintenance: boolean;
-    status: ServerStatus;
-    sftpDetails: {
-        ip: string;
-        port: number;
-    };
-    invocation: string;
-    dockerImage: string;
-    description: string | null;
-    limits: {
-        memory: number;
-        swap: number;
-        disk: number;
-        io: number;
-        cpu: number;
-        threads: string;
-    };
-    eggFeatures: string[];
-    featureLimits: {
-        databases: number;
-        allocations: number;
-        backups: number;
-    };
-    isTransferring: boolean;
-    variables: ServerEggVariable[];
-    allocations: Allocation[];
+  id: string
+  internalId: number | string
+  uuid: string
+  name: string
+  node: string
+  isNodeUnderMaintenance: boolean
+  status: ServerStatus
+  sftpDetails: {
+    ip: string
+    port: number
+  }
+  invocation: string
+  dockerImage: string
+  description: string | null
+  limits: {
+    memory: number
+    swap: number
+    disk: number
+    io: number
+    cpu: number
+    threads: string
+  }
+  eggFeatures: string[]
+  featureLimits: {
+    databases: number
+    allocations: number
+    backups: number
+  }
+  isTransferring: boolean
+  variables: ServerEggVariable[]
+  allocations: Allocation[]
 }
 
-export const rawDataToServerObject = ({ attributes: data }: FractalResponseData): Server => ({
-    id: data.identifier,
-    internalId: data.internal_id,
-    uuid: data.uuid,
-    name: data.name,
-    node: data.node,
-    isNodeUnderMaintenance: data.is_node_under_maintenance,
-    status: data.status,
-    invocation: data.invocation,
-    dockerImage: data.docker_image,
-    sftpDetails: {
-        ip: data.sftp_details.ip,
-        port: data.sftp_details.port,
-    },
-    description: data.description ? (data.description.length > 0 ? data.description : null) : null,
-    limits: { ...data.limits },
-    eggFeatures: data.egg_features || [],
-    featureLimits: { ...data.feature_limits },
-    isTransferring: data.is_transferring,
-    variables: ((data.relationships?.variables as FractalResponseList | undefined)?.data || []).map(
-        rawDataToServerEggVariable
-    ),
-    allocations: ((data.relationships?.allocations as FractalResponseList | undefined)?.data || []).map(
-        rawDataToServerAllocation
-    ),
-});
+export const rawDataToServerObject = ({
+  attributes: data,
+}: FractalResponseData): Server => ({
+  id: data.identifier,
+  internalId: data.internal_id,
+  uuid: data.uuid,
+  name: data.name,
+  node: data.node,
+  isNodeUnderMaintenance: data.is_node_under_maintenance,
+  status: data.status,
+  invocation: data.invocation,
+  dockerImage: data.docker_image,
+  sftpDetails: {
+    ip: data.sftp_details.ip,
+    port: data.sftp_details.port,
+  },
+  description: data.description
+    ? data.description.length > 0
+      ? data.description
+      : null
+    : null,
+  limits: { ...data.limits },
+  eggFeatures: data.egg_features || [],
+  featureLimits: { ...data.feature_limits },
+  isTransferring: data.is_transferring,
+  variables: (
+    (data.relationships?.variables as FractalResponseList | undefined)?.data ||
+    []
+  ).map(rawDataToServerEggVariable),
+  allocations: (
+    (data.relationships?.allocations as FractalResponseList | undefined)
+      ?.data || []
+  ).map(rawDataToServerAllocation),
+})
 
 export default (uuid: string): Promise<[Server, string[]]> => {
-    return new Promise((resolve, reject) => {
-        http.get(`/api/client/servers/${uuid}`)
-            .then(({ data }) =>
-                resolve([
-                    rawDataToServerObject(data),
-                    // eslint-disable-next-line camelcase
-                    data.meta?.is_server_owner ? ['*'] : data.meta?.user_permissions || [],
-                ])
-            )
-            .catch(reject);
-    });
-};
+  return new Promise((resolve, reject) => {
+    http
+      .get(`/api/client/servers/${uuid}`)
+      .then(({ data }) =>
+        resolve([
+          rawDataToServerObject(data),
+          // eslint-disable-next-line camelcase
+          data.meta?.is_server_owner
+            ? ['*']
+            : data.meta?.user_permissions || [],
+        ])
+      )
+      .catch(reject)
+  })
+}
 
 /**
  * Get basic server info for ServerContext
  */
 export const getServerInfo = async (uuid: string) => {
-    try {
-        const response = await http.get(`/api/client/servers/${uuid}`);
-        const data = response.data;
-        
-        return {
-            uuid: data.attributes.uuid,
-            name: data.attributes.name,
-            description: data.attributes.description,
-            isInstalling: data.attributes.status === 'installing',
-            isTransferring: data.attributes.is_transferring,
-            isNodeUnderMaintenance: data.attributes.is_node_under_maintenance,
-        };
-    } catch (error) {
-        console.error('Error fetching server info:', error);
-        throw error;
+  try {
+    const response = await http.get(`/api/client/servers/${uuid}`)
+    const data = response.data
+
+    return {
+      id: data.attributes.identifier,
+      uuid: data.attributes.uuid,
+      name: data.attributes.name,
+      description: data.attributes.description,
+      isInstalling: data.attributes.status === 'installing',
+      isTransferring: data.attributes.is_transferring,
+      isNodeUnderMaintenance: data.attributes.is_node_under_maintenance,
     }
-};
+  } catch (error) {
+    console.error('Error fetching server info:', error)
+    throw error
+  }
+}

@@ -5,6 +5,15 @@ import { useParams, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useFilesStore, encodePathSegments } from '@/stores/filesStore'
 import { dirname, basename } from 'path'
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb'
+import React from 'react'
 
 interface Props {
   renderLeft?: React.ReactNode
@@ -45,7 +54,7 @@ export default function FileManagerBreadcrumbs({
     if (withinFileEditor && !isNewFile && searchParams.get('dir')) {
       const filePath = searchParams.get('dir') || '/'
       path = dirname(filePath)
-      
+
       // Handle root directory case
       if (path === '/' || path === '.') {
         path = ''
@@ -72,46 +81,57 @@ export default function FileManagerBreadcrumbs({
   const breadcrumbs = getBreadcrumbs()
 
   return (
-    <div className="flex flex-grow-0 items-center text-sm text-gray-500 overflow-x-auto p-2">
+    <div className="flex flex-grow-0 items-center text-sm overflow-x-auto">
       {renderLeft || <div className="w-12" />}
 
-      <div className="flex flex-wrap items-center">
-        <span className="px-1">/</span>
-        <span className="px-1 text-gray-700">home</span>
-        <span className="px-1">/</span>
+      <Breadcrumb>
+        <BreadcrumbList className="gap-0.5 sm:gap-0.5 text-sm">
+          <BreadcrumbItem className="gap-0.5 sm:gap-0.5">
+            <BreadcrumbLink asChild>
+              <Link href={`/server/${serverId}/files`}>home</Link>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator className="[&>svg]:size-3" />
+          <BreadcrumbItem className="gap-0.5 sm:gap-0.5">
+            <BreadcrumbLink asChild>
+              <Link href={`/server/${serverId}/files`}>container</Link>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
 
-        <Link
-          href={`/server/${serverId}/files`}
-          className="px-1 text-gray-700 hover:text-gray-900 hover:underline"
-        >
-          container
-        </Link>
+          {breadcrumbs.map((crumb, index) => (
+            <React.Fragment key={`crumb-${index}`}>
+              <BreadcrumbSeparator
+                key={`sep-${index}`}
+                className="[&>svg]:size-3"
+              />
+              <BreadcrumbItem
+                key={`item-${index}`}
+                className="gap-0.5 sm:gap-0.5"
+              >
+                <BreadcrumbLink asChild>
+                  <Link
+                    href={`/server/${serverId}/files?dir=${encodePathSegments(
+                      crumb.path
+                    )}`}
+                  >
+                    {crumb.name}
+                  </Link>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+            </React.Fragment>
+          ))}
 
-        {/* Add slashes and directory links */}
-        {breadcrumbs.length > 0 && <span className="px-1">/</span>}
-
-        {breadcrumbs.map((crumb, index) => (
-          <div key={index} className="flex items-center">
-            <Link
-              href={`/server/${serverId}/files?dir=${encodePathSegments(
-                crumb.path
-              )}`}
-              className="px-1 text-gray-700 hover:text-gray-900 hover:underline"
-            >
-              {crumb.name}
-            </Link>
-            {index < breadcrumbs.length - 1 && <span className="px-1">/</span>}
-          </div>
-        ))}
-
-        {/* Add filename at the end if we're in the file editor */}
-        {fileName && (
-          <>
-            <span className="px-1">/</span>
-            <span className="px-1 text-gray-900 font-medium">{fileName}</span>
-          </>
-        )}
-      </div>
+          {/* Add filename at the end if we're in the file editor */}
+          {fileName && (
+            <React.Fragment key="filename">
+              <BreadcrumbSeparator className="[&>svg]:size-3" />
+              <BreadcrumbItem className="gap-0.5 sm:gap-0.5">
+                <BreadcrumbPage>{fileName}</BreadcrumbPage>
+              </BreadcrumbItem>
+            </React.Fragment>
+          )}
+        </BreadcrumbList>
+      </Breadcrumb>
     </div>
   )
 }
