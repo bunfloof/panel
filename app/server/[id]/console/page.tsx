@@ -3,12 +3,14 @@
 import { useEffect } from 'react'
 import ConsoleClient from './components/ConsoleClient'
 import ServerStats from './components/ServerStats'
+import PowerControls from './components/PowerControls'
+import ServerStatusCard from './components/ServerStatusCard'
 import { useConsoleStore } from '@/stores/consoleStore'
 import { useServerStore } from '@/stores/serverStore'
 
 export default function ConsolePage() {
   const { requestLogs, logsRequested, setLogsRequested } = useConsoleStore()
-  const { isConnected } = useServerStore()
+  const { isConnected, server, status } = useServerStore()
 
   // Request logs whenever the console page is mounted
   useEffect(() => {
@@ -27,10 +29,30 @@ export default function ConsolePage() {
     // until we explicitly set it to false when returning to the console
   }, [isConnected, requestLogs, setLogsRequested])
 
+  const { isNodeUnderMaintenance } = server || {}
+
   return (
-    <>
-      <ConsoleClient />
-      <ServerStats />
-    </>
+    <div className="p-6 bg container mx-auto transition-all">
+      <div className="grid grid-cols-10 gap-6">
+        {/* Server Status Card */}
+        <ServerStatusCard />
+
+        {/* Power Controls and Console */}
+
+        <div className="flex flex-col col-span-10">
+          <PowerControls
+            status={status}
+            isNodeUnderMaintenance={isNodeUnderMaintenance}
+            className="mb-3"
+          />
+          <ConsoleClient />
+        </div>
+
+        {/* Performance Charts */}
+        <div className="flex flex-col col-span-10">
+          <ServerStats />
+        </div>
+      </div>
+    </div>
   )
 }

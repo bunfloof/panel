@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useParams } from 'next/navigation'
+import { useServerStore } from '@/stores/serverStore'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -58,8 +58,8 @@ export default function MoveFileModal({
   const [newDirParentPath, setNewDirParentPath] = useState('/')
   const [manualPath, setManualPath] = useState('')
 
-  const params = useParams<{ id: string }>()
-  const serverId = params.id
+  const { server } = useServerStore()
+  const serverId = server?.uuid as string
 
   const { directory: currentDirectory, setSelectedFiles } = useFilesStore()
 

@@ -63,7 +63,6 @@ interface ClickableProps {
 const Clickable = memo(
   ({ file, children, onDirectoryClick }: ClickableProps) => {
     const params = useParams<{ id: string }>()
-    const router = useRouter()
     const { directory } = useFilesStore()
 
     // For a real app, we'd also have permission checks here

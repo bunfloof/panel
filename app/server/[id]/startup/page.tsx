@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useParams } from 'next/navigation'
 import { toast } from 'sonner'
 import getServerStartup from '@/api/server/startup/getServerStartup'
 import setSelectedDockerImage from '@/api/server/startup/setSelectedDockerImage'
@@ -15,10 +14,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useServerStore } from '@/stores/serverStore'
 
 export default function StartupPage() {
-  const params = useParams()
-  const serverId = params.id as string
+  const { server } = useServerStore()
+  const serverId = server?.uuid as string
   const [loading, setLoading] = useState(false)
 
   // Fetch startup data

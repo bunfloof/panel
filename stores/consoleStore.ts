@@ -77,6 +77,15 @@ export const useConsoleStore = create<ConsoleState>()(
       },
 
       writeToTerminal: (line: string) => {
+        // Begin text replacement section
+        // Replace the pterodactyl prompt with fenix prompt (yellow to cyan)
+        // Remove this section if you don't like it
+        line = line.replace(
+          /\u001b\[1m\u001b\[33mcontainer@pterodactyl~/g,
+          '\u001b[1m\u001b[96mcontainer@fenix~'
+        )
+        // End text replacement section
+
         const terminal = get().terminal
         if (terminal) {
           terminal.writeln(line)
@@ -124,8 +133,11 @@ export const useConsoleStore = create<ConsoleState>()(
       },
 
       setupEventHandlers: () => {
-        const TERMINAL_PRELUDE =
-          '\u001b[1m\u001b[33mcontainer@pterodactyl~ \u001b[0m'
+        // Begin text replacement section
+        // Original: '\u001b[1m\u001b[33mcontainer@pterodactyl~ \u001b[0m'
+        // Remove this comment block if you don't like it
+        const TERMINAL_PRELUDE = '\u001b[1m\u001b[96mcontainer@fenix~ \u001b[0m'
+        // End text replacement section
 
         // Event handlers
         const handleConsoleOutput = (args: any) => {

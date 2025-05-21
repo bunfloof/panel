@@ -22,12 +22,14 @@ import { dirname } from 'path'
 import CodeMirrorEditor from '../components/CodeMirrorEditor'
 import { toast } from 'sonner'
 import modes from '../components/modes'
+import { useServerStore } from '@/stores/serverStore'
 
 export default function FileEditPage() {
   const params = useParams<{ id: string }>()
   const searchParams = useSearchParams()
   const router = useRouter()
-  const serverId = params.id
+  const { server } = useServerStore()
+  const serverId = server?.uuid as string
 
   // Determine if we're editing or creating a new file
   const isNewFile = !searchParams.get('dir')

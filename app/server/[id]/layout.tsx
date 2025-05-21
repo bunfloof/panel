@@ -28,10 +28,6 @@ export default function ServerLayout({ children }: ServerLayoutProps) {
   const { server, loading, error, inConflictState, isConsoleTab } =
     useServerStateManager()
 
-  // Get the server ID directly from the URL params
-  const params = useParams()
-  const serverId = params.id as string
-
   return (
     <SubNavigation serverId={server?.id || ''}>
       {/* Show conflict state renderer for issues like suspended server or transferring */}

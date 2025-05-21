@@ -10,7 +10,6 @@ import 'xterm/css/xterm.css'
 import { useServerStore } from '@/stores/serverStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
 import { useConsoleStore } from '@/stores/consoleStore'
-import { useParams } from 'next/navigation'
 import { useRouter } from 'next/navigation'
 
 export default function ConsoleClient() {
@@ -21,12 +20,12 @@ export default function ConsoleClient() {
     command,
     setCommand,
     navigateHistory,
-    sendCommand,
+    sendCommand: originalSendCommand,
     setTerminal,
     setTerminalReady,
     setupEventHandlers,
   } = useConsoleStore()
-  const params = useParams()
+
   const router = useRouter()
 
   // Terminal refs for direct manipulation
@@ -42,6 +41,22 @@ export default function ConsoleClient() {
     isInstalling: false,
     status: null,
   })
+
+   const serverId = server?.uuid as string
+
+  // Function to scroll terminal to bottom
+  const scrollToBottom = () => {
+    if (terminalInstance.current) {
+      terminalInstance.current.scrollToBottom()
+    }
+  }
+
+  // Wrapped sendCommand to always scroll to bottom after sending
+  const sendCommand = () => {
+    originalSendCommand()
+    // Use setTimeout to ensure this runs after the command output starts rendering
+    setTimeout(() => scrollToBottom(), 50)
+  }
 
   // Basic xterm color theme
   const theme = {
@@ -80,7 +95,7 @@ export default function ConsoleClient() {
       refreshTimerRef.current = null
     }
 
-    const serverId = params.id as string
+   
     const isInstalling = server?.isInstalling || false
     const isRestoringBackup = status === 'restoring_backup'
 
@@ -172,7 +187,7 @@ export default function ConsoleClient() {
         refreshTimerRef.current = null
       }
     }
-  }, [server?.isInstalling, status, params.id, fetchServer, router])
+  }, [server?.isInstalling, status, serverId, fetchServer, router])
 
   // Initialize terminal
   useEffect(() => {
@@ -270,10 +285,9 @@ export default function ConsoleClient() {
 
   // Get server state values
   const { isInstalling, isTransferring, isNodeUnderMaintenance } = server || {}
-  const killable = status === 'stopping'
 
   return (
-    <div className="p-0">
+    <div className="p-0 -mx-6 sm:mx-0">
       {/* Alert for server state */}
       {(isNodeUnderMaintenance || isInstalling || isTransferring) && (
         <Alert className="mb-4">
@@ -287,36 +301,8 @@ export default function ConsoleClient() {
         </Alert>
       )}
 
-      {/* Power control buttons */}
-      <div className="flex space-x-2 items-end justify-end mb-4">
-        <Button
-          variant="default"
-          className="flex-1 md:flex-none"
-          disabled={status !== 'offline' || isNodeUnderMaintenance}
-          onClick={() => sendPowerAction('start')}
-        >
-          Start
-        </Button>
-        <Button
-          variant="outline"
-          className="flex-1 md:flex-none"
-          disabled={!status || isNodeUnderMaintenance}
-          onClick={() => sendPowerAction('restart')}
-        >
-          Restart
-        </Button>
-        <Button
-          variant="destructive"
-          className="flex-1 md:flex-none"
-          disabled={status === 'offline' || isNodeUnderMaintenance}
-          onClick={() => sendPowerAction(killable ? 'kill' : 'stop')}
-        >
-          {killable ? 'Kill' : 'Stop'}
-        </Button>
-      </div>
-
       {/* Terminal */}
-      <div className="relative">
+      <div className="relative border rounded-lg overflow-hidden shadow">
         {/* Loading overlay */}
         {!isConnected && (
           <div className="absolute inset-0 bg-black/50 flex items-center justify-center z-10 rounded-lg">
@@ -334,14 +320,14 @@ export default function ConsoleClient() {
           <Input
             type="text"
             placeholder="Type a command..."
-            className="w-full p-2 border-0 rounded-none font-mono bg-gray-900 text-white focus:ring-0 focus:ring-offset-0 focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none"
+            className="w-full p-2 border-0 rounded-none font-mono focus:ring-0 focus:ring-offset-0 focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none"
             disabled={!isConnected || isNodeUnderMaintenance}
             value={command}
             onChange={(e) => setCommand(e.target.value)}
             onKeyDown={handleCommandKeyDown}
           />
           <Button
-            className="absolute right-1 bg-gray-800 top-1/2 transform -translate-y-1/2 p-0 h-8 hover:bg-gray-700"
+            className="absolute right-0 top-1/2 transform -translate-y-1/2 p-0 h-8 "
             disabled={!isConnected || isNodeUnderMaintenance}
             onClick={sendCommand}
           >

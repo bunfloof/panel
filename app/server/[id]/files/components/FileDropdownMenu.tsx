@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useParams } from 'next/navigation'
+import { useServerStore } from '@/stores/serverStore'
 import { join } from 'path'
 import {
   MoreHorizontalIcon,
@@ -61,8 +61,8 @@ export default function FileDropdownMenu({
   const [showConfirmation, setShowConfirmation] = useState(false)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
 
-  const params = useParams<{ id: string }>()
-  const serverId = params.id
+  const { server } = useServerStore()
+  const serverId = server?.uuid as string
 
   const { directory } = useFilesStore()
 

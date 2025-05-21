@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'next/navigation'
+import { useServerStore } from '@/stores/serverStore'
 import Link from 'next/link'
 import { useFilesStore, encodePathSegments } from '@/stores/filesStore'
 import { dirname, basename } from 'path'
@@ -27,9 +28,9 @@ export default function FileManagerBreadcrumbs({
   isNewFile = false,
 }: Props) {
   const [fileName, setFileName] = useState<string | null>(null)
-  const params = useParams<{ id: string }>()
+  const { server } = useServerStore()
   const searchParams = useSearchParams()
-  const serverId = params.id
+  const serverId = server?.uuid as string
 
   const { directory } = useFilesStore()
 

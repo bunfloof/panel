@@ -1,7 +1,6 @@
 'use client'
 
 import React, { useRef, useState, useEffect } from 'react'
-import { useParams } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { CloudUploadIcon } from 'lucide-react'
 import { useFilesStore } from '@/stores/filesStore'
@@ -9,6 +8,7 @@ import { getFileUploadUrl } from '@/api/server/files'
 import { httpErrorToHuman } from '@/api/http'
 import axios from 'axios'
 import { toast } from 'sonner'
+import { useServerStore } from '@/stores/serverStore'
 
 interface UploadButtonProps {
   className?: string
@@ -22,8 +22,8 @@ export default function UploadButton({
   const fileUploadInput = useRef<HTMLInputElement>(null)
   const [dragActive, setDragActive] = useState(false)
 
-  const params = useParams<{ id: string }>()
-  const serverId = params.id
+  const { server } = useServerStore()
+  const serverId = server?.uuid as string
 
   const {
     directory,

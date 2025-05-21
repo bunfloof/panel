@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useParams } from 'next/navigation'
+import { useServerStore } from '@/stores/serverStore'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import {
@@ -31,8 +31,8 @@ export default function MassActionsBar({
   const [loading, setLoading] = useState(false)
   const [loadingMessage, setLoadingMessage] = useState('')
 
-  const params = useParams<{ id: string }>()
-  const serverId = params.id
+  const { server } = useServerStore()
+  const serverId = server?.uuid as string
 
   const { directory, selectedFiles, setSelectedFiles } = useFilesStore()
 

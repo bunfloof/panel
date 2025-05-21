@@ -195,7 +195,7 @@ export const useWebSocketStore = create<WebSocketState>()(
               const event = data.event
               const args = data.args || []
 
-              console.log(`[DEBUG] Received socket event: ${event}`, args)
+              //console.log(`[DEBUG] Received socket event: ${event}`, args)
 
               if (event === 'auth success') {
                 set({ connected: true })

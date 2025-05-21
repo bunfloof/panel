@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Spinner } from '@/components/ui/spinner'
 import { useSearchParams, useParams } from 'next/navigation'
+import { useServerStore } from '@/stores/serverStore'
 import { Button } from '@/components/ui/button'
 import { AlertCircle, X } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -44,8 +45,8 @@ const transformActivityLog = (data: any): ActivityLog => ({
 })
 
 export default function ActivityPage() {
-  const params = useParams()
-  const serverId = params.id as string
+  const { server } = useServerStore()
+  const serverId = server?.uuid as string
   const searchParams = useSearchParams()
   const eventFilter = searchParams.get('event')
 

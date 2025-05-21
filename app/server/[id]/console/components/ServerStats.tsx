@@ -23,6 +23,7 @@ import {
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import StreamingPlugin from '@robloche/chartjs-plugin-streaming'
 import 'chartjs-adapter-date-fns'
+import { Card } from '@/components/ui/card'
 
 // Register Chart.js components
 ChartJS.register(
@@ -38,9 +39,6 @@ ChartJS.register(
 
 // Format bytes like Pterodactyl
 const bytesToString = (bytes: number) => {
-  // Log the value (for debugging)
-  console.log('Formatting bytes value:', bytes, typeof bytes)
-
   // Handle all possible invalid cases
   if (bytes === undefined || bytes === null || isNaN(bytes) || bytes <= 0) {
     return '0 Bytes'
@@ -98,8 +96,8 @@ export default function ServerStats() {
         fill: true,
         label: 'CPU',
         data: cpuDataRef.current,
-        borderColor: '#10B981', // tailwind: green-500
-        backgroundColor: 'rgba(16, 185, 129, 0.5)', // tailwind: green-500 with opacity
+        borderColor: 'rgba(16, 185, 129, 1)', // green-500
+        backgroundColor: 'rgba(16, 185, 129, 0.15)', // very light green
       },
     ],
   }
@@ -110,8 +108,8 @@ export default function ServerStats() {
         fill: true,
         label: 'Memory',
         data: memoryDataRef.current,
-        borderColor: '#3B82F6', // tailwind: blue-500
-        backgroundColor: 'rgba(59, 130, 246, 0.5)', // tailwind: blue-500 with opacity
+        borderColor: 'rgba(59, 130, 246, 1)', // blue-500
+        backgroundColor: 'rgba(59, 130, 246, 0.15)', // very light blue
       },
     ],
   }
@@ -122,15 +120,15 @@ export default function ServerStats() {
         fill: true,
         label: 'Network In',
         data: networkInDataRef.current,
-        borderColor: '#FBBF24', // tailwind: yellow-400
-        backgroundColor: 'rgba(251, 191, 36, 0.5)', // tailwind: yellow-400 with opacity
+        borderColor: 'rgba(251, 191, 36, 1)', // yellow-400
+        backgroundColor: 'rgba(251, 191, 36, 0.15)', // very light yellow
       },
       {
         fill: true,
         label: 'Network Out',
         data: networkOutDataRef.current,
-        borderColor: '#3B82F6', // tailwind: blue-500
-        backgroundColor: 'rgba(59, 130, 246, 0.5)', // tailwind: blue-500 with opacity
+        borderColor: 'rgba(59, 130, 246, 1)', // blue-500
+        backgroundColor: 'rgba(59, 130, 246, 0.15)', // very light blue
       },
     ],
   }
@@ -230,20 +228,23 @@ export default function ServerStats() {
       x: {
         type: 'realtime',
         realtime: {
-          duration: 20000, // Display 20 seconds of data
-          refresh: 1000, // Update every 1000ms
-          delay: 1000, // Slight delay to ensure smooth animation
-          frameRate: 30, // Higher frame rate for smoother animation
-          pause: false, // Don't pause when chart is hovered
+          duration: 20000,
+          refresh: 1000,
+          delay: 1000,
+          frameRate: 30,
+          pause: false,
           onRefresh: createOnRefresh((chart) => {
-            // Add directly to our persistent ref
             cpuDataRef.current.push({
               x: Date.now(),
               y: latestStats.current.cpu,
             })
           }),
         },
-        grid: { display: false },
+        grid: {
+          display: false,
+          drawBorder: false,
+        },
+        border: { display: false },
         ticks: { display: false },
       },
       y: {
@@ -251,13 +252,15 @@ export default function ServerStats() {
         min: 0,
         grid: {
           display: true,
-          color: '#9CA3AF',
+          color: 'oklch(0.8 0 0)',
           lineWidth: 1,
+          drawBorder: false,
         },
+        border: { display: false },
         ticks: {
           display: true,
           count: 3,
-          color: '#E5E7EB',
+          color: 'oklch(0.8 0 0)',
           callback: (value: any) =>
             value === 0 ? '0.00%' : `${value.toFixed(2)}%`,
         },
@@ -296,14 +299,17 @@ export default function ServerStats() {
           frameRate: 30,
           pause: false,
           onRefresh: createOnRefresh((chart) => {
-            // Add directly to our persistent ref
             memoryDataRef.current.push({
               x: Date.now(),
               y: latestStats.current.memory,
             })
           }),
         },
-        grid: { display: false },
+        grid: {
+          display: false,
+          drawBorder: false,
+        },
+        border: { display: false },
         ticks: { display: false },
       },
       y: {
@@ -311,13 +317,15 @@ export default function ServerStats() {
         min: 0,
         grid: {
           display: true,
-          color: '#9CA3AF',
+          color: 'oklch(0.8 0 0)',
           lineWidth: 1,
+          drawBorder: false,
         },
+        border: { display: false },
         ticks: {
           display: true,
           count: 3,
-          color: '#E5E7EB',
+          color: 'oklch(0.8 0 0)',
           callback: (value: any) => `${value} MiB`,
         },
       },
@@ -358,7 +366,6 @@ export default function ServerStats() {
           frameRate: 30,
           pause: false,
           onRefresh: createOnRefresh((chart) => {
-            // Add directly to our persistent refs
             networkInDataRef.current.push({
               x: Date.now(),
               y: latestStats.current.rxRate,
@@ -369,22 +376,27 @@ export default function ServerStats() {
             })
           }),
         },
-        grid: { display: false },
+        grid: {
+          display: false,
+          drawBorder: false,
+        },
+        border: { display: false },
         ticks: { display: false },
       },
       y: {
         min: 0,
         grid: {
           display: true,
-          color: '#9CA3AF',
+          color: 'oklch(0.8 0 0)',
           lineWidth: 1,
+          drawBorder: false,
         },
+        border: { display: false },
         ticks: {
           display: true,
           count: 3,
-          color: '#E5E7EB',
+          color: 'oklch(0.8 0 0)',
           callback: (value: any) => {
-            // Ensure we always return "0 Bytes" for anything that's not a valid number
             if (
               value === undefined ||
               value === null ||
@@ -405,31 +417,31 @@ export default function ServerStats() {
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-4">
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 ">
       {/* CPU Chart */}
-      <div className="bg-gray-700 rounded-lg p-4 shadow-sm">
-        <h3 className="text-gray-100 font-medium mb-2">CPU Load</h3>
+      <Card className="p-4 bg-cardshadow-none">
+        <h3 className="text-primary font-medium mb-2">CPU Load</h3>
         <div className="relative w-full" style={{ paddingBottom: '50%' }}>
           <div className="absolute inset-0">
             <Line data={cpuData} options={cpuOptions} />
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* Memory Chart */}
-      <div className="bg-gray-700 rounded-lg p-4 shadow-sm">
-        <h3 className="text-gray-100 font-medium mb-2">Memory</h3>
+      <Card className="p-4 bg-card shadow-none">
+        <h3 className="text-primary font-medium mb-2">Memory</h3>
         <div className="relative w-full" style={{ paddingBottom: '50%' }}>
           <div className="absolute inset-0">
             <Line data={memoryData} options={memoryOptions} />
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* Network Chart */}
-      <div className="bg-gray-700 rounded-lg p-4 shadow-sm">
+      <Card className="p-4 bg-card shadow-none">
         <div className="flex items-center justify-between mb-2">
-          <h3 className="text-gray-100 font-medium">Network</h3>
+          <h3 className="text-primary font-medium">Network</h3>
           <div className="flex items-center gap-2">
             <TooltipProvider>
               <Tooltip>
@@ -462,7 +474,7 @@ export default function ServerStats() {
             <Line data={networkData} options={networkOptions} />
           </div>
         </div>
-      </div>
+      </Card>
     </div>
   )
 }

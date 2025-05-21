@@ -7,6 +7,7 @@ import { loadDirectory, FileObject } from '@/api/server/files'
 import { httpErrorToHuman } from '@/api/http'
 import useSWR, { mutate, SWRConfig } from 'swr'
 import { ArrowUpDown } from 'lucide-react'
+import { useServerStore } from '@/stores/serverStore'
 
 // Components
 import { Spinner } from '@/components/ui/spinner'
@@ -19,6 +20,7 @@ import FileManagerStatus from './components/FileManagerStatus'
 import MassActionsBar from './components/MassActionsBar'
 import FileObjectRow from './components/FileObjectRow'
 import FileActionCheckbox from './components/FileActionCheckbox'
+
 
 // Helper for sorting files (directories first, then alphabetically)
 const sortFiles = (
@@ -62,10 +64,9 @@ const directoryFetcher = async (key: string) => {
 }
 
 export default function FilesPage() {
-  const params = useParams<{ id: string }>()
+  const { server } = useServerStore()
   const searchParams = useSearchParams()
-  const router = useRouter()
-  const serverId = params.id
+  const serverId = server?.uuid as string
 
   const [error, setError] = useState<string | null>(null)
   const [sortBy, setSortBy] = useState<string>('name')

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useParams } from 'next/navigation'
+import { useServerStore } from '@/stores/serverStore'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -44,9 +44,9 @@ export default function ChmodFileModal({
   files,
   onComplete,
 }: ChmodFileModalProps) {
+  const { server } = useServerStore()
+  const serverId = server?.uuid as string
   const [error, setError] = useState<string | null>(null)
-  const params = useParams<{ id: string }>()
-  const serverId = params.id
 
   const { directory, setSelectedFiles } = useFilesStore()
 

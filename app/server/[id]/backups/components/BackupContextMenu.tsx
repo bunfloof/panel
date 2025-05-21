@@ -36,7 +36,6 @@ import {
   restoreServerBackup,
   lockBackup,
 } from '@/api/server/backups'
-import { useServer } from '@/app/server/[id]/ServerProvider'
 import { useServerStore } from '@/stores/serverStore'
 
 // Helper function to extract error message from API response
@@ -64,13 +63,8 @@ export function BackupContextMenu({
   onBackupDeleted,
 }: BackupContextMenuProps) {
   const { id } = useParams()
-  const { server } = useServer()
+  const { server, setStatus, setServer } = useServerStore()
   const serverId = server?.uuid || (id as string)
-  console.log('BackupContextMenu server ID sources:', {
-    fromContext: server?.uuid,
-    fromParams: id,
-    using: serverId,
-  })
 
   const [isLoading, setIsLoading] = useState(false)
   const [dropdownOpen, setDropdownOpen] = useState(false)
@@ -130,18 +124,17 @@ export function BackupContextMenu({
       await restoreServerBackup(serverId, backup.uuid, truncateFiles)
       toast.success('Server is being restored from backup')
 
-      // Update server status in the store and also set isInstalling flag
-      const serverStore = useServerStore.getState()
-      serverStore.setStatus('restoring_backup')
+      // Update server status in the store
+      setStatus('restoring_backup')
 
       // Also update the server object with isInstalling set to true
       // This is needed because the conflict state checks this property
-      if (serverStore.server) {
+      if (server) {
         const updatedServer = {
-          ...serverStore.server,
+          ...server,
           isInstalling: true, // Consider the server as "installing" while restoring
         }
-        serverStore.setServer(updatedServer)
+        setServer(updatedServer)
       }
 
       // Call the parent's onBackupRestored callback to trigger a server state refresh
@@ -254,7 +247,7 @@ export function BackupContextMenu({
                 <DropdownMenuItem
                   onClick={() => openDialog(setDeleteDialogOpen)}
                   disabled={isLoading}
-                  className="text-red-500 focus:text-red-500"
+                  className="text-red-500"
                 >
                   <TrashIcon className="h-4 w-4 mr-2" />
                   <span>Delete</span>
@@ -265,98 +258,105 @@ export function BackupContextMenu({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {/* Delete Dialog */}
-      <Dialog
-        open={deleteDialogOpen}
-        onOpenChange={(open) => {
-          if (!isLoading) setDeleteDialogOpen(open)
-        }}
-      >
+      {/* Restore confirmation modal */}
+      <Dialog open={restoreDialogOpen} onOpenChange={setRestoreDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete "{backup.name}"</DialogTitle>
+            <DialogTitle>Restore server?</DialogTitle>
             <DialogDescription>
-              This is a permanent operation. The backup cannot be recovered once
-              deleted.
+              All server files will be restored to the state they were in when
+              this backup was created. This cannot be undone.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button
-              variant="destructive"
-              onClick={handleDelete}
-              disabled={isLoading}
-            >
-              {isLoading ? 'Deleting...' : 'Delete'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
-      {/* Restore Dialog */}
-      <Dialog
-        open={restoreDialogOpen}
-        onOpenChange={(open) => {
-          if (!isLoading) setRestoreDialogOpen(open)
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Restore "{backup.name}"</DialogTitle>
-            <DialogDescription>
-              Your server will be stopped. You will not be able to control the
-              power state, access the file manager, or create additional backups
-              until completed.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="bg-gray-800 p-3 rounded-md my-4">
+          <div className="space-y-2 my-6">
             <div className="flex items-center space-x-2">
               <Checkbox
                 id="truncate-files"
                 checked={truncateFiles}
                 onCheckedChange={(checked) =>
-                  setTruncateFiles(checked as boolean)
+                  setTruncateFiles(checked === true)
                 }
               />
-              <Label htmlFor="truncate-files" className="text-sm">
+              <Label htmlFor="truncate-files">
                 Delete all files before restoring backup
               </Label>
             </div>
+            <p className="text-sm text-neutral-400 ml-6">
+              By default, the restoration process only adds or replaces files
+              that exist in the backup. Enabling this option will delete all
+              existing files first.
+            </p>
           </div>
+
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
+              <Button variant="outline" disabled={isLoading}>
+                Cancel
+              </Button>
             </DialogClose>
-            <Button onClick={handleRestore} disabled={isLoading}>
-              {isLoading ? 'Restoring...' : 'Restore'}
+            <Button
+              onClick={handleRestore}
+              disabled={isLoading}
+              className="ml-2"
+            >
+              {isLoading ? 'Restoring...' : 'Restore backup'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Unlock Dialog */}
-      <Dialog
-        open={unlockDialogOpen}
-        onOpenChange={(open) => {
-          if (!isLoading) setUnlockDialogOpen(open)
-        }}
-      >
+      {/* Delete confirmation modal */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Unlock "{backup.name}"</DialogTitle>
+            <DialogTitle>Delete backup?</DialogTitle>
             <DialogDescription>
-              This backup will no longer be protected from automated or
-              accidental deletions.
+              This backup will be permanently deleted and cannot be recovered.
             </DialogDescription>
           </DialogHeader>
+
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
+              <Button variant="outline" disabled={isLoading}>
+                Cancel
+              </Button>
             </DialogClose>
-            <Button onClick={handleLockAction} disabled={isLoading}>
-              {isLoading ? 'Unlocking...' : 'Unlock'}
+            <Button
+              onClick={handleDelete}
+              disabled={isLoading}
+              variant="destructive"
+              className="ml-2"
+            >
+              {isLoading ? 'Deleting...' : 'Delete backup'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Unlock confirmation modal */}
+      <Dialog open={unlockDialogOpen} onOpenChange={setUnlockDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Unlock backup?</DialogTitle>
+            <DialogDescription>
+              Unlocking this backup will allow it to be deleted. This action
+              cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline" disabled={isLoading}>
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button
+              onClick={handleLockAction}
+              disabled={isLoading}
+              className="ml-2"
+            >
+              {isLoading ? 'Unlocking...' : 'Unlock backup'}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useParams } from 'next/navigation'
 import { format, formatDistanceToNow } from 'date-fns'
 import { LockIcon, ArchiveIcon, MoreHorizontalIcon } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
@@ -10,7 +9,7 @@ import { BackupContextMenu } from './BackupContextMenu'
 import { getServerBackup } from '@/api/server/backups'
 import { toast } from 'sonner'
 import { useWebSocket } from '@/app/WebSocketContext'
-import { useServer } from '@/app/server/[id]/ServerProvider'
+import { useServerStore } from '@/stores/serverStore'
 
 // Helper function to extract error message from API response
 const extractErrorMessage = (error: any): string => {
@@ -44,14 +43,8 @@ export function BackupRow({
   onBackupRestored,
   onBackupDeleted,
 }: BackupRowProps) {
-  const { id } = useParams()
-  const { server } = useServer()
-  const serverId = server?.uuid || (id as string)
-  console.log('BackupRow server ID sources:', {
-    fromContext: server?.uuid,
-    fromParams: id,
-    using: serverId,
-  })
+  const { server } = useServerStore()
+  const serverId = server?.uuid
 
   const [currentBackup, setCurrentBackup] = useState<ServerBackup>(backup)
   const [isDeleted, setIsDeleted] = useState(false)

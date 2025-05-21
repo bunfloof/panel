@@ -12,7 +12,6 @@ import {
   useServerBackups,
   useBackupContext,
 } from '@/api/server/backups'
-import { useServer } from '@/app/server/[id]/ServerProvider'
 import { ServerBackup } from '@/api/server/types'
 import { default as getServer } from '@/api/server/getServer'
 import { Server } from '@/api/server/getServer'
@@ -21,18 +20,12 @@ import { useWebSocket } from '@/app/WebSocketContext'
 
 export default function BackupsPage() {
   const { id } = useParams()
-  const { server, loading } = useServer()
+  const { server, setStatus } = useServerStore()
   const [page, setPage] = useState(1)
   const [serverData, setServerData] = useState<Server | null>(null)
-  const { setStatus } = useServerStore()
 
   // Get server ID from context with fallback to params
   const serverId = server?.uuid || (id as string)
-  console.log('BackupsPage server ID sources:', {
-    fromContext: server?.uuid,
-    fromParams: id,
-    using: serverId,
-  })
 
   // Fetch the full server data to get feature limits
   useEffect(() => {
@@ -122,15 +115,6 @@ export default function BackupsPage() {
       return (
         <div className="flex items-center justify-center w-full h-64">
           <Spinner />
-        </div>
-      )
-    }
-
-    // Error state
-    if (!backups) {
-      return (
-        <div className="p-4 border rounded-md border-red-500 bg-red-500/10 text-red-500">
-          Failed to load backups
         </div>
       )
     }
@@ -249,7 +233,7 @@ export default function BackupsPage() {
   }
 
   // If we're still loading the server data, show a loading spinner
-  if (loading && !serverData) {
+  if (!server && !serverData) {
     return (
       <div className="flex items-center justify-center w-full h-64">
         <Spinner />
