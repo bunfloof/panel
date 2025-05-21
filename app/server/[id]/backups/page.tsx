@@ -16,7 +16,7 @@ import { ServerBackup } from '@/api/server/types'
 import { default as getServer } from '@/api/server/getServer'
 import { Server } from '@/api/server/getServer'
 import { useServerStore } from '@/stores/serverStore'
-import { useWebSocket } from '@/app/WebSocketContext'
+import { useWebSocketStore } from '@/stores/websocketStore'
 
 export default function BackupsPage() {
   const { id } = useParams()
@@ -54,7 +54,7 @@ export default function BackupsPage() {
       isLoading,
       mutate,
     } = useServerBackups(serverId || '')
-    const { addListener, removeListener } = useWebSocket()
+    const { addListener, removeListener } = useWebSocketStore()
 
     // Get backup limit from server data
     const backupLimit = serverData?.featureLimits?.backups ?? 0
@@ -120,7 +120,8 @@ export default function BackupsPage() {
     }
 
     return (
-      <div className="space-y-4">
+      <div className="container mx-auto p-4 space-y-8">
+        <h1 className="text-3xl font-bold mb-4">Backups</h1>
         {error && (
           <div className="p-4 border rounded-md border-red-500 bg-red-500/10 text-red-500">
             Failed to load backups
@@ -128,16 +129,16 @@ export default function BackupsPage() {
         )}
 
         <div className="space-y-2">
-          {backups.items.length === 0 ? (
+          {backups?.items.length === 0 ? (
             backupLimit > 0 ? (
-              <p className="text-center text-sm text-neutral-500">
+              <p className="text-center text-sm text-muted-foreground">
                 {page > 1
                   ? "Looks like we've run out of backups to show you, try going back a page."
                   : 'It looks like there are no backups currently stored for this server.'}
               </p>
             ) : null
           ) : (
-            backups.items.map((backup, index) => (
+            backups?.items.map((backup, index) => (
               <BackupRow
                 key={backup.uuid}
                 backup={backup}
@@ -176,7 +177,7 @@ export default function BackupsPage() {
           )}
         </div>
 
-        {backups.pagination && backups.pagination.totalPages > 1 && (
+        {backups?.pagination && backups?.pagination.totalPages > 1 && (
           <div className="flex justify-center mt-4">
             <nav className="flex space-x-2">
               <Button
@@ -189,16 +190,18 @@ export default function BackupsPage() {
               </Button>
 
               <div className="flex items-center px-4">
-                Page {page} of {backups.pagination.totalPages}
+                Page {page} of {backups?.pagination.totalPages}
               </div>
 
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() =>
-                  setPage((p) => Math.min(backups.pagination.totalPages, p + 1))
+                  setPage((p) =>
+                    Math.min(backups?.pagination.totalPages, p + 1)
+                  )
                 }
-                disabled={page === backups.pagination.totalPages}
+                disabled={page === backups?.pagination.totalPages}
               >
                 Next
               </Button>
@@ -214,13 +217,13 @@ export default function BackupsPage() {
         )}
 
         <div className="mt-6 sm:flex items-center justify-end">
-          {backupLimit > 0 && backups.backupCount > 0 && (
+          {backupLimit > 0 && (backups?.backupCount ?? 0) > 0 && (
             <p className="text-sm text-muted-foreground mb-4 sm:mr-6 sm:mb-0">
-              {backups.backupCount} of {backupLimit} backups have been created
+              {backups?.backupCount} of {backupLimit} backups have been created
               for this server.
             </p>
           )}
-          {backupLimit > 0 && backupLimit > backups.backupCount && (
+          {backupLimit > 0 && backupLimit > (backups?.backupCount ?? 0) && (
             <CreateBackupButton
               serverId={serverId}
               className="w-full sm:w-auto"

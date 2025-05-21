@@ -52,30 +52,28 @@ export default function ReinstallServerBox() {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-medium">Reinstall Server</h2>
+      <h2 className="text-xl font-medium">Run Installation Script</h2>
 
       <div className="bg-muted/30 p-4 rounded-lg border space-y-4">
         <div className="flex items-start gap-3">
           <AlertTriangle className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
           <p className="text-sm">
-            Reinstalling your server will stop it, and then re-run the
-            installation script that initially set it up.{' '}
-            <strong>
-              Some files may be deleted or modified during this process, please
-              back up your data before continuing.
-            </strong>
+            Running the installation script your server will stop it, and then
+            re-run the installation script that initially set it up based on the
+            values that you put in the Startup tab.{' '}
+            <strong>Some files may be overwritten during this process.</strong>
           </p>
         </div>
 
         <div className="flex justify-end">
           <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-              <Button variant="destructive">Reinstall Server</Button>
+              <Button variant="destructive">Run Installation Script</Button>
             </DialogTrigger>
 
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Confirm server reinstallation</DialogTitle>
+                <DialogTitle>Confirm server installation script</DialogTitle>
                 <DialogDescription>
                   Your server will be stopped and some files may be deleted or
                   modified during this process. Are you sure you wish to
@@ -99,7 +97,7 @@ export default function ReinstallServerBox() {
                   {isSubmitting && (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   )}
-                  Yes, reinstall server
+                  Yes, run installation script
                 </Button>
               </DialogFooter>
             </DialogContent>

@@ -200,7 +200,7 @@ export function BackupContextMenu({
       <DropdownMenu open={dropdownOpen} onOpenChange={setDropdownOpen}>
         <DropdownMenuTrigger asChild>
           <button className="text-gray-200 transition-colors duration-150 hover:text-gray-100 p-2">
-            <MoreHorizontalIcon className="h-4 w-4 text-neutral-500" />
+            <MoreHorizontalIcon className="h-4 w-4 text-muted-foreground" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">

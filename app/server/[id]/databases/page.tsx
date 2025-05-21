@@ -62,7 +62,8 @@ export default function DatabasesPage() {
   }
 
   return (
-    <div className="container mx-auto py-6">
+    <div className="container mx-auto p-4 space-y-8">
+      <h1 className="text-3xl font-bold mb-4">SQL Databases</h1>
       {isLoading ? (
         <div className="flex justify-center items-center h-32">
           <Spinner size="lg" />
@@ -91,7 +92,7 @@ export default function DatabasesPage() {
           )}
 
           {databaseLimit === 0 && (
-            <p className="text-center text-sm text-neutral-500 mt-4">
+            <p className="text-center text-sm text-muted-foreground mt-4">
               Databases cannot be created for this server because the database
               limit is set to 0.
             </p>
@@ -99,7 +100,7 @@ export default function DatabasesPage() {
 
           <div className="mt-6 sm:flex items-center justify-end">
             {databaseLimit > 0 && databases.length > 0 && (
-              <p className="text-sm text-neutral-500 mb-4 sm:mr-6 sm:mb-0">
+              <p className="text-sm text-muted-foreground mb-4 sm:mr-6 sm:mb-0">
                 {databases.length} of {databaseLimit} databases have been
                 allocated to this server.
               </p>

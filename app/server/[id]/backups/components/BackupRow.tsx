@@ -8,7 +8,7 @@ import { ServerBackup } from '@/api/server/types'
 import { BackupContextMenu } from './BackupContextMenu'
 import { getServerBackup } from '@/api/server/backups'
 import { toast } from 'sonner'
-import { useWebSocket } from '@/app/WebSocketContext'
+import { useWebSocketStore } from '@/stores/websocketStore'
 import { useServerStore } from '@/stores/serverStore'
 
 // Helper function to extract error message from API response
@@ -48,7 +48,7 @@ export function BackupRow({
 
   const [currentBackup, setCurrentBackup] = useState<ServerBackup>(backup)
   const [isDeleted, setIsDeleted] = useState(false)
-  const { addListener, removeListener } = useWebSocket()
+  const { addListener, removeListener } = useWebSocketStore()
 
   // Force a refetch after component mounts for backups in progress
   useEffect(() => {
@@ -180,7 +180,7 @@ export function BackupRow({
             addSuffix: true,
           })}
         </p>
-        <p className="text-xs text-neutral-500 uppercase mt-1">Created</p>
+        <p className="text-xs text-muted-foreground uppercase mt-1">Created</p>
       </div>
       <div
         className="mt-4 md:mt-0 ml-auto md:ml-6 flex-shrink-0"

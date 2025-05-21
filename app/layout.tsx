@@ -4,6 +4,8 @@ import './globals.css'
 import MainNavigation from './components/MainNavigation'
 import { Toaster } from '@/components/ui/sonner'
 
+import SubNavigation from './components/SubNavigation'
+
 const geistSans = Geist({
   variable: '--font-geist-sans',
   subsets: ['latin'],

@@ -78,7 +78,7 @@ export default function ServerStatusCard() {
   const { addListener, removeListener } = useWebSocketStore()
   // State for server stats
   const [stats, setStats] = useState({
-    state: 'offline',
+    state: 'connecting',
     cpu: 0,
     memory: 0,
     memoryLimit: 0,
@@ -114,7 +114,6 @@ export default function ServerStatusCard() {
         })
 
         // Mark that we've received data
-        
       } catch (error) {
         console.error('Error processing stats data:', error)
       }
@@ -167,6 +166,17 @@ export default function ServerStatusCard() {
           label: 'Stopping',
         }
       case 'offline':
+        return {
+          dotColor: 'bg-red-500',
+          textColor: 'text-red-500',
+          label: 'Offline',
+        }
+      case 'connecting':
+        return {
+          dotColor: 'bg-muted-foreground',
+          textColor: 'text-muted-foreground',
+          label: 'Connecting...',
+        }
       default:
         return {
           dotColor: 'bg-muted-foreground',
