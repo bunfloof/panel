@@ -62,7 +62,7 @@ export default function DatabasesPage() {
   }
 
   return (
-    <div className="container mx-auto p-4 space-y-8">
+    <div className="container mx-auto p-4">
       <h1 className="text-3xl font-bold mb-4">SQL Databases</h1>
       {isLoading ? (
         <div className="flex justify-center items-center h-32">

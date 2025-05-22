@@ -79,7 +79,7 @@ export default function AccountLayout({
         <div className="gap-6 py-6 md:flex">
           {/* Side Menu - Hidden on mobile */}
           <nav className="hidden md:block md:w-64 text-sm">
-            <div className="grid gap-2">
+            <div className="grid gap-0.5">
               {menuItems.map((item) => (
                 <Link
                   key={item.path}

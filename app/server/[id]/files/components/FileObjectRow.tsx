@@ -86,7 +86,7 @@ const Clickable = memo(
       (!file.isFile && !canRead)
     ) {
       return (
-        <div className="flex flex-1 w-0 items-center px-2 py-2 overflow-hidden">
+        <div className="flex flex-1 w-0 items-center px-2 py-2 overflow-hidden cursor-default">
           {children}
         </div>
       )
@@ -99,7 +99,7 @@ const Clickable = memo(
       return (
         <Link
           href={`/server/${params.id}/files/edit?dir=${path}`}
-          className="flex flex-1 w-0 items-center px-2 py-2 hover:bg-gray-50 overflow-hidden"
+          className="flex flex-1 w-0 items-center px-2 py-2 overflow-hidden"
         >
           {children}
         </Link>
@@ -109,7 +109,7 @@ const Clickable = memo(
     return (
       <div
         onClick={handleClick}
-        className="flex flex-1 w-0 items-center px-2 py-2 hover:bg-gray-50 cursor-pointer overflow-hidden"
+        className="flex flex-1 w-0 items-center px-2 py-2  cursor-pointer overflow-hidden"
       >
         {children}
       </div>
@@ -267,7 +267,7 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
       )}
 
       <Clickable file={file} onDirectoryClick={handleDirectoryClick}>
-        <div className="flex-none text-gray-400 mr-2 text-lg">
+        <div className="flex-none text-muted-foreground mr-2 text-lg">
           {file.isFile ? (
             file.isSymlink ? (
               <FileSymlinkIcon className="h-5 w-5" />
@@ -403,7 +403,7 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <div
-            className="flex items-center w-full border-b last:border-b-0 hover:bg-gray-50 cursor-pointer overflow-hidden"
+            className="flex items-center w-full border-b last:border-b-0 hover:bg-muted cursor-pointer overflow-hidden"
             data-name={file.name}
           >
             {fileRowContent}

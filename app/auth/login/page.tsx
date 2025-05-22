@@ -20,7 +20,14 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import RecaptchaNotice from '@/app/components/RecaptchaNotice'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog'
+import requestPasswordResetEmail from '@/api/auth/requestPasswordResetEmail'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -31,6 +38,12 @@ export default function LoginPage() {
     password: '',
   })
   const { fetchUserData } = useUserStore()
+
+  // Forgot password states
+  const [isResettingPassword, setIsResettingPassword] = useState(false)
+  const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false)
+  const [emailError, setEmailError] = useState('')
+  const [resetEmailSent, setResetEmailSent] = useState('')
 
   const {
     recaptchaRef,
@@ -49,6 +62,11 @@ export default function LoginPage() {
       ...values,
       [e.target.name]: e.target.value,
     })
+
+    // Clear email error if they're typing in the username field
+    if (e.target.name === 'username' && emailError) {
+      setEmailError('')
+    }
   }
 
   // Function to handle the actual login API call with token
@@ -65,21 +83,30 @@ export default function LoginPage() {
           // Fetch the user data to update the store
           await fetchUserData()
 
-          // If there's an intended URL in the response, use it
-          // Otherwise check for fromUrl parameter or default to /
-          const redirectUrl = response.intended
-            ? response.intended
-            : fromUrl || '/'
+          // Priority order for redirect:
+          // 1. 'from' URL parameter (user's intended destination)
+          // 2. Server's intended URL from response
+          // 3. Default to home page
+          const redirectUrl = fromUrl || response.intended || '/'
 
-          router.push(redirectUrl)
+          // Decode the fromUrl if it exists (since it's URL encoded in the URL)
+          const finalRedirectUrl = fromUrl
+            ? decodeURIComponent(fromUrl)
+            : redirectUrl
+
+          console.log('Redirecting to:', finalRedirectUrl) // Optional: for debugging
+
+          router.push(finalRedirectUrl)
 
           return
         }
 
         if (response.confirmationToken) {
-          router.push(
-            `/auth/login/checkpoint?token=${response.confirmationToken}`
-          )
+          // For 2FA/checkpoint, preserve the 'from' parameter
+          const checkpointUrl = `/auth/login/checkpoint?token=${
+            response.confirmationToken
+          }${fromUrl ? `&from=${encodeURIComponent(fromUrl)}` : ''}`
+          router.push(checkpointUrl)
         }
       } catch (error) {
         console.error('Login error:', error)
@@ -126,74 +153,157 @@ export default function LoginPage() {
     }
   }
 
+  const handleForgotPassword = async (e: React.MouseEvent) => {
+    e.preventDefault()
+
+    // Check if there's a value in the username field
+    if (!values.username) {
+      setEmailError('An email is required')
+      return
+    }
+
+    // Check if the value looks like an email
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(values.username)) {
+      setEmailError('An email is required')
+      return
+    }
+
+    setIsResettingPassword(true)
+
+    try {
+      // If recaptcha is enabled, execute it and wait for the token
+      let recaptchaToken = null
+      if (recaptchaEnabled) {
+        recaptchaToken = await executeRecaptcha()
+      }
+
+      await requestPasswordResetEmail(
+        values.username,
+        recaptchaToken || undefined
+      )
+
+      // Show success dialog
+      setResetEmailSent(values.username)
+      setForgotPasswordOpen(true)
+      setEmailError('')
+    } catch (error) {
+      console.error('Password reset request error:', error)
+      toast.error(httpErrorToHuman(error))
+
+      // Reset recaptcha on error
+      if (recaptchaEnabled) {
+        resetRecaptcha()
+      }
+    } finally {
+      setIsResettingPassword(false)
+    }
+  }
+
   return (
-    <Card className="shadow-lg">
-      <CardHeader className="space-y-1">
-        <CardTitle className="text-2xl">Login</CardTitle>
-        <CardDescription>
-          Enter your credentials to access your account
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="username">Username or Email</Label>
-            <Input
-              id="username"
-              name="username"
-              type="text"
-              autoComplete="username"
-              value={values.username}
-              onChange={handleChange}
-              disabled={isSubmitting}
-              required
-            />
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="password">Password</Label>
-              <Link
-                href="/auth/password/reset"
-                className="text-xs text-muted-foreground hover:text-primary"
+    <>
+      <Card className="shadow-lg">
+        <CardHeader className="space-y-1">
+          <CardTitle className="text-2xl">Login</CardTitle>
+          <CardDescription>
+            Enter your credentials to access your account
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label
+                htmlFor="username"
+                className={emailError ? 'text-destructive' : ''}
               >
-                Forgot password?
-              </Link>
-            </div>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              value={values.password}
-              onChange={handleChange}
-              disabled={isSubmitting}
-              required
-            />
-          </div>
+                Username or Email
+              </Label>
 
-          {recaptchaEnabled && (
-            <div className="hidden">
-              <ReCAPTCHA
-                ref={recaptchaRef}
-                size="invisible"
-                sitekey={siteKey}
-                onExpired={() => {
-                  resetRecaptcha()
-                  setIsSubmitting(false)
-                }}
+              <div className="space-y-1">
+                <Input
+                  id="username"
+                  name="username"
+                  type="text"
+                  autoComplete="username"
+                  value={values.username}
+                  onChange={handleChange}
+                  disabled={isSubmitting}
+                  required
+                  className={emailError ? 'border-destructive' : ''}
+                />
+                {emailError && (
+                  <p className="text-xs text-destructive">{emailError}</p>
+                )}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password">Password</Label>
+                <Button
+                  variant="link"
+                  className="p-0 h-auto text-xs text-muted-foreground hover:text-primary"
+                  onClick={handleForgotPassword}
+                  disabled={isResettingPassword}
+                >
+                  {isResettingPassword ? (
+                    <>
+                      <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    'Forgot password?'
+                  )}
+                </Button>
+              </div>
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                value={values.password}
+                onChange={handleChange}
+                disabled={isSubmitting}
+                required
               />
             </div>
-          )}
 
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
-            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Sign In
-          </Button>
+            {recaptchaEnabled && (
+              <div className="hidden">
+                <ReCAPTCHA
+                  ref={recaptchaRef}
+                  size="invisible"
+                  sitekey={siteKey}
+                  onExpired={() => {
+                    resetRecaptcha()
+                    setIsSubmitting(false)
+                    setIsResettingPassword(false)
+                  }}
+                />
+              </div>
+            )}
 
-          <RecaptchaNotice />
-        </form>
-      </CardContent>
-    </Card>
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+              {isSubmitting && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
+              Sign In
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Dialog open={forgotPasswordOpen} onOpenChange={setForgotPasswordOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Instructions sent</DialogTitle>
+            <DialogDescription className="pt-4">
+              We sent instructions to change your password to{' '}
+              <span className="font-medium">{resetEmailSent}</span>, please
+              check both your inbox and spam folder.
+            </DialogDescription>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }

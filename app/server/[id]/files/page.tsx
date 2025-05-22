@@ -187,7 +187,7 @@ export default function FilesPage() {
           </div>
           <NewDirectoryButton
             onComplete={() => handleFileOperation('add', [])}
-            className="col-span-2 sm:col-span-1 w-full md:w-auto sm:flex-1"
+            className="col-span-2 sm:col-span-1 w-full md:w-auto sm:flex-1 bg-card"
           />
           <UploadButton
             onUploadComplete={() => handleFileOperation('add', [])}
@@ -216,7 +216,7 @@ export default function FilesPage() {
                 This directory seems to be empty.
               </p>
             ) : (
-              <div className="animate-fade-in">
+              <div className="border rounded-md overflow-hidden">
                 {files.length > 250 && (
                   <div className="rounded bg-amber-50 mb-4 p-3">
                     <p className="text-amber-800 text-sm text-center">
@@ -227,7 +227,7 @@ export default function FilesPage() {
                 )}
 
                 {/* Sorting Header */}
-                <div className="flex items-center border-b py-2 bg-gray-50 text-sm text-gray-500">
+                <div className="flex items-center border-b py-2 bg-card text-sm text-muted-foreground">
                   <FileActionCheckbox
                     checked={allFilesSelected}
                     onChange={onSelectAllClick}
@@ -267,7 +267,7 @@ export default function FilesPage() {
                   <div className="w-10"></div>
                 </div>
 
-                <div className="">
+                <div className="bg-card">
                   {sortFiles(files.slice(0, 250), sortBy, sortOrder).map(
                     (file) => (
                       <FileObjectRow

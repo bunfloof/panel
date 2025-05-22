@@ -419,7 +419,7 @@ export default function ServerStats() {
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 ">
       {/* CPU Chart */}
-      <Card className="p-4 bg-cardshadow-none">
+      <Card className="p-4 bg-card shadow-none">
         <h3 className="text-primary font-medium mb-2">CPU Load</h3>
         <div className="relative w-full" style={{ paddingBottom: '50%' }}>
           <div className="absolute inset-0">

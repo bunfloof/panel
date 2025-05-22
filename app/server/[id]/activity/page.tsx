@@ -131,10 +131,9 @@ export default function ActivityPage() {
   const hasFilters = !!filters.event
 
   return (
-    <div className="container mx-auto p-6 max-w-6xl">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-semibold">Activity Log</h1>
-
+    <div className="container mx-auto p-4">
+      <h1 className="text-3xl font-bold mb-4">Activity Logs</h1>
+      <div className="flex justify-between items-center">
         {hasFilters && (
           <Button
             variant="outline"

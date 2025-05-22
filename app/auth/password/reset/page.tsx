@@ -18,7 +18,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import RecaptchaNotice from '@/app/components/RecaptchaNotice'
 
 export default function RequestPasswordResetPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -129,8 +128,6 @@ export default function RequestPasswordResetPage() {
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Send Reset Link
           </Button>
-
-          <RecaptchaNotice />
 
           <div className="text-center">
             <Link

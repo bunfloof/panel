@@ -120,8 +120,8 @@ export default function BackupsPage() {
     }
 
     return (
-      <div className="container mx-auto p-4 space-y-8">
-        <h1 className="text-2xl font-semibold mb-4">Backups</h1>
+      <div className="container mx-auto p-4">
+        <h1 className="text-3xl font-bold mb-4">Backups</h1>
         {error && (
           <div className="p-4 border rounded-md border-red-500 bg-red-500/10 text-red-500">
             Failed to load backups

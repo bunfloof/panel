@@ -12,7 +12,7 @@ export default function AuthLayout({
       <div className="w-full max-w-md">
         {children}
         <p className="mt-8 text-center text-xs text-muted-foreground">
-          &copy; {new Date().getFullYear()} Panel
+          &copy; {new Date().getFullYear()} Pterodactyl
         </p>
       </div>
       <Toaster richColors />

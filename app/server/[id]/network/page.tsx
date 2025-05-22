@@ -99,7 +99,7 @@ export default function NetworkPage() {
   const allocationLimit = server?.featureLimits?.allocations || 0
 
   return (
-    <div className="container mx-auto p-4 space-y-8">
+    <div className="container mx-auto p-4">
       <h1 className="text-3xl font-bold mb-4">Network</h1>
       {error && (
         <Alert variant="destructive" className="mb-4">

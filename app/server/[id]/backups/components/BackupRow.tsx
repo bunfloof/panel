@@ -126,7 +126,7 @@ export function BackupRow({
 
   return (
     <div
-      className={`border rounded-md p-4 flex flex-wrap md:flex-nowrap items-center ${
+      className={`bg-card border rounded-md p-4 flex flex-wrap md:flex-nowrap items-center ${
         className || ''
       }`}
     >
