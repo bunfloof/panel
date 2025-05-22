@@ -1,18 +1,55 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
 import { useServerStore } from '@/stores/serverStore'
+import { useUserStore } from '@/stores/userStore'
+import { Button } from '@/components/ui/button'
+import { LogOut, Cog, User as UserIcon, Loader2 } from 'lucide-react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 
 export default function MainNavigation() {
   const pathname = usePathname()
+  const router = useRouter()
   const { server } = useServerStore()
-  const [title, setTitle] = useState('Furweb')
+  const {
+    data: user,
+    isAdmin,
+    fetchUserData,
+    logout: userLogout,
+    loading: userLoading,
+  } = useUserStore()
+  const [title, setTitle] = useState('Panel')
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
+  // Track first load to avoid flash of incorrect UI
+  const [isFirstLoad, setIsFirstLoad] = useState(true)
+
+  // Fetch user data on component mount
+  useEffect(() => {
+    const loadUser = async () => {
+      await fetchUserData()
+      // Mark first load as complete after authentication check
+      setIsFirstLoad(false)
+    }
+
+    if (!user) {
+      loadUser()
+    } else {
+      setIsFirstLoad(false)
+    }
+  }, [user, fetchUserData])
 
   // Check if we're on a server page by analyzing the pathname
   useEffect(() => {
-    console.log(pathname)
     if (pathname && pathname.startsWith('/server/')) {
       // We're on a server page, use server name if available
       if (server && server.name) {
@@ -20,18 +57,35 @@ export default function MainNavigation() {
       } else {
         // We're on a server page but server data isn't loaded yet or there's no name
         // Extract the server ID from the URL as a fallback
-        const serverIdMatch = pathname.match(/\/app\/server\/([^/]+)/)
+        const serverIdMatch = pathname.match(/\/server\/([^/]+)/)
         if (serverIdMatch && serverIdMatch[1]) {
           setTitle(`Server ${serverIdMatch[1]}`)
         } else {
-          setTitle('Furweb')
+          setTitle('Panel')
         }
       }
     } else {
       // We're not on a server page, use default title
-      setTitle('Furweb')
+      setTitle('Panel')
     }
   }, [pathname, server])
+
+  const handleLogout = async () => {
+    setIsLoggingOut(true)
+    try {
+      await userLogout()
+      // Use router for client-side navigation
+      router.push('/auth/login')
+      // Force a refresh to clear any client-side state if needed
+      router.refresh()
+    } catch (error) {
+      toast.error('Failed to log out')
+      setIsLoggingOut(false)
+    }
+  }
+
+  // Don't render user-specific UI elements during first load to avoid flashing
+  const isLoading = isFirstLoad || userLoading
 
   return (
     <nav className="bg-black text-white p-4 h-[3.5rem]">
@@ -40,12 +94,80 @@ export default function MainNavigation() {
           {title}
         </Link>
 
-        {/* You could add additional navigation items here */}
+        {/* Navigation menu */}
         <div className="flex items-center space-x-4">
-          {server && (
-            <Link href="/app" className="hover:text-gray-300">
-              Dashboard
-            </Link>
+          {!isLoading && user && (
+            <>
+              <Link href="/" className="hover:text-gray-300">
+                Dashboard
+              </Link>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    className="h-8 w-8 p-0 rounded-full"
+                    aria-label="User menu"
+                  >
+                    <Avatar className="h-8 w-8">
+                      <AvatarFallback className="bg-primary text-primary-foreground">
+                        {user.username.substring(0, 2).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <div className="flex items-center justify-start p-2">
+                    <div className="flex flex-col space-y-1">
+                      <p className="text-sm font-medium">{user.username}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {user.email}
+                      </p>
+                    </div>
+                  </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => router.push('/account')}>
+                    <UserIcon className="mr-2 h-4 w-4" />
+                    <span>Account</span>
+                  </DropdownMenuItem>
+                  {isAdmin && (
+                    <DropdownMenuItem onClick={() => router.push('/admin')}>
+                      <Cog className="mr-2 h-4 w-4" />
+                      <span>Admin</span>
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    disabled={isLoggingOut}
+                    onClick={handleLogout}
+                    className="text-red-500 focus:text-red-500"
+                  >
+                    {isLoggingOut ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <LogOut className="mr-2 h-4 w-4" />
+                    )}
+                    <span>Log out</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          )}
+
+          {!isLoading && !user && !pathname?.startsWith('/auth') && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push('/auth/login')}
+            >
+              Log in
+            </Button>
+          )}
+
+          {isLoading && (
+            <div className="h-8 w-8 flex items-center justify-center">
+              <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+            </div>
           )}
         </div>
       </div>

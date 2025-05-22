@@ -1,10 +1,7 @@
 import type { Metadata } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import './globals.css'
-import MainNavigation from './components/MainNavigation'
-import { Toaster } from '@/components/ui/sonner'
-
-import SubNavigation from './components/SubNavigation'
+import { AuthGuard } from '@/components/auth/AuthGuard'
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -29,11 +26,9 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased min-h-screen`}
+        className={`${geistSans.variable} ${geistMono.variable} antialiased font-sans`}
       >
-        <MainNavigation />
-        <main>{children}</main>
-        <Toaster richColors />
+        <AuthGuard>{children}</AuthGuard>
       </body>
     </html>
   )

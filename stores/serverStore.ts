@@ -243,7 +243,7 @@ export const useServerStore = create<ServerState>()(
       reset: () =>
         set({
           server: null,
-          loading: true,
+          loading: false,
           error: null,
           status: null,
           previousStatus: null,

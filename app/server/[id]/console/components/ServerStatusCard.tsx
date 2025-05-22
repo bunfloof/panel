@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useServerStore } from '@/stores/serverStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
 import { ArrowDown, ArrowUp } from 'lucide-react'
-import { Card } from '@/components/ui/card'
+import { Card } from '@/components/ui/serverstatscard'
 import { Skeleton } from '@/components/ui/skeleton'
 import StatWithChartBackground from './StatWithChartBackground'
 
@@ -179,9 +179,9 @@ export default function ServerStatusCard() {
         }
       default:
         return {
-          dotColor: 'bg-muted-foreground',
-          textColor: 'text-muted-foreground',
-          label: 'Connecting...',
+          dotColor: 'bg-red-500',
+          textColor: 'text-red-500',
+          label: 'Offline',
         }
     }
   }

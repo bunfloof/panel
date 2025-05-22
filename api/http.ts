@@ -1,5 +1,6 @@
 import axios, { AxiosInstance } from 'axios'
 
+// Create an axios instance that points to the root domain, not the /app path
 const http: AxiosInstance = axios.create({
   withCredentials: true,
   timeout: 20000,
@@ -12,6 +13,13 @@ const http: AxiosInstance = axios.create({
 
 // Simple request/response interceptors without dependency on state
 http.interceptors.request.use((req) => {
+  // Handle base URL: ensure we're targeting the root domain for API calls
+  // This allows us to interact with the original Pterodactyl API
+  if (req.url && !req.url.startsWith('http')) {
+    // If URL doesn't already have a protocol, point to the root domain, not the /app path
+    req.url = req.url.startsWith('/') ? req.url : `/${req.url}`
+  }
+
   return req
 })
 

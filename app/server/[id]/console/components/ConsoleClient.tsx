@@ -27,7 +27,6 @@ export default function ConsoleClient() {
   } = useConsoleStore()
 
   const router = useRouter()
-
   // Terminal refs for direct manipulation
   const terminalRef = useRef<HTMLDivElement>(null)
   const terminalInitialized = useRef<boolean>(false)
@@ -42,7 +41,7 @@ export default function ConsoleClient() {
     status: null,
   })
 
-   const serverId = server?.uuid as string
+  const serverId = server?.uuid as string
 
   // Function to scroll terminal to bottom
   const scrollToBottom = () => {
@@ -95,7 +94,6 @@ export default function ConsoleClient() {
       refreshTimerRef.current = null
     }
 
-   
     const isInstalling = server?.isInstalling || false
     const isRestoringBackup = status === 'restoring_backup'
 

@@ -23,7 +23,7 @@ import {
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import StreamingPlugin from '@robloche/chartjs-plugin-streaming'
 import 'chartjs-adapter-date-fns'
-import { Card } from '@/components/ui/card'
+import { Card } from '@/components/ui/serverstatscard'
 
 // Register Chart.js components
 ChartJS.register(

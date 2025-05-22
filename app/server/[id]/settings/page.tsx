@@ -38,7 +38,7 @@ export default function SettingsPage() {
       {/* SFTP Details Section */}
       <div className="space-y-2">
         <h2 className="text-xl font-medium">SFTP Details</h2>
-        <div className="space-y-6 bg-muted/30 p-4 rounded-lg border">
+        <div className="space-y-6 bg-primary-foreground p-4 rounded-lg border">
           <div className="space-y-2">
             <p className="text-sm font-medium text-muted-foreground">
               Server Address
@@ -48,7 +48,7 @@ export default function SettingsPage() {
                 type="text"
                 value={`sftp://${server.sftpDetails.ip}:${server.sftpDetails.port}`}
                 readOnly
-                className="w-full p-2 pr-8 bg-muted border rounded-md"
+                className="w-full p-2 pr-8 bg-primary-foreground border rounded-md"
               />
               <button
                 onClick={() =>
@@ -73,7 +73,7 @@ export default function SettingsPage() {
       {/* Debug Information Section */}
       <div className="space-y-2">
         <h2 className="text-xl font-medium">Debug Information</h2>
-        <div className="space-y-4 bg-muted/30 p-4 rounded-lg border">
+        <div className="space-y-4 bg-primary-foreground p-4 rounded-lg border">
           <div className="flex items-center justify-between text-sm">
             <p className="text-muted-foreground">Node</p>
             <code className="font-mono bg-muted p-1 px-2 rounded">

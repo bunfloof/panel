@@ -31,28 +31,28 @@ export default function ActivityLogEntry({ activity }: ActivityLogEntryProps) {
             </div>
           </Avatar>
         </div>
-        
+
         <div className="flex-1 min-w-0">
           {/* Header */}
           <div className="flex items-center flex-wrap gap-2 mb-1">
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span className="font-medium truncate">{actor?.username || 'System'}</span>
+                  <span className="font-medium truncate">
+                    {actor?.username || 'System'}
+                  </span>
                 </TooltipTrigger>
-                <TooltipContent>
-                  {actor?.email || 'System User'}
-                </TooltipContent>
+                <TooltipContent>{actor?.email || 'System User'}</TooltipContent>
               </Tooltip>
             </TooltipProvider>
-            
+
             <span className="text-muted-foreground">—</span>
-            
+
             <span className="flex items-center gap-1.5 text-primary hover:text-primary/80 transition-colors truncate">
               <Link href={`?event=${encodeURIComponent(activity.event)}`}>
                 {activity.event}
               </Link>
-              
+
               {/* Icons moved here, right after event name */}
               {activity.isApi && (
                 <TooltipProvider>
@@ -64,7 +64,7 @@ export default function ActivityLogEntry({ activity }: ActivityLogEntryProps) {
                   </Tooltip>
                 </TooltipProvider>
               )}
-              
+
               {activity.event.startsWith('server:sftp.') && (
                 <TooltipProvider>
                   <Tooltip>
@@ -77,21 +77,23 @@ export default function ActivityLogEntry({ activity }: ActivityLogEntryProps) {
               )}
             </span>
           </div>
-          
+
           {/* Description */}
           <p className="text-muted-foreground text-sm mb-2 truncate">
             {activity.description || `${activity.event} event`}
           </p>
-          
+
           {/* Footer */}
           <div className="flex items-center text-xs text-muted-foreground gap-2">
             {activity.ip && (
               <>
-                <span className="text-muted-foreground/80">{activity.ip}</span>
+                {['192.168.1.1', '127.0.0.1'].includes(activity.ip)
+                  ? 'Local IP'
+                  : activity.ip}
                 <span>•</span>
               </>
             )}
-            
+
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -102,7 +104,7 @@ export default function ActivityLogEntry({ activity }: ActivityLogEntryProps) {
             </TooltipProvider>
           </div>
         </div>
-        
+
         {/* Metadata button */}
         <div className="flex-shrink-0">
           {activity.hasAdditionalMetadata && (

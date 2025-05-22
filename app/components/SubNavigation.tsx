@@ -7,13 +7,20 @@ import { motion } from 'framer-motion'
 import { useServerStore } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
 
+export interface NavItem {
+  name: string
+  path: string
+  exact?: boolean
+  permission?: string | null
+}
+
 interface SubNavigationProps {
-  serverId: string
+  customNavItems: NavItem[]
   children?: ReactNode
 }
 
 export default function SubNavigation({
-  serverId,
+  customNavItems,
   children,
 }: SubNavigationProps) {
   const pathname = usePathname()
@@ -42,7 +49,7 @@ export default function SubNavigation({
   }
 
   // Check if user has permission for a specific feature
-  const hasPermission = (requiredPermission: string | null) => {
+  const hasPermission = (requiredPermission: string | null | undefined) => {
     // If no permission required, always show
     if (!requiredPermission) return true
 
@@ -53,79 +60,19 @@ export default function SubNavigation({
     return permissions.includes(requiredPermission)
   }
 
-  // Create navigation items with their required permissions
-  const allNavItems = [
-    {
-      name: 'Overview',
-      path: `/server/${serverId}`,
-      exact: true,
-      permission: null,
-    },
-    {
-      name: 'Console',
-      path: `/server/${serverId}/console`,
-      permission: 'websocket.connect',
-    },
-    {
-      name: 'Files',
-      path: `/server/${serverId}/files`,
-      permission: 'file.read',
-    },
-    {
-      name: 'Backups',
-      path: `/server/${serverId}/backups`,
-      permission: 'backup.read',
-    },
-    {
-      name: 'Databases',
-      path: `/server/${serverId}/databases`,
-      permission: 'database.read',
-    },
-    {
-      name: 'Settings',
-      path: `/server/${serverId}/settings`,
-      permission: 'startup.read',
-    },
-    {
-      name: 'Schedules',
-      path: `/server/${serverId}/schedules`,
-      permission: 'schedule.read',
-    },
-    {
-      name: 'Network',
-      path: `/server/${serverId}/network`,
-      permission: 'allocation.read',
-    },
-    {
-      name: 'Users',
-      path: `/server/${serverId}/users`,
-      permission: 'user.read',
-    },
-    {
-      name: 'Startup',
-      path: `/server/${serverId}/startup`,
-      permission: 'startup.read',
-    },
-    {
-      name: 'Activity',
-      path: `/server/${serverId}/activity`,
-      permission: 'activity.read',
-    },
-  ]
-
   // Filter nav items based on permissions
   const navItems = useMemo(() => {
     // For debugging
     console.log('Permissions:', {
       permissions,
       isAdmin,
-      filtered: allNavItems
+      filtered: customNavItems
         .filter((item) => hasPermission(item.permission))
         .map((i) => i.name),
     })
 
-    return allNavItems.filter((item) => hasPermission(item.permission))
-  }, [permissions, isAdmin])
+    return customNavItems.filter((item) => hasPermission(item.permission))
+  }, [permissions, isAdmin, customNavItems])
 
   // Update sidebar position when scrolling (for mobile)
   useEffect(() => {

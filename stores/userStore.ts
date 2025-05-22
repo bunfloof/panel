@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
+import { logout as authLogout } from '@/api/auth'
 
 export interface UserData {
   id: number
@@ -20,12 +21,14 @@ interface UserState {
   loading: boolean
   error: string | null
   isAdmin: boolean
-  
+  isLoggedIn: boolean // New property to track login status
+
   // Actions
   fetchUserData: () => Promise<UserData | null>
   setUserData: (data: UserData) => void
   updateUserData: (data: Partial<UserData>) => void
   updateUserEmail: (email: string, password: string) => Promise<void>
+  logout: () => Promise<void>
   reset: () => void
 }
 
@@ -37,25 +40,27 @@ export const useUserStore = create<UserState>()(
       loading: false,
       error: null,
       isAdmin: false,
+      isLoggedIn: false,
 
       // Actions
       fetchUserData: async () => {
         set({ loading: true, error: null })
-        
+
         try {
           const res = await fetch('/api/client/account', {
             credentials: 'include',
             cache: 'no-store',
           })
-          
+
           if (!res.ok) {
             const errorData = await res.json().catch(() => ({}))
-            const errorMessage = errorData.error || `Failed to fetch user details: ${res.status}`
+            const errorMessage =
+              errorData.error || `Failed to fetch user details: ${res.status}`
             throw new Error(errorMessage)
           }
-          
+
           const data = await res.json()
-          
+
           // Transform the API response to match our UserData interface
           const userData: UserData = {
             id: data.attributes.id,
@@ -65,49 +70,52 @@ export const useUserStore = create<UserState>()(
             lastName: data.attributes.last_name,
             language: data.attributes.language,
             admin: data.attributes.admin,
-            rootAdmin: data.attributes.admin // For now, we'll consider admin as root admin
+            rootAdmin: data.attributes.admin, // For now, we'll consider admin as root admin
           }
-          
-          set({ 
-            data: userData, 
+
+          set({
+            data: userData,
             isAdmin: userData.admin,
-            error: null, 
-            loading: false 
+            isLoggedIn: true,
+            error: null,
+            loading: false,
           })
-          
+
           return userData
         } catch (err: any) {
           console.error('[ERROR] Failed to fetch user:', err)
           set({
             error: err?.message || 'Failed to load user information',
-            loading: false
+            loading: false,
+            isLoggedIn: false,
           })
           return null
         }
       },
-      
+
       setUserData: (data: UserData) => {
-        set({ 
-          data, 
-          isAdmin: data.admin || data.rootAdmin
+        set({
+          data,
+          isAdmin: data.admin || data.rootAdmin,
+          isLoggedIn: true,
         })
       },
-      
+
       updateUserData: (data: Partial<UserData>) => {
         const currentData = get().data
         if (!currentData) return
-        
+
         const updatedData = {
           ...currentData,
-          ...data
+          ...data,
         }
-        
-        set({ 
+
+        set({
           data: updatedData,
-          isAdmin: updatedData.admin || updatedData.rootAdmin
+          isAdmin: updatedData.admin || updatedData.rootAdmin,
         })
       },
-      
+
       updateUserEmail: async (email: string, password: string) => {
         try {
           const res = await fetch('/api/client/account/email', {
@@ -121,28 +129,39 @@ export const useUserStore = create<UserState>()(
               password,
             }),
           })
-          
+
           if (!res.ok) {
             const errorData = await res.json().catch(() => ({}))
             throw new Error(errorData.error || 'Failed to update email')
           }
-          
+
           // Update the user data with the new email
           get().updateUserData({ email })
         } catch (err: any) {
           throw err
         }
       },
-      
+
+      logout: async () => {
+        try {
+          await authLogout()
+          get().reset()
+        } catch (err) {
+          console.error('[ERROR] Failed to logout:', err)
+          throw err
+        }
+      },
+
       reset: () => {
         set({
           data: null,
           loading: false,
           error: null,
-          isAdmin: false
+          isAdmin: false,
+          isLoggedIn: false,
         })
-      }
+      },
     }),
     { name: 'user-store' }
   )
-) 
+)

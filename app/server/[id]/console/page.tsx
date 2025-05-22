@@ -43,7 +43,6 @@ export default function ConsolePage() {
           <PowerControls
             status={status}
             isNodeUnderMaintenance={isNodeUnderMaintenance}
-            className="mb-3"
           />
           <ConsoleClient />
         </div>

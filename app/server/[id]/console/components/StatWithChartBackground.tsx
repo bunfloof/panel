@@ -221,7 +221,10 @@ export default function StatWithChartBackground({
   }
 
   return (
-    <div className={`relative ${borderClasses}`} style={{ height: '100%' }}>
+    <div
+      className={`relative ${borderClasses} overflow-hidden`}
+      style={{ height: '100%' }}
+    >
       <div className="p-4 pr-0 relative">{children}</div>
       <div
         className="absolute bottom-0 h-16 w-full"
@@ -233,7 +236,7 @@ export default function StatWithChartBackground({
           margin: 0,
         }}
       >
-        <div className="h-full w-[calc(100%+16px)]">
+        <div className="h-full w-full">
           <Line
             data={chartData}
             options={chartOptions}

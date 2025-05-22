@@ -74,8 +74,11 @@ export default function RenameServerBox() {
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-medium">Change Server Details</h2>
-      
-      <form onSubmit={handleSubmit} className="relative space-y-4 bg-muted/30 p-4 rounded-lg border">
+
+      <form
+        onSubmit={handleSubmit}
+        className="relative space-y-4 bg-primary-foreground p-4 rounded-lg border"
+      >
         <div className="space-y-2">
           <Label htmlFor="name">Server Name</Label>
           <Input
@@ -112,4 +115,4 @@ export default function RenameServerBox() {
       </form>
     </div>
   )
-} 
+}

@@ -54,7 +54,7 @@ export default function ReinstallServerBox() {
     <div className="space-y-4">
       <h2 className="text-xl font-medium">Run Installation Script</h2>
 
-      <div className="bg-muted/30 p-4 rounded-lg border space-y-4">
+      <div className="bg-primary-foreground p-4 rounded-lg border space-y-4">
         <div className="flex items-start gap-3">
           <AlertTriangle className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
           <p className="text-sm">

@@ -2,7 +2,7 @@
 
 import { Suspense } from 'react'
 import { useParams } from 'next/navigation'
-import SubNavigation from '../../components/SubNavigation'
+import ServerSubNavigation from '../../components/ServerSubNavigation'
 import { ConflictStateRenderer } from '@/components/ConflictStateRenderer'
 import { Spinner } from '@/components/ui/spinner'
 import { useServerStateManager } from './ServerStateManager'
@@ -29,7 +29,7 @@ export default function ServerLayout({ children }: ServerLayoutProps) {
     useServerStateManager()
 
   return (
-    <SubNavigation serverId={server?.id || ''}>
+    <ServerSubNavigation serverId={server?.id || ''}>
       {/* Show conflict state renderer for issues like suspended server or transferring */}
       {inConflictState && <ConflictStateRenderer />}
 
@@ -59,6 +59,6 @@ export default function ServerLayout({ children }: ServerLayoutProps) {
           server &&
           children}
       </Suspense>
-    </SubNavigation>
+    </ServerSubNavigation>
   )
 }
