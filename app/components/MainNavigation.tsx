@@ -98,9 +98,6 @@ export default function MainNavigation() {
         <div className="flex items-center space-x-4">
           {!isLoading && user && (
             <>
-              <Link href="/" className="hover:text-gray-300">
-                Dashboard
-              </Link>
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -110,7 +107,7 @@ export default function MainNavigation() {
                     aria-label="User menu"
                   >
                     <Avatar className="h-8 w-8">
-                      <AvatarFallback className="bg-primary text-primary-foreground">
+                      <AvatarFallback className="bg-card text-primary">
                         {user.username.substring(0, 2).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>

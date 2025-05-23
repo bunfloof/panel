@@ -13,6 +13,7 @@ export interface UserData {
   admin: boolean
   rootAdmin: boolean
   useTotp?: boolean
+  token?: string // Added token field
 }
 
 interface UserState {
@@ -47,19 +48,41 @@ export const useUserStore = create<UserState>()(
         set({ loading: true, error: null })
 
         try {
-          const res = await fetch('/api/client/account', {
-            credentials: 'include',
-            cache: 'no-store',
-          })
+          // Fetch both user account data and token in parallel
+          const [accountRes, tokenRes] = await Promise.all([
+            fetch('/api/client/account', {
+              credentials: 'include',
+              cache: 'no-store',
+            }),
+            fetch('/api/client/draegon', {
+              credentials: 'include',
+              cache: 'no-store',
+            }),
+          ])
 
-          if (!res.ok) {
-            const errorData = await res.json().catch(() => ({}))
+          // Check account response
+          if (!accountRes.ok) {
+            const errorData = await accountRes.json().catch(() => ({}))
             const errorMessage =
-              errorData.error || `Failed to fetch user details: ${res.status}`
+              errorData.error ||
+              `Failed to fetch user details: ${accountRes.status}`
             throw new Error(errorMessage)
           }
 
-          const data = await res.json()
+          const data = await accountRes.json()
+
+          // Handle token response (make it optional in case it fails)
+          let token: string | undefined
+          try {
+            if (tokenRes.ok) {
+              const tokenData = await tokenRes.json()
+              token = tokenData.token
+            } else {
+              console.warn('[WARNING] Failed to fetch token:', tokenRes.status)
+            }
+          } catch (tokenErr) {
+            console.warn('[WARNING] Error parsing token response:', tokenErr)
+          }
 
           // Transform the API response to match our UserData interface
           const userData: UserData = {
@@ -71,6 +94,7 @@ export const useUserStore = create<UserState>()(
             language: data.attributes.language,
             admin: data.attributes.admin,
             rootAdmin: data.attributes.admin, // For now, we'll consider admin as root admin
+            token: token,
           }
 
           set({

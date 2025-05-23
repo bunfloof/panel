@@ -33,7 +33,7 @@ export default function AccountLayout({
       <div className="container mx-auto px-4">
         <div className="flex items-center justify-between py-10">
           <div>
-            <h1 className="text-2xl font-medium">Account Settings</h1>
+            <h1 className="text-3xl font-medium">Account Settings</h1>
           </div>
 
           <div className="md:hidden">

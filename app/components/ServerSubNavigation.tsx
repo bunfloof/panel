@@ -32,19 +32,9 @@ export default function ServerSubNavigation({
       permission: 'file.read',
     },
     {
-      name: 'Backups',
-      path: `/server/${serverId}/backups`,
-      permission: 'backup.read',
-    },
-    {
       name: 'Databases',
       path: `/server/${serverId}/databases`,
       permission: 'database.read',
-    },
-    {
-      name: 'Settings',
-      path: `/server/${serverId}/settings`,
-      permission: 'startup.read',
     },
     {
       name: 'Schedules',
@@ -52,20 +42,31 @@ export default function ServerSubNavigation({
       permission: 'schedule.read',
     },
     {
-      name: 'Network',
-      path: `/server/${serverId}/network`,
-      permission: 'allocation.read',
-    },
-    {
       name: 'Users',
       path: `/server/${serverId}/users`,
       permission: 'user.read',
+    },
+    {
+      name: 'Backups',
+      path: `/server/${serverId}/backups`,
+      permission: 'backup.read',
+    },
+    {
+      name: 'Network',
+      path: `/server/${serverId}/network`,
+      permission: 'allocation.read',
     },
     {
       name: 'Startup',
       path: `/server/${serverId}/startup`,
       permission: 'startup.read',
     },
+    {
+      name: 'Settings',
+      path: `/server/${serverId}/settings`,
+      permission: 'startup.read',
+    },
+
     {
       name: 'Activity',
       path: `/server/${serverId}/activity`,
