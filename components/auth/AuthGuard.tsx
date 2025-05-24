@@ -9,8 +9,11 @@ import {
 } from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { useUserStore } from '@/stores/userStore'
+import { useSidebarStore } from '@/stores/sidebarStore'
 import MainNavigation from '@/app/components/MainNavigation'
 import MainSubNavigation from '@/app/components/MainSubNavigation'
+import GlobalSidebar from '@/app/components/GlobalSidebar'
+import { useCurrentNavItems } from '@/hooks/useCurrentNavItems'
 
 interface AuthGuardProps {
   children: ReactNode
@@ -23,10 +26,26 @@ function AuthGuardContent({ children }: AuthGuardProps) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const { data: user, fetchUserData } = useUserStore()
+  const { isOpen: sidebarOpen, isClient } = useSidebarStore()
   const [authState, setAuthState] = useState<AuthState>('loading')
+  const [isDesktop, setIsDesktop] = useState(false)
   const isCheckingRef = useRef(false)
 
+  const navItems = useCurrentNavItems()
   const isAuthPath = pathname?.startsWith('/auth/')
+
+  // Handle desktop/mobile detection
+  useEffect(() => {
+    const checkDesktop = () => {
+      setIsDesktop(window.innerWidth >= 768)
+    }
+
+    if (isClient) {
+      checkDesktop()
+      window.addEventListener('resize', checkDesktop)
+      return () => window.removeEventListener('resize', checkDesktop)
+    }
+  }, [isClient])
 
   const checkAuthentication = useCallback(async () => {
     // Prevent multiple simultaneous checks
@@ -113,12 +132,24 @@ function AuthGuardContent({ children }: AuthGuardProps) {
     return null
   }
 
+  // Calculate content margin for desktop sidebar push behavior
+  const contentMarginLeft = isClient && sidebarOpen && isDesktop ? '16rem' : '0'
+
   return (
     <>
-      <MainNavigation />
-      <MainSubNavigation>
-        <main>{children}</main>
-      </MainSubNavigation>
+      {/* Global Sidebar - rendered at the top level */}
+      <GlobalSidebar navItems={navItems} />
+
+      {/* Main layout container */}
+      <div
+        className="min-h-screen transition-all duration-300 ease-in-out"
+        style={{ marginLeft: contentMarginLeft }}
+      >
+        <MainNavigation />
+        <MainSubNavigation>
+          <main>{children}</main>
+        </MainSubNavigation>
+      </div>
     </>
   )
 }

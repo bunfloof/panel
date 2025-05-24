@@ -73,6 +73,8 @@ export default function ServerSubNavigation({
   ]
 
   return (
-    <SubNavigation customNavItems={serverNavItems}>{children}</SubNavigation>
+    <div className="flex flex-col min-h-0 flex-1">
+      <SubNavigation customNavItems={serverNavItems}>{children}</SubNavigation>
+    </div>
   )
 }
