@@ -1,18 +1,57 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback, Suspense } from 'react'
 import { Spinner } from '@/components/ui/spinner'
-import { useSearchParams, useRouter } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { AlertCircle, X } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import ActivityLogEntry from './components/ActivityLogEntry'
 import { ActivityLog } from '@/api/account/activity'
-import { Pagination } from '@/components/ui/pagination'
 import axios from 'axios'
 
+interface ActivityLogResponse {
+  attributes: {
+    id: string
+    batch: string
+    event: string
+    ip: string
+    description: string
+    properties: Record<string, unknown>
+    has_additional_metadata: boolean
+    is_api: boolean
+    timestamp: string
+    relationships?: {
+      actor?: {
+        attributes?: {
+          uuid: string
+          username: string
+          email: string
+          image: string
+          '2fa_enabled': boolean
+          created_at: string
+          updated_at: string
+        }
+      }
+    }
+  }
+}
+
+interface ActivityLogsResponse {
+  data: ActivityLogResponse[]
+  meta: {
+    pagination: {
+      total: number
+      count: number
+      per_page: number
+      current_page: number
+      total_pages: number
+    }
+  }
+}
+
 // Helper function to transform activity logs with proper null checks
-const transformActivityLog = (data: any): ActivityLog => ({
+const transformActivityLog = (data: ActivityLogResponse): ActivityLog => ({
   id: data.attributes.id,
   batch: data.attributes.batch,
   event: data.attributes.event,
@@ -43,8 +82,7 @@ const transformActivityLog = (data: any): ActivityLog => ({
   },
 })
 
-export default function AccountActivityPage() {
-  const router = useRouter()
+function ActivityPageContent() {
   const searchParams = useSearchParams()
   const eventFilter = searchParams.get('event')
   const ipFilter = searchParams.get('ip')
@@ -68,7 +106,7 @@ export default function AccountActivityPage() {
   })
 
   // Fetch activity logs directly
-  const fetchActivityLogs = async () => {
+  const fetchActivityLogs = useCallback(async () => {
     try {
       setIsLoading(true)
       setError(null)
@@ -87,7 +125,7 @@ export default function AccountActivityPage() {
         queryParams.append('filter[ip]', filters.ip)
       }
 
-      const { data } = await axios.get(
+      const { data } = await axios.get<ActivityLogsResponse>(
         `/api/client/account/activity?${queryParams.toString()}`
       )
 
@@ -102,24 +140,19 @@ export default function AccountActivityPage() {
         currentPage: data.meta.pagination.current_page,
         totalPages: data.meta.pagination.total_pages,
       })
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to fetch activity logs:', err)
-      setError(
-        err?.response?.data?.message ||
-          err?.message ||
-          'Failed to load activity logs'
-      )
+      const error = err as Error
+      setError(error?.message || 'Failed to load activity logs')
     } finally {
       setIsLoading(false)
     }
-  }
-
-  
+  }, [page, filters])
 
   // Fetch when component mounts or when filters/page change
   useEffect(() => {
     fetchActivityLogs()
-  }, [page, filters])
+  }, [page, filters, fetchActivityLogs])
 
   // Update filters when search params change
   useEffect(() => {
@@ -282,5 +315,23 @@ export default function AccountActivityPage() {
         </div>
       )}
     </div>
+  )
+}
+
+function LoadingFallback() {
+  return (
+    <div className="container mx-auto">
+      <div className="flex justify-center items-center py-20">
+        <Spinner className="w-8 h-8" />
+      </div>
+    </div>
+  )
+}
+
+export default function AccountActivityPage() {
+  return (
+    <Suspense fallback={<LoadingFallback />}>
+      <ActivityPageContent />
+    </Suspense>
   )
 }

@@ -1,15 +1,15 @@
 /**
  * Basic fetch utility for API requests
  */
-export async function fetcher<T = any>(url: string): Promise<T> {
-  const response = await fetch(url);
-  
+export async function fetcher<T = unknown>(url: string): Promise<T> {
+  const response = await fetch(url)
+
   if (!response.ok) {
-    const error = new Error('An error occurred while fetching the data.');
-    throw error;
+    const error = new Error('An error occurred while fetching the data.')
+    throw error
   }
-  
-  return response.json();
+
+  return response.json()
 }
 
 /**
@@ -17,12 +17,12 @@ export async function fetcher<T = any>(url: string): Promise<T> {
  */
 export function httpErrorToMessage(error: unknown): string {
   if (typeof error === 'string') {
-    return error;
+    return error
   }
-  
+
   if (error instanceof Error) {
-    return error.message;
+    return error.message
   }
-  
-  return 'An unknown error occurred';
-} 
+
+  return 'An unknown error occurred'
+}

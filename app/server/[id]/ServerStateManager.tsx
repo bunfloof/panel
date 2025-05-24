@@ -49,7 +49,7 @@ export function useServerStateManager() {
       // Also fetch permissions using the API
       try {
         // Get server info with permissions
-        const [_, permissions] = await getServer(serverId)
+        const [, permissions] = await getServer(serverId)
         console.log('[DEBUG] Setting permissions:', permissions)
 
         // Set the permissions in the store
@@ -110,7 +110,7 @@ export function useServerStateManager() {
 
       // Also refresh permissions
       try {
-        const [_, permissions] = await getServer(serverId)
+        const [, permissions] = await getServer(serverId)
         useServerStore.getState().setPermissions(permissions)
       } catch (error) {
         console.error(

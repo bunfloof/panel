@@ -10,7 +10,12 @@ import { useRouter } from 'next/navigation'
 import { ScheduleCronRow } from './ScheduleCronRow'
 import { useServerStore } from '@/stores/serverStore'
 import { cn } from '@/lib/utils'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import cronstrue from 'cronstrue'
 
 interface ScheduleRowProps {
@@ -19,11 +24,7 @@ interface ScheduleRowProps {
   onScheduleDelete: (scheduleId: number) => void
 }
 
-export function ScheduleRow({
-  schedule,
-  onScheduleUpdate,
-  onScheduleDelete,
-}: ScheduleRowProps) {
+export function ScheduleRow({ schedule }: ScheduleRowProps) {
   const router = useRouter()
   const { server } = useServerStore()
   const [showBackupWarning, setShowBackupWarning] = useState(false)
@@ -37,37 +38,39 @@ export function ScheduleRow({
   // Check if this schedule might create backups too frequently
   const checkBackupFrequency = useCallback((schedule: Schedule) => {
     // Check if schedule has backup tasks
-    const hasBackupTasks = schedule.tasks.some(task => task.action === 'backup');
-    
+    const hasBackupTasks = schedule.tasks.some(
+      (task) => task.action === 'backup'
+    )
+
     if (!hasBackupTasks) {
-      setShowBackupWarning(false);
-      return;
+      setShowBackupWarning(false)
+      return
     }
-    
+
     try {
-      const { minute, hour } = schedule.cron;
-      
+      const { minute, hour } = schedule.cron
+
       // Simple check for high-frequency schedules
       if (minute === '*') {
         // Every minute
-        setShowBackupWarning(true);
-        return;
+        setShowBackupWarning(true)
+        return
       }
-      
+
       if (minute.startsWith('*/')) {
         // */n syntax
-        const interval = parseInt(minute.substring(2));
+        const interval = parseInt(minute.substring(2))
         if (interval < 90 && hour === '*') {
           // Less than 90 minutes between backups
-          setShowBackupWarning(true);
-          return;
+          setShowBackupWarning(true)
+          return
         }
       }
-      
+
       // Get description to see what kind of schedule we have
-      const cronExpression = `${minute} ${hour} ${schedule.cron.dayOfMonth} ${schedule.cron.month} ${schedule.cron.dayOfWeek}`;
-      const description = cronstrue.toString(cronExpression).toLowerCase();
-      
+      const cronExpression = `${minute} ${hour} ${schedule.cron.dayOfMonth} ${schedule.cron.month} ${schedule.cron.dayOfWeek}`
+      const description = cronstrue.toString(cronExpression).toLowerCase()
+
       // Check for obvious frequent backup schedules
       if (
         description.includes('every minute') ||
@@ -76,20 +79,20 @@ export function ScheduleRow({
         description.includes('every 15 minutes') ||
         description.includes('every 30 minutes')
       ) {
-        setShowBackupWarning(true);
-        return;
+        setShowBackupWarning(true)
+        return
       }
-      
-      setShowBackupWarning(false);
-    } catch (error) {
+
+      setShowBackupWarning(false)
+    } catch {
       // In case of parsing errors, don't show warning
-      setShowBackupWarning(false);
+      setShowBackupWarning(false)
     }
-  }, []);
+  }, [])
 
   useEffect(() => {
-    checkBackupFrequency(schedule);
-  }, [schedule, checkBackupFrequency]);
+    checkBackupFrequency(schedule)
+  }, [schedule, checkBackupFrequency])
 
   return (
     <div
@@ -100,18 +103,27 @@ export function ScheduleRow({
         <div className="hidden md:flex items-center justify-center w-10 h-10 rounded-full bg-primary/10">
           <CalendarIcon className="h-5 w-5 text-primary" />
         </div>
-        
+
         <div className="flex-1">
           <div className="flex items-center">
             <h3 className="font-medium">{schedule.name}</h3>
-            <Badge className={cn(
-              "ml-2",
-              schedule.isProcessing ? "bg-yellow-600" :
-              schedule.isActive ? "bg-green-600" : "bg-destructive/70"
-            )}>
-              {schedule.isProcessing ? "Processing" : schedule.isActive ? "Active" : "Inactive"}
+            <Badge
+              className={cn(
+                'ml-2',
+                schedule.isProcessing
+                  ? 'bg-yellow-600'
+                  : schedule.isActive
+                  ? 'bg-green-600'
+                  : 'bg-destructive/70'
+              )}
+            >
+              {schedule.isProcessing
+                ? 'Processing'
+                : schedule.isActive
+                ? 'Active'
+                : 'Inactive'}
             </Badge>
-            
+
             {showBackupWarning && (
               <TooltipProvider>
                 <Tooltip>
@@ -122,8 +134,8 @@ export function ScheduleRow({
                   </TooltipTrigger>
                   <TooltipContent>
                     <p className="w-[220px]">
-                      This schedule creates backups too frequently (more than 2 per 3 hours).
-                      Consider using a less frequent schedule.
+                      This schedule creates backups too frequently (more than 2
+                      per 3 hours). Consider using a less frequent schedule.
                     </p>
                   </TooltipContent>
                 </Tooltip>
@@ -131,7 +143,10 @@ export function ScheduleRow({
             )}
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            Last run: {schedule.lastRunAt ? format(schedule.lastRunAt, "MMM d, yyyy 'at' h:mm a") : 'Never'}
+            Last run:{' '}
+            {schedule.lastRunAt
+              ? format(schedule.lastRunAt, "MMM d, yyyy 'at' h:mm a")
+              : 'Never'}
           </p>
         </div>
 
@@ -154,4 +169,4 @@ export function ScheduleRow({
       </div>
     </div>
   )
-} 
+}

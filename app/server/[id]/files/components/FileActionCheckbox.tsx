@@ -42,6 +42,7 @@ export default function FileActionCheckbox({
         try {
           (onChange as (checked: boolean) => void)(isCheckedNow)
         } catch (error) {
+          console.log(error)
           // If that fails, create a synthetic event (though this is less ideal)
           const syntheticEvent = {
             target: { checked: isCheckedNow }

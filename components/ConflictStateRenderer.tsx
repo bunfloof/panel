@@ -1,16 +1,11 @@
 import React, { useEffect, useState, useRef } from 'react'
 import { ScreenBlock } from '@/components/ui/screen-block'
-import { ServerStatus as ApiServerStatus } from '@/api/server/types'
 import { ServerCog, AlertTriangle, RefreshCcw, RotateCw } from 'lucide-react'
 import {
   useServerStore,
-  ServerStatus as StoreServerStatus,
 } from '@/stores/serverStore'
 import { Button } from '@/components/ui/button'
 import { useWebSocketStore } from '@/stores/websocketStore'
-
-// Check if we're in development mode
-const isDevelopment = process.env.NODE_ENV === 'development'
 
 // No props needed as we'll get everything from the store
 export function ConflictStateRenderer() {

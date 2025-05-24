@@ -1,7 +1,6 @@
 'use client'
 
 import { Suspense } from 'react'
-import { useParams } from 'next/navigation'
 import ServerSubNavigation from '../../components/ServerSubNavigation'
 import { ConflictStateRenderer } from '@/components/ConflictStateRenderer'
 import { Spinner } from '@/components/ui/spinner'

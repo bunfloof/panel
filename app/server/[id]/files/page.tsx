@@ -1,11 +1,11 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import { useParams, useSearchParams, useRouter } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { useFilesStore, cleanDirectoryPath } from '@/stores/filesStore'
 import { loadDirectory, FileObject } from '@/api/server/files'
 import { httpErrorToHuman } from '@/api/http'
-import useSWR, { mutate, SWRConfig } from 'swr'
+import useSWR, { mutate } from 'swr'
 import { ArrowUpDown } from 'lucide-react'
 import { useServerStore } from '@/stores/serverStore'
 

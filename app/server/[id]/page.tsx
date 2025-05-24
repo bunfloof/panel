@@ -46,7 +46,7 @@ export default function ServerPage({
 
   // Listen for stats updates
   useEffect(() => {
-    const handleStats = (args: any) => {
+    const handleStats = (args: unknown[]) => {
       try {
         // Check if args exists and has at least one element
         if (!args || !Array.isArray(args) || args.length === 0) {

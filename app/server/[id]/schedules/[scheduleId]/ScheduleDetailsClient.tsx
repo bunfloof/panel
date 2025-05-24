@@ -118,6 +118,7 @@ export default function ScheduleDetailsClient({
       setShowBackupWarning(false);
     } catch (error) {
       // In case of parsing errors, don't show warning
+      console.error(error)
       setShowBackupWarning(false);
     }
   }, []);

@@ -27,7 +27,7 @@ export function ScheduleCronBox({
         const cronExpression = `${allValues.minute} ${allValues.hour} ${allValues.dayOfMonth} ${allValues.month} ${allValues.dayOfWeek}`
         setDescription(cronstrue.toString(cronExpression))
       } catch (error) {
-        setDescription('Invalid cron expression')
+        setDescription('Invalid cron expression' + error)
       }
     }
   }, [showDescription, allValues])

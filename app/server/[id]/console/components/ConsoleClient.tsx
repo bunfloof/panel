@@ -8,14 +8,14 @@ import { ChevronRightIcon } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
 import 'xterm/css/xterm.css'
 import { useServerStore } from '@/stores/serverStore'
-import { useWebSocketStore } from '@/stores/websocketStore'
 import { useConsoleStore } from '@/stores/consoleStore'
 import { useRouter } from 'next/navigation'
+import type { Terminal } from 'xterm'
+import type { FitAddon } from 'xterm-addon-fit'
 
 export default function ConsoleClient() {
   // Use our stores
   const { server, status, isConnected, fetchServer } = useServerStore()
-  const { sendPowerAction } = useWebSocketStore()
   const {
     command,
     setCommand,
@@ -30,8 +30,8 @@ export default function ConsoleClient() {
   // Terminal refs for direct manipulation
   const terminalRef = useRef<HTMLDivElement>(null)
   const terminalInitialized = useRef<boolean>(false)
-  const terminalInstance = useRef<any>(null)
-  const fitAddon = useRef<any>(null)
+  const terminalInstance = useRef<Terminal | null>(null)
+  const fitAddon = useRef<FitAddon | null>(null)
   const refreshTimerRef = useRef<NodeJS.Timeout | null>(null)
   const previousStateRef = useRef<{
     isInstalling: boolean
@@ -55,29 +55,6 @@ export default function ConsoleClient() {
     originalSendCommand()
     // Use setTimeout to ensure this runs after the command output starts rendering
     setTimeout(() => scrollToBottom(), 50)
-  }
-
-  // Basic xterm color theme
-  const theme = {
-    background: '#000000',
-    cursor: 'transparent',
-    black: '#000000',
-    red: '#E54B4B',
-    green: '#9ECE58',
-    yellow: '#FAED70',
-    blue: '#396FE2',
-    magenta: '#BB80B3',
-    cyan: '#2DDAFD',
-    white: '#d0d0d0',
-    brightBlack: 'rgba(255, 255, 255, 0.2)',
-    brightRed: '#FF5370',
-    brightGreen: '#C3E88D',
-    brightYellow: '#FFCB6B',
-    brightBlue: '#82AAFF',
-    brightMagenta: '#C792EA',
-    brightCyan: '#89DDFF',
-    brightWhite: '#ffffff',
-    selection: '#FAF089',
   }
 
   // Setup console event handlers
@@ -185,7 +162,7 @@ export default function ConsoleClient() {
         refreshTimerRef.current = null
       }
     }
-  }, [server?.isInstalling, status, serverId, fetchServer, router])
+  }, [server?.isInstalling, status, serverId, fetchServer, router, isConnected])
 
   // Initialize terminal
   useEffect(() => {
@@ -208,6 +185,29 @@ export default function ConsoleClient() {
         const { FitAddon } = fitAddonModule
         const { SearchAddon } = searchAddonModule
         const { WebLinksAddon } = webLinksAddonModule
+
+        // Basic xterm color theme
+        const theme = {
+          background: '#000000',
+          cursor: 'transparent',
+          black: '#000000',
+          red: '#E54B4B',
+          green: '#9ECE58',
+          yellow: '#FAED70',
+          blue: '#396FE2',
+          magenta: '#BB80B3',
+          cyan: '#2DDAFD',
+          white: '#d0d0d0',
+          brightBlack: 'rgba(255, 255, 255, 0.2)',
+          brightRed: '#FF5370',
+          brightGreen: '#C3E88D',
+          brightYellow: '#FFCB6B',
+          brightBlue: '#82AAFF',
+          brightMagenta: '#C792EA',
+          brightCyan: '#89DDFF',
+          brightWhite: '#ffffff',
+          selection: '#FAF089',
+        }
 
         const terminal = new Terminal({
           disableStdin: true,

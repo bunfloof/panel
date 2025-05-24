@@ -1,8 +1,7 @@
 'use client'
 
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import Link from 'next/link'
 import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
 import ReCAPTCHA from 'react-google-recaptcha'
@@ -47,7 +46,6 @@ export default function LoginPage() {
 
   const {
     recaptchaRef,
-    token,
     execute: executeRecaptcha,
     reset: resetRecaptcha,
     enabled: recaptchaEnabled,

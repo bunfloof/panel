@@ -309,7 +309,7 @@ export default function ConfigureTwoFactorBox() {
               <div>
                 <p className="font-medium">Important</p>
                 <p className="text-sm">
-                  These codes will not be shown again. If you lose them, you'll
+                  These codes will not be shown again. If you lose them, you’ll
                   need to disable and re-enable two-factor authentication.
                 </p>
               </div>
@@ -346,7 +346,7 @@ export default function ConfigureTwoFactorBox() {
                 toast.success('Two-factor authentication has been enabled')
               }}
             >
-              I've Saved These Codes
+              I’ve Saved These Codes
             </Button>
           </DialogFooter>
         </DialogContent>

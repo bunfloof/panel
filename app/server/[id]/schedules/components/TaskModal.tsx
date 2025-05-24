@@ -141,7 +141,7 @@ export function TaskModal({
         }
 
         setShowBackupWarning(false)
-      } catch (error) {
+      } catch {
         // In case of parsing errors, don't show warning
         setShowBackupWarning(false)
       }

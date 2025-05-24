@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useRef, useState, useEffect } from 'react'
+import React, { useRef, useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { CloudUploadIcon } from 'lucide-react'
 import { useFilesStore } from '@/stores/filesStore'
@@ -32,6 +32,114 @@ export default function UploadButton({
     removeFileUpload,
     clearFileUploads,
   } = useFilesStore()
+
+  // Handle file uploads
+  const onFileSubmission = useCallback(
+    async (files: FileList) => {
+      const fileList = Array.from(files)
+
+      // Check for folder uploads (not supported)
+      if (
+        fileList.some(
+          (file) => !file.size || (!file.type && file.size === 4096)
+        )
+      ) {
+        // Use toast instead of setting error message
+        toast.error('Folder uploads are not supported')
+        return
+      }
+
+      try {
+        // Get the upload URL
+        const url = await getFileUploadUrl(serverId)
+
+        // Upload each file individually to match Pterodactyl's behavior
+        const uploadPromises = fileList.map(async (file) => {
+          // Create a controller for this file
+          const controller = new AbortController()
+
+          // Track the upload
+          pushFileUpload(file.name, {
+            abort: controller,
+            loaded: 0,
+            total: file.size,
+          })
+
+          // Create form data for this file
+          const formData = new FormData()
+          formData.append('files', file)
+          formData.append('directory', directory)
+
+          try {
+            await axios.post(url, formData, {
+              signal: controller.signal,
+              headers: {
+                'Content-Type': 'multipart/form-data',
+              },
+              params: { directory },
+              onUploadProgress: (progressEvent) => {
+                if (progressEvent.total) {
+                  setUploadProgress(file.name, progressEvent.loaded)
+                }
+              },
+            })
+
+            // Success - remove after a delay
+            setTimeout(() => removeFileUpload(file.name), 500)
+            return { success: true, file }
+          } catch (error) {
+            // Handle specific file upload error
+            const errorMsg = getErrorMessage(error)
+            // Replace error message with toast
+            toast.error(`Error uploading ${file.name}`, {
+              description: errorMsg,
+            })
+            removeFileUpload(file.name)
+            return { success: false, file, error }
+          }
+        })
+
+        // Wait for all uploads to complete
+        const results = await Promise.allSettled(uploadPromises)
+
+        // Check results - if any succeeded, refresh the directory
+        const anySuccess = results.some(
+          (result) =>
+            result.status === 'fulfilled' &&
+            (result.value as { success: boolean; file: File; error?: unknown })
+              .success
+        )
+
+        if (anySuccess && onUploadComplete) {
+          onUploadComplete()
+          // Show success toast for successfully uploaded files
+          toast.success('Files uploaded successfully')
+        }
+      } catch (error) {
+        // Handle general upload errors (like getting the URL)
+        console.error('Error uploading files:', error)
+        // Replace error message with toast
+        toast.error('Failed to upload files', {
+          description: getErrorMessage(error),
+        })
+        clearFileUploads()
+      }
+
+      // Reset file input
+      if (fileUploadInput.current) {
+        fileUploadInput.current.value = ''
+      }
+    },
+    [
+      serverId,
+      directory,
+      pushFileUpload,
+      setUploadProgress,
+      removeFileUpload,
+      clearFileUploads,
+      onUploadComplete,
+    ]
+  )
 
   // Create portal for upload overlay on drag
   useEffect(() => {
@@ -81,7 +189,7 @@ export default function UploadButton({
       window.removeEventListener('dragover', handleDragOver)
       window.removeEventListener('drop', handleDrop)
     }
-  }, [])
+  }, [onFileSubmission])
 
   // Helper to check if drag event contains files
   function isFileOrDirectory(event: DragEvent): boolean {
@@ -95,7 +203,7 @@ export default function UploadButton({
   }
 
   // Extract error message from axios error
-  const getErrorMessage = (error: any): string => {
+  const getErrorMessage = (error: unknown): string => {
     if (axios.isAxiosError(error) && error.response) {
       // Handle specific error formats from the server
       if (error.response.data && error.response.data.error) {
@@ -114,99 +222,6 @@ export default function UploadButton({
 
     // Fall back to general error handling
     return httpErrorToHuman(error)
-  }
-
-  // Handle file uploads
-  const onFileSubmission = async (files: FileList) => {
-    const fileList = Array.from(files)
-
-    // Check for folder uploads (not supported)
-    if (
-      fileList.some((file) => !file.size || (!file.type && file.size === 4096))
-    ) {
-      // Use toast instead of setting error message
-      toast.error('Folder uploads are not supported')
-      return
-    }
-
-    try {
-      // Get the upload URL
-      const url = await getFileUploadUrl(serverId)
-
-      // Upload each file individually to match Pterodactyl's behavior
-      const uploadPromises = fileList.map(async (file) => {
-        // Create a controller for this file
-        const controller = new AbortController()
-
-        // Track the upload
-        pushFileUpload(file.name, {
-          abort: controller,
-          loaded: 0,
-          total: file.size,
-        })
-
-        // Create form data for this file
-        const formData = new FormData()
-        formData.append('files', file)
-        formData.append('directory', directory)
-
-        try {
-          await axios.post(url, formData, {
-            signal: controller.signal,
-            headers: {
-              'Content-Type': 'multipart/form-data',
-            },
-            params: { directory },
-            onUploadProgress: (progressEvent) => {
-              if (progressEvent.total) {
-                setUploadProgress(file.name, progressEvent.loaded)
-              }
-            },
-          })
-
-          // Success - remove after a delay
-          setTimeout(() => removeFileUpload(file.name), 500)
-          return { success: true, file }
-        } catch (error) {
-          // Handle specific file upload error
-          const errorMsg = getErrorMessage(error)
-          // Replace error message with toast
-          toast.error(`Error uploading ${file.name}`, {
-            description: errorMsg,
-          })
-          removeFileUpload(file.name)
-          return { success: false, file, error }
-        }
-      })
-
-      // Wait for all uploads to complete
-      const results = await Promise.allSettled(uploadPromises)
-
-      // Check results - if any succeeded, refresh the directory
-      const anySuccess = results.some(
-        (result) =>
-          result.status === 'fulfilled' && (result.value as any).success
-      )
-
-      if (anySuccess && onUploadComplete) {
-        onUploadComplete()
-        // Show success toast for successfully uploaded files
-        toast.success('Files uploaded successfully')
-      }
-    } catch (error) {
-      // Handle general upload errors (like getting the URL)
-      console.error('Error uploading files:', error)
-      // Replace error message with toast
-      toast.error('Failed to upload files', {
-        description: getErrorMessage(error),
-      })
-      clearFileUploads()
-    }
-
-    // Reset file input
-    if (fileUploadInput.current) {
-      fileUploadInput.current.value = ''
-    }
   }
 
   return (

@@ -6,6 +6,16 @@ export type ServerStatus =
   | 'restoring_backup'
   | null
 
+// Response wrapper types for API responses
+export interface ServerResponse<T = any> {
+  data: T
+  meta?: any
+}
+
+export interface WithAttributes {
+  attributes: Record<string, any>
+}
+
 export interface ServerBackup {
   uuid: string
   isSuccessful: boolean

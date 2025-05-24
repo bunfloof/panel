@@ -24,7 +24,7 @@ import { renameFiles } from '@/api/server/files'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import * as z from 'zod'
-import { basename, dirname } from 'path'
+import { basename } from 'path'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 
 interface RenameFileModalProps {
@@ -101,10 +101,6 @@ export default function RenameFileModal({
     : 'Rename Files'
 
   const label = useMoveTerminology ? 'New Location' : 'New Name'
-
-  const description = useMoveTerminology
-    ? 'Enter the directory where you want to move the selected file(s).'
-    : 'Enter the new name for the selected file.'
 
   const buttonText = useMoveTerminology ? 'Move' : 'Rename'
 

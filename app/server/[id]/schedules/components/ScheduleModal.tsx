@@ -6,7 +6,7 @@ import { useServerStore } from '@/stores/serverStore'
 import { createOrUpdateSchedule } from '@/api/server/schedules'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   Dialog,
@@ -101,30 +101,32 @@ export function ScheduleModal({
   // Check if the schedule has any backup tasks
   useEffect(() => {
     if (schedule?.tasks) {
-      const backupTask = schedule.tasks.find(task => task.action === 'backup');
-      setHasBackupTasks(!!backupTask);
+      const backupTask = schedule.tasks.find((task) => task.action === 'backup')
+      setHasBackupTasks(!!backupTask)
     } else {
-      setHasBackupTasks(false);
+      setHasBackupTasks(false)
     }
-  }, [schedule]);
+  }, [schedule])
 
   // Find matching preset for current cron expression when modal opens
   useEffect(() => {
     if (schedule) {
-      const currentCron = `${schedule.cron.minute} ${schedule.cron.hour} ${schedule.cron.dayOfMonth} ${schedule.cron.month} ${schedule.cron.dayOfWeek}`;
-      
-      const matchingPreset = cronPresets.find(preset => preset.value === currentCron);
+      const currentCron = `${schedule.cron.minute} ${schedule.cron.hour} ${schedule.cron.dayOfMonth} ${schedule.cron.month} ${schedule.cron.dayOfWeek}`
+
+      const matchingPreset = cronPresets.find(
+        (preset) => preset.value === currentCron
+      )
       if (matchingPreset) {
-        setSelectedPreset(matchingPreset.value);
+        setSelectedPreset(matchingPreset.value)
       } else {
-        setSelectedPreset('');
+        setSelectedPreset('')
       }
     }
-  }, [schedule, open]);
+  }, [schedule, open])
 
   // Apply a cron preset
   const applyPreset = (preset: string) => {
-    setSelectedPreset(preset);
+    setSelectedPreset(preset)
     const [minute, hour, dayOfMonth, month, dayOfWeek] = preset.split(' ')
     form.setValue('minute', minute)
     form.setValue('hour', hour)
@@ -133,42 +135,48 @@ export function ScheduleModal({
     form.setValue('dayOfWeek', dayOfWeek)
   }
 
+  // Watch form values for cron expression updates
+  const watchedValues = useWatch({
+    control: form.control,
+    name: ['minute', 'hour', 'dayOfMonth', 'month', 'dayOfWeek'],
+  })
+
   // Update human-readable description when cron values change
   useEffect(() => {
+    const [minute, hour, dayOfMonth, month, dayOfWeek] = watchedValues || []
+
+    if (!minute || !hour || !dayOfMonth || !month || !dayOfWeek) {
+      return
+    }
+
     try {
-      const cronExpression = `${form.watch('minute')} ${form.watch('hour')} ${form.watch('dayOfMonth')} ${form.watch('month')} ${form.watch('dayOfWeek')}`
+      const cronExpression = `${minute} ${hour} ${dayOfMonth} ${month} ${dayOfWeek}`
       setHumanReadableCron(cronstrue.toString(cronExpression))
-      
+
       // Check for potential backup abuse only if the schedule has backup tasks
       if (hasBackupTasks) {
         checkBackupFrequency(cronExpression)
       } else {
         setShowBackupWarning(false)
       }
-    } catch (error) {
-      setHumanReadableCron('Invalid cron expression')
+    } catch {
+      // In case of parsing errors, don't show warning
+      setShowBackupWarning(false)
     }
-  }, [
-    form.watch('minute'),
-    form.watch('hour'),
-    form.watch('dayOfMonth'),
-    form.watch('month'),
-    form.watch('dayOfWeek'),
-    hasBackupTasks
-  ])
+  }, [watchedValues, hasBackupTasks])
 
   // Check if the cron schedule might create too many backups
   const checkBackupFrequency = (cronExpression: string) => {
     try {
       const [minute, hour] = cronExpression.split(' ')
-      
+
       // Simple check for high-frequency schedules
       if (minute === '*') {
         // Every minute
         setShowBackupWarning(true)
         return
       }
-      
+
       if (minute.startsWith('*/')) {
         // */n syntax
         const interval = parseInt(minute.substring(2))
@@ -178,9 +186,9 @@ export function ScheduleModal({
           return
         }
       }
-      
+
       setShowBackupWarning(false)
-    } catch (error) {
+    } catch {
       // In case of parsing errors, don't show warning
       setShowBackupWarning(false)
     }
@@ -274,8 +282,9 @@ export function ScheduleModal({
                   <AlertCircle className="h-4 w-4" />
                   <AlertTitle>Potential Backup Abuse</AlertTitle>
                   <AlertDescription>
-                    This schedule may create backups too frequently (more than 2 per 3 hours).
-                    Please consider using a less frequent schedule like once per 90 minutes minimum.
+                    This schedule may create backups too frequently (more than 2
+                    per 3 hours). Please consider using a less frequent schedule
+                    like once per 90 minutes minimum.
                   </AlertDescription>
                 </Alert>
               )}

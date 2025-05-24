@@ -33,7 +33,9 @@ export default function CheckpointPage() {
 
   // Redirect to login if no token is present
   if (!token) {
-    typeof window !== 'undefined' && router.replace('/auth/login')
+    if (typeof window !== 'undefined') {
+      router.replace('/auth/login')
+    }
     return null
   }
 

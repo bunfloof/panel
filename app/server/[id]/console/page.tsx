@@ -9,8 +9,8 @@ import { useConsoleStore } from '@/stores/consoleStore'
 import { useServerStore } from '@/stores/serverStore'
 
 export default function ConsolePage() {
-  const { requestLogs, logsRequested, setLogsRequested } = useConsoleStore()
-  const { isConnected, server, status } = useServerStore()
+  const { requestLogs, setLogsRequested } = useConsoleStore()
+  const { isConnected, server } = useServerStore()
 
   // Request logs whenever the console page is mounted
   useEffect(() => {

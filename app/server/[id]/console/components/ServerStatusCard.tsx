@@ -5,7 +5,6 @@ import { useServerStore } from '@/stores/serverStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { Card } from '@/components/ui/serverstatscard'
-import { Skeleton } from '@/components/ui/skeleton'
 import StatWithChartBackground from './StatWithChartBackground'
 
 // Format bytes to human-readable format
@@ -73,8 +72,22 @@ const StatsItem = ({
   </div>
 )
 
+// Type for server stats data
+interface ServerStatsData {
+  state?: string
+  cpu_absolute?: number
+  memory_bytes?: number
+  memory_limit_bytes?: number
+  disk_bytes?: number
+  network?: {
+    rx_bytes?: number
+    tx_bytes?: number
+  }
+  uptime?: number
+}
+
 export default function ServerStatusCard() {
-  const { server, status, isConnected } = useServerStore()
+  const { server, isConnected } = useServerStore()
   const { addListener, removeListener } = useWebSocketStore()
   // State for server stats
   const [stats, setStats] = useState({
@@ -90,10 +103,10 @@ export default function ServerStatusCard() {
 
   // Effect to listen for stats events
   useEffect(() => {
-    const handleStats = (data: any) => {
+    const handleStats = (data: unknown[]) => {
       try {
         // Parse the data
-        let values
+        let values: ServerStatsData
         try {
           values = typeof data[0] === 'string' ? JSON.parse(data[0]) : data[0]
         } catch (e) {
@@ -105,8 +118,9 @@ export default function ServerStatusCard() {
         setStats({
           state: values.state || 'offline',
           cpu: values.cpu_absolute || 0,
-          memory: Math.floor(values.memory_bytes / 1024 / 1024) || 0, // Convert to MiB
-          memoryLimit: Math.floor(values.memory_limit_bytes / 1024 / 1024) || 0, // Convert to MiB
+          memory: Math.floor((values.memory_bytes || 0) / 1024 / 1024) || 0, // Convert to MiB
+          memoryLimit:
+            Math.floor((values.memory_limit_bytes || 0) / 1024 / 1024) || 0, // Convert to MiB
           diskBytes: values.disk_bytes || 0,
           networkRx: values.network?.rx_bytes || 0,
           networkTx: values.network?.tx_bytes || 0,

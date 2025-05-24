@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { useFilesStore, encodePathSegments } from '@/stores/filesStore'
+import { useFilesStore } from '@/stores/filesStore'
 import {
   renameFiles,
   loadDirectory,
@@ -90,7 +90,7 @@ export default function MoveFileModal({
         }
       }
     }
-  }, [open, files, currentDirectory])
+  }, [open, files, currentDirectory]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Function to load directory contents
   const loadDirectoryContents = async (path: string) => {

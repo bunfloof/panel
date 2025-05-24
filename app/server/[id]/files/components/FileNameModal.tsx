@@ -1,7 +1,5 @@
 'use client'
 
-import { useState } from 'react'
-import { useParams } from 'next/navigation'
 import { join } from 'path'
 import { Button } from '@/components/ui/button'
 import {
@@ -37,7 +35,6 @@ export default function FileNameModal({
   onOpenChange,
   onFileNamed,
 }: FileNameModalProps) {
-  const params = useParams<{ id: string }>()
   const { directory } = useFilesStore()
 
   // Set up form validation

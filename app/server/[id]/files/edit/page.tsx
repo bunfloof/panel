@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, useRef } from 'react'
-import { useParams, useSearchParams, useRouter } from 'next/navigation'
+import { useSearchParams, useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -25,7 +25,6 @@ import modes from '../components/modes'
 import { useServerStore } from '@/stores/serverStore'
 
 export default function FileEditPage() {
-  const params = useParams<{ id: string }>()
   const searchParams = useSearchParams()
   const router = useRouter()
   const { server } = useServerStore()
@@ -128,7 +127,7 @@ export default function FileEditPage() {
         {filePath && filePath.endsWith('.pteroignore') && (
           <div className="mb-4 p-4 border-l-4 border-blue-500 bg-blue-50 rounded">
             <p className="text-sm text-gray-700">
-              You're editing a{' '}
+              You’re editing a{' '}
               <code className="bg-gray-100 px-1 py-0.5 rounded">
                 .pteroignore
               </code>{' '}

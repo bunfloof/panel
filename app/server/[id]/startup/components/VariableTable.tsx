@@ -138,29 +138,33 @@ function VariableRow({
     try {
       setLoading(true)
       setError(null)
-      const [updatedVariable] = await updateStartupVariable(
-        serverId,
-        variable.envVariable,
-        newValue
-      )
+      await updateStartupVariable(serverId, variable.envVariable, newValue)
       toast.success(`Updated ${variable.name}`)
       onVariableUpdated()
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(error)
 
       // Extract detailed error message from the response
       let errorMessage = 'Failed to update variable'
 
-      if (error.response?.data) {
+      if (error && typeof error === 'object' && 'response' in error) {
         try {
-          const errorData = error.response.data
-          if (errorData.errors && errorData.errors.length > 0) {
+          const errorResponse = error as {
+            response?: {
+              data?: {
+                errors?: Array<{ detail?: string }>
+              }
+            }
+          }
+          const errorData = errorResponse.response?.data
+          if (errorData && errorData.errors && errorData.errors.length > 0) {
             const firstError = errorData.errors[0]
             errorMessage = firstError.detail || errorMessage
           }
-        } catch (e) {
+        } catch {
           // If parsing fails, use a generic message
-          errorMessage = error.message || 'An error occurred while updating'
+          const errorObj = error as { message?: string }
+          errorMessage = errorObj.message || 'An error occurred while updating'
         }
       }
 

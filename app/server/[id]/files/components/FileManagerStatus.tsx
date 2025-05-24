@@ -17,7 +17,6 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { useFilesStore } from '@/stores/filesStore'
-import { cn } from '@/lib/utils'
 
 function UploadProgressRing({
   progress,

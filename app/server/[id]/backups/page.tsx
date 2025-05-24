@@ -2,16 +2,11 @@
 
 import { useState, useEffect } from 'react'
 import { useParams } from 'next/navigation'
-import { toast } from 'sonner'
 import { Spinner } from '@/components/ui/spinner'
 import { Button } from '@/components/ui/button'
 import { BackupRow } from './components/BackupRow'
 import { CreateBackupButton } from './components/CreateBackupButton'
-import {
-  ServerBackupContext,
-  useServerBackups,
-  useBackupContext,
-} from '@/api/server/backups'
+import { ServerBackupContext, useServerBackups } from '@/api/server/backups'
 import { ServerBackup } from '@/api/server/types'
 import { default as getServer } from '@/api/server/getServer'
 import { Server } from '@/api/server/getServer'
@@ -63,7 +58,7 @@ export default function BackupsPage() {
     useEffect(() => {
       if (!serverId) return
 
-      const handleBackupCompleted = (args: any) => {
+      const handleBackupCompleted = (args: string[]) => {
         try {
           // Parse the data from the websocket event
           const backupData = JSON.parse(args[0])
@@ -83,7 +78,7 @@ export default function BackupsPage() {
       return () => {
         removeListener('backup completed', handleBackupCompleted)
       }
-    }, [addListener, removeListener, mutate, serverId])
+    }, [addListener, removeListener, mutate])
 
     const handleBackupCreated = (backup: ServerBackup) => {
       console.log('New backup created:', backup)
@@ -147,7 +142,7 @@ export default function BackupsPage() {
                   mutate()
 
                   // Set server status in store to indicate restore in progress
-                  setStatus('restoring_backup' as any)
+                  setStatus('restoring_backup')
 
                   // Refetch server data to update the status after restore
                   setTimeout(() => {

@@ -79,7 +79,7 @@ export default function MainNavigation() {
       // Force a refresh to clear any client-side state if needed
       router.refresh()
     } catch (error) {
-      toast.error('Failed to log out')
+      toast.error('Failed to log out' + error)
       setIsLoggingOut(false)
     }
   }
@@ -98,7 +98,6 @@ export default function MainNavigation() {
         <div className="flex items-center space-x-4">
           {!isLoading && user && (
             <>
-
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -128,7 +127,9 @@ export default function MainNavigation() {
                     <span>Account</span>
                   </DropdownMenuItem>
                   {isAdmin && (
-                    <DropdownMenuItem onClick={() => router.push('/admin')}>
+                    <DropdownMenuItem
+                      onClick={() => window.open('/admin', '_blank')}
+                    >
                       <Cog className="mr-2 h-4 w-4" />
                       <span>Admin</span>
                     </DropdownMenuItem>

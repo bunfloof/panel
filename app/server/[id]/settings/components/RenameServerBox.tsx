@@ -63,7 +63,7 @@ export default function RenameServerBox() {
 
       // Show success message
       toast.success('Server details updated successfully')
-    } catch (err: any) {
+    } catch (err) {
       console.error(err)
       toast.error(httpErrorToHuman(err))
     } finally {

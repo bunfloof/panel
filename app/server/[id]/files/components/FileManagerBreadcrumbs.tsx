@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useParams, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { useServerStore } from '@/stores/serverStore'
 import Link from 'next/link'
 import { useFilesStore, encodePathSegments } from '@/stores/filesStore'

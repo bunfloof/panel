@@ -111,7 +111,7 @@ export default function ServerRow({ server, className = '' }: ServerRowProps) {
 
   return (
     <Link
-      href={`/server/${server.id}`}
+      href={`/server/${server.id}/console`}
       className={`relative grid grid-cols-12 gap-4 rounded-lg border bg-primary-foreground p-4 transition-all ${className} hover:bg-accent`}
     >
       {/* Status indicator bar */}

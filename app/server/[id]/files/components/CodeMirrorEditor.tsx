@@ -4,10 +4,8 @@ import { EditorView, keymap, lineNumbers } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import {
   syntaxHighlighting,
-  defaultHighlightStyle,
   bracketMatching,
   HighlightStyle,
-  StreamLanguage,
 } from '@codemirror/language'
 import { tags } from '@lezer/highlight'
 import { javascript } from '@codemirror/lang-javascript'
@@ -232,7 +230,7 @@ export default function CodeMirrorEditor({
     return () => {
       view.destroy()
     }
-  }, []) // Only run on mount
+  }, [content, mode, onContentSaved])
 
   // Update editor content when content state changes
   useEffect(() => {
@@ -281,7 +279,7 @@ export default function CodeMirrorEditor({
     })
 
     editor.setState(newState)
-  }, [editor, mode])
+  }, [editor, mode, content, onContentSaved])
 
   // Setup content fetching
   useEffect(() => {

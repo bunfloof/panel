@@ -1,20 +1,17 @@
 import React from 'react'
 import ScheduleDetailsClient from './ScheduleDetailsClient'
 
-// This is a Server Component that can safely use React.use() to unwrap params
-export default function ScheduleDetailsPage({
-  params
+// This is a Server Component that can safely use async/await for params
+export default async function ScheduleDetailsPage({
+  params,
 }: {
-  params: { id: string; scheduleId: string }
+  params: Promise<{ id: string; scheduleId: string }>
 }) {
-  // Safely unwrap params for client component
-  const unwrappedParams = React.use(Promise.resolve(params))
-  
+  // Await params directly since it's a Promise in Next.js 15+
+  const { id, scheduleId } = await params
+
   // Pass unwrapped params to client component
   return (
-    <ScheduleDetailsClient 
-      serverId={unwrappedParams.id} 
-      scheduleId={parseInt(unwrappedParams.scheduleId)} 
-    />
+    <ScheduleDetailsClient serverId={id} scheduleId={parseInt(scheduleId)} />
   )
 }

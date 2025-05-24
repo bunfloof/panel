@@ -18,14 +18,30 @@ import { ServerBackup } from '@/api/server/types'
 import { createServerBackup } from '@/api/server/backups'
 
 // Helper function to extract error message from API response
-const extractErrorMessage = (error: any): string => {
+const extractErrorMessage = (error: unknown): string => {
   // Check if it's an Axios error with a response
-  if (error.response?.data?.errors && error.response.data.errors.length > 0) {
-    return error.response.data.errors[0].detail || 'Unknown error occurred'
+  if (error && typeof error === 'object' && 'response' in error) {
+    const axiosError = error as {
+      response?: { data?: { errors?: Array<{ detail?: string }> } }
+    }
+    if (
+      axiosError.response?.data?.errors &&
+      axiosError.response.data.errors.length > 0
+    ) {
+      return (
+        axiosError.response.data.errors[0].detail || 'Unknown error occurred'
+      )
+    }
   }
 
   // Fallback to error message or generic message
-  return error.message || 'Failed to complete operation'
+  if (error && typeof error === 'object' && 'message' in error) {
+    return (
+      (error as { message: string }).message || 'Failed to complete operation'
+    )
+  }
+
+  return 'Failed to complete operation'
 }
 
 interface CreateBackupButtonProps {

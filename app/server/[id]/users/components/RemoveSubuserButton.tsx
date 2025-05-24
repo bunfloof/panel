@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Subuser, deleteSubuser } from '@/api/server/users'
+import { Subuser } from '@/api/server/users/getServerSubusers'
+import { deleteSubuser } from '@/api/server/users'
 import { useServerStore } from '@/stores/serverStore'
 import { useSubusersStore } from '@/stores/subusersStore'
 import { toast } from 'sonner'
@@ -47,11 +48,7 @@ export function RemoveSubuserButton({ subuser }: RemoveSubuserButtonProps) {
 
   return (
     <>
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={() => setIsDialogOpen(true)}
-      >
+      <Button variant="ghost" size="icon" onClick={() => setIsDialogOpen(true)}>
         <Trash className="h-4 w-4 text-destructive" />
       </Button>
 
@@ -60,7 +57,8 @@ export function RemoveSubuserButton({ subuser }: RemoveSubuserButtonProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Remove User</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to remove this user from your server? Their access will be revoked immediately.
+              Are you sure you want to remove this user from your server? Their
+              access will be revoked immediately.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -77,4 +75,4 @@ export function RemoveSubuserButton({ subuser }: RemoveSubuserButtonProps) {
       </AlertDialog>
     </>
   )
-} 
+}

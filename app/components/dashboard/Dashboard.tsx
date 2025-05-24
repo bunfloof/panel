@@ -128,7 +128,7 @@ export default function Dashboard() {
   ])
 
   // Get admin status
-  const { data: adminData } = useSWR('/api/client/account', fetcher, {
+  const {} = useSWR('/api/client/account', fetcher, {
     onSuccess: (data) => {
       const isUserAdmin = data.attributes.admin
       setIsAdmin(isUserAdmin)
@@ -158,7 +158,6 @@ export default function Dashboard() {
   // Fetch servers data with SWR - this gives us the basic server info without resources
   const {
     data: serversData,
-    error,
     isLoading,
     mutate,
   } = useSWR(initialized ? getApiUrl() : null, fetcher, {
@@ -178,9 +177,8 @@ export default function Dashboard() {
         serverData.map(async (server: Server) => {
           const uuid = server.attributes.uuid
 
-          // Skip if we already have resources for this server or it's suspended/installing
+          // Skip if server is suspended/installing - we'll check for existing resources in the state update
           if (
-            serversWithResources[uuid] ||
             server.attributes.is_installing ||
             server.attributes.is_suspended
           ) {
@@ -195,7 +193,7 @@ export default function Dashboard() {
 
             const resourcesData = await resourcesResponse.json()
 
-            // Update this specific server's resources
+            // Update this specific server's resources using functional update
             setServersWithResources((current) => ({
               ...current,
               [uuid]: resourcesData.attributes,
@@ -209,7 +207,7 @@ export default function Dashboard() {
         })
       )
     },
-    [serversWithResources]
+    [] // No dependencies needed - function is stable
   )
 
   // Fetch resources for each server individually

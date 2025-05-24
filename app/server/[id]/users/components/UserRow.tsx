@@ -1,9 +1,8 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Subuser } from '@/api/server/users'
+import { Subuser } from '@/api/server/users/getServerSubusers'
 import { useSubusersStore } from '@/stores/subusersStore'
-import { useServerStore } from '@/stores/serverStore'
 import { EditSubuserModal } from './EditSubuserModal'
 import { RemoveSubuserButton } from './RemoveSubuserButton'
 import { Badge } from '@/components/ui/badge'

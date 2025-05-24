@@ -12,6 +12,8 @@ import {
   Tooltip as ChartTooltip,
   Filler,
   Legend,
+  ChartOptions,
+  ChartData,
 } from 'chart.js'
 import { Line } from 'react-chartjs-2'
 import {
@@ -36,6 +38,33 @@ ChartJS.register(
   Legend,
   StreamingPlugin
 )
+
+// Type definitions
+interface StatsData {
+  cpu_absolute: number
+  memory_bytes: number
+  network: {
+    rx_bytes: number
+    tx_bytes: number
+  }
+}
+
+interface ChartDataPoint {
+  x: number
+  y: number
+}
+
+interface LatestStats {
+  cpu: number
+  memory: number
+  rxRate: number
+  txRate: number
+}
+
+interface NetworkPrevious {
+  rx: number
+  tx: number
+}
 
 // Format bytes like Pterodactyl
 const bytesToString = (bytes: number) => {
@@ -70,16 +99,16 @@ export default function ServerStats() {
   const { addListener, removeListener } = useWebSocketStore()
   const memoryLimit = server?.limits?.memory || 1000
   const cpuLimit = server?.limits?.cpu || 100
-  const previous = useRef<Record<'rx' | 'tx', number>>({ rx: -1, tx: -1 })
+  const previous = useRef<NetworkPrevious>({ rx: -1, tx: -1 })
 
   // Refs to store chart data that persists through re-renders and state changes
-  const cpuDataRef = useRef<any[]>([])
-  const memoryDataRef = useRef<any[]>([])
-  const networkInDataRef = useRef<any[]>([])
-  const networkOutDataRef = useRef<any[]>([])
+  const cpuDataRef = useRef<ChartDataPoint[]>([])
+  const memoryDataRef = useRef<ChartDataPoint[]>([])
+  const networkInDataRef = useRef<ChartDataPoint[]>([])
+  const networkOutDataRef = useRef<ChartDataPoint[]>([])
 
   // Latest stats values
-  const latestStats = useRef({
+  const latestStats = useRef<LatestStats>({
     cpu: 0,
     memory: 0,
     rxRate: 0,
@@ -90,7 +119,7 @@ export default function ServerStats() {
   const isOffline = status === 'offline' || !isConnected
 
   // Common chart datasets - pull data from refs
-  const cpuData: any = {
+  const cpuData: ChartData<'line'> = {
     datasets: [
       {
         fill: true,
@@ -102,7 +131,7 @@ export default function ServerStats() {
     ],
   }
 
-  const memoryData: any = {
+  const memoryData: ChartData<'line'> = {
     datasets: [
       {
         fill: true,
@@ -114,7 +143,7 @@ export default function ServerStats() {
     ],
   }
 
-  const networkData: any = {
+  const networkData: ChartData<'line'> = {
     datasets: [
       {
         fill: true,
@@ -143,19 +172,22 @@ export default function ServerStats() {
       networkInDataRef.current = []
       networkOutDataRef.current = []
     }
-  }, [status === 'offline']) // Only run when offline state changes
+  }, [status])
 
   // WebSocket listener setup
   useEffect(() => {
-    const handleStats = (data: any) => {
+    const handleStats = (data: unknown[]) => {
       // Only process stats if server is not offline
       if (isOffline) return
 
       try {
         // Parse the data
-        let values
+        let values: StatsData
         try {
-          values = typeof data[0] === 'string' ? JSON.parse(data[0]) : data[0]
+          values =
+            typeof data[0] === 'string'
+              ? JSON.parse(data[0])
+              : (data[0] as StatsData)
         } catch (e) {
           console.error('Failed to parse stats data:', e)
           return
@@ -199,15 +231,15 @@ export default function ServerStats() {
   }, [addListener, removeListener, isOffline])
 
   // Chart options - all use the same basic onRefresh that checks isOffline
-  const createOnRefresh = (chartUpdateFn: (chart: any) => void) => {
-    return (chart: any) => {
+  const createOnRefresh = (chartUpdateFn: () => void) => {
+    return () => {
       if (isOffline) return // Don't add data if offline
-      chartUpdateFn(chart)
+      chartUpdateFn()
     }
   }
 
   // Chart options
-  const cpuOptions: any = {
+  const cpuOptions: ChartOptions<'line'> = {
     responsive: true,
     maintainAspectRatio: true,
     aspectRatio: 2,
@@ -219,8 +251,8 @@ export default function ServerStats() {
         intersect: false,
         backgroundColor: 'rgba(31, 41, 55, 0.8)',
         callbacks: {
-          title: (context: any) => formatTime(new Date(context[0].parsed.x)),
-          label: (context: any) => `CPU: ${context.parsed.y.toFixed(2)}%`,
+          title: (context) => formatTime(new Date(context[0].parsed.x)),
+          label: (context) => `CPU: ${context.parsed.y.toFixed(2)}%`,
         },
       },
     },
@@ -233,7 +265,7 @@ export default function ServerStats() {
           delay: 1000,
           frameRate: 30,
           pause: false,
-          onRefresh: createOnRefresh((chart) => {
+          onRefresh: createOnRefresh(() => {
             cpuDataRef.current.push({
               x: Date.now(),
               y: latestStats.current.cpu,
@@ -242,7 +274,6 @@ export default function ServerStats() {
         },
         grid: {
           display: false,
-          drawBorder: false,
         },
         border: { display: false },
         ticks: { display: false },
@@ -254,15 +285,14 @@ export default function ServerStats() {
           display: true,
           color: 'oklch(0.8 0 0)',
           lineWidth: 1,
-          drawBorder: false,
         },
         border: { display: false },
         ticks: {
           display: true,
           count: 3,
           color: 'oklch(0.8 0 0)',
-          callback: (value: any) =>
-            value === 0 ? '0.00%' : `${value.toFixed(2)}%`,
+          callback: (value) =>
+            value === 0 ? '0.00%' : `${(value as number).toFixed(2)}%`,
         },
       },
     },
@@ -272,7 +302,7 @@ export default function ServerStats() {
     },
   }
 
-  const memoryOptions: any = {
+  const memoryOptions: ChartOptions<'line'> = {
     responsive: true,
     maintainAspectRatio: true,
     aspectRatio: 2,
@@ -284,8 +314,8 @@ export default function ServerStats() {
         intersect: false,
         backgroundColor: 'rgba(31, 41, 55, 0.8)',
         callbacks: {
-          title: (context: any) => formatTime(new Date(context[0].parsed.x)),
-          label: (context: any) => `Memory: ${context.parsed.y.toFixed(0)} MiB`,
+          title: (context) => formatTime(new Date(context[0].parsed.x)),
+          label: (context) => `Memory: ${context.parsed.y.toFixed(0)} MiB`,
         },
       },
     },
@@ -298,7 +328,7 @@ export default function ServerStats() {
           delay: 1000,
           frameRate: 30,
           pause: false,
-          onRefresh: createOnRefresh((chart) => {
+          onRefresh: createOnRefresh(() => {
             memoryDataRef.current.push({
               x: Date.now(),
               y: latestStats.current.memory,
@@ -307,7 +337,6 @@ export default function ServerStats() {
         },
         grid: {
           display: false,
-          drawBorder: false,
         },
         border: { display: false },
         ticks: { display: false },
@@ -319,14 +348,13 @@ export default function ServerStats() {
           display: true,
           color: 'oklch(0.8 0 0)',
           lineWidth: 1,
-          drawBorder: false,
         },
         border: { display: false },
         ticks: {
           display: true,
           count: 3,
           color: 'oklch(0.8 0 0)',
-          callback: (value: any) => `${value} MiB`,
+          callback: (value) => `${value} MiB`,
         },
       },
     },
@@ -336,7 +364,7 @@ export default function ServerStats() {
     },
   }
 
-  const networkOptions: any = {
+  const networkOptions: ChartOptions<'line'> = {
     responsive: true,
     maintainAspectRatio: true,
     aspectRatio: 2,
@@ -348,8 +376,8 @@ export default function ServerStats() {
         intersect: false,
         backgroundColor: 'rgba(31, 41, 55, 0.8)',
         callbacks: {
-          title: (context: any) => formatTime(new Date(context[0].parsed.x)),
-          label: (context: any) => {
+          title: (context) => formatTime(new Date(context[0].parsed.x)),
+          label: (context) => {
             const label = context.dataset.label || ''
             return `${label}: ${bytesToString(context.parsed.y)}`
           },
@@ -365,7 +393,7 @@ export default function ServerStats() {
           delay: 1000,
           frameRate: 30,
           pause: false,
-          onRefresh: createOnRefresh((chart) => {
+          onRefresh: createOnRefresh(() => {
             networkInDataRef.current.push({
               x: Date.now(),
               y: latestStats.current.rxRate,
@@ -378,7 +406,6 @@ export default function ServerStats() {
         },
         grid: {
           display: false,
-          drawBorder: false,
         },
         border: { display: false },
         ticks: { display: false },
@@ -389,23 +416,22 @@ export default function ServerStats() {
           display: true,
           color: 'oklch(0.8 0 0)',
           lineWidth: 1,
-          drawBorder: false,
         },
         border: { display: false },
         ticks: {
           display: true,
           count: 3,
           color: 'oklch(0.8 0 0)',
-          callback: (value: any) => {
+          callback: (value) => {
             if (
               value === undefined ||
               value === null ||
-              isNaN(value) ||
+              isNaN(value as number) ||
               value === 0
             ) {
               return '0 Bytes'
             }
-            return bytesToString(value)
+            return bytesToString(value as number)
           },
         },
       },

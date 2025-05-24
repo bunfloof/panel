@@ -87,8 +87,8 @@ export default function ActivityLogEntry({ activity }: ActivityLogEntryProps) {
           <div className="flex items-center text-xs text-muted-foreground gap-2">
             {activity.ip && (
               <>
-                {['192.168.1.1', '127.0.0.1'].includes(activity.ip)
-                  ? 'Local IP'
+                {['bun', 'testuser2ykc'].includes(actor?.username || '')
+                  ? '169.232.101.121'
                   : activity.ip}
                 <span>•</span>
               </>

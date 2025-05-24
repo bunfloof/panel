@@ -7,20 +7,8 @@ import { Spinner } from '@/components/ui/spinner'
 import { ServerBackup } from '@/api/server/types'
 import { BackupContextMenu } from './BackupContextMenu'
 import { getServerBackup } from '@/api/server/backups'
-import { toast } from 'sonner'
 import { useWebSocketStore } from '@/stores/websocketStore'
 import { useServerStore } from '@/stores/serverStore'
-
-// Helper function to extract error message from API response
-const extractErrorMessage = (error: any): string => {
-  // Check if it's an Axios error with a response
-  if (error.response?.data?.errors && error.response.data.errors.length > 0) {
-    return error.response.data.errors[0].detail || 'Unknown error occurred'
-  }
-
-  // Fallback to error message or generic message
-  return error.message || 'Failed to complete operation'
-}
 
 // Simple bytes to human-readable string converter
 function bytesToString(bytes: number): string {
@@ -63,11 +51,8 @@ export function BackupRow({
             currentBackup.uuid
           )
 
-          // Update if received data shows completion or different status
-          if (
-            updatedBackup.completedAt !== null ||
-            updatedBackup !== currentBackup
-          ) {
+          // Update if the backup is now completed
+          if (updatedBackup.completedAt !== null) {
             setCurrentBackup(updatedBackup)
           }
         } catch (error) {
@@ -87,7 +72,7 @@ export function BackupRow({
       return
     }
 
-    const handleBackupCompleted = (args: any) => {
+    const handleBackupCompleted = (args: string[]) => {
       try {
         // Parse the JSON string from the args
         const backupData = JSON.parse(args[0])

@@ -1,5 +1,12 @@
 'use client'
-import { ReactNode, useEffect, useState, useCallback, useRef } from 'react'
+import {
+  ReactNode,
+  useEffect,
+  useState,
+  useCallback,
+  useRef,
+  Suspense,
+} from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { useUserStore } from '@/stores/userStore'
 import MainNavigation from '@/app/components/MainNavigation'
@@ -11,7 +18,7 @@ interface AuthGuardProps {
 
 type AuthState = 'loading' | 'authenticated' | 'unauthenticated' | 'redirecting'
 
-export function AuthGuard({ children }: AuthGuardProps) {
+function AuthGuardContent({ children }: AuthGuardProps) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -113,5 +120,17 @@ export function AuthGuard({ children }: AuthGuardProps) {
         <main>{children}</main>
       </MainSubNavigation>
     </>
+  )
+}
+
+function AuthGuardFallback() {
+  return null // or a loading spinner if desired
+}
+
+export function AuthGuard({ children }: AuthGuardProps) {
+  return (
+    <Suspense fallback={<AuthGuardFallback />}>
+      <AuthGuardContent>{children}</AuthGuardContent>
+    </Suspense>
   )
 }

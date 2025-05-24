@@ -1,10 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import getServerStartup from '@/api/server/startup/getServerStartup'
 import setSelectedDockerImage from '@/api/server/startup/setSelectedDockerImage'
-import { ServerEggVariable } from '@/api/server/types'
 import VariableTable from './components/VariableTable'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -116,7 +115,7 @@ export default function StartupPage() {
             </div>
             {isCustomImage && (
               <p className="text-xs text-muted-foreground">
-                This server's Docker image has been manually set by an
+                This server’s Docker image has been manually set by an
                 administrator and cannot be changed.
               </p>
             )}

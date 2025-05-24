@@ -25,6 +25,26 @@ ChartJS.register(
   StreamingPlugin
 )
 
+// Type for server stats data
+interface ServerStatsData {
+  state?: string
+  cpu_absolute?: number
+  memory_bytes?: number
+  memory_limit_bytes?: number
+  disk_bytes?: number
+  network?: {
+    rx_bytes?: number
+    tx_bytes?: number
+  }
+  uptime?: number
+}
+
+// Type for chart data point
+interface ChartDataPoint {
+  x: number
+  y: number
+}
+
 interface StatWithChartBackgroundProps {
   children: React.ReactNode
   statType: 'cpu' | 'memory' | 'network'
@@ -38,9 +58,9 @@ export default function StatWithChartBackground({
 }: StatWithChartBackgroundProps) {
   const { addListener, removeListener } = useWebSocketStore()
   const { server, status, isConnected } = useServerStore()
-  const dataRef = useRef<any[]>([])
-  const dataNetworkRefRx = useRef<any[]>([])
-  const dataNetworkRefTx = useRef<any[]>([])
+  const dataRef = useRef<ChartDataPoint[]>([])
+  const dataNetworkRefRx = useRef<ChartDataPoint[]>([])
+  const dataNetworkRefTx = useRef<ChartDataPoint[]>([])
   const latestValue = useRef(0)
   const networkValues = useRef({ rx: 0, tx: 0 })
   const previousNetwork = useRef({ rx: -1, tx: -1 })
@@ -58,14 +78,14 @@ export default function StatWithChartBackground({
       dataNetworkRefRx.current = []
       dataNetworkRefTx.current = []
     }
-  }, [status === 'offline'])
+  }, [status])
 
   useEffect(() => {
-    const handleStats = (data: any) => {
+    const handleStats = (data: unknown[]) => {
       if (isOffline) return
 
       try {
-        let values
+        let values: ServerStatsData
         try {
           values = typeof data[0] === 'string' ? JSON.parse(data[0]) : data[0]
         } catch (e) {
@@ -77,7 +97,7 @@ export default function StatWithChartBackground({
           latestValue.current = values.cpu_absolute || 0
         } else if (statType === 'memory') {
           latestValue.current =
-            Math.floor(values.memory_bytes / 1024 / 1024) || 0
+            Math.floor((values.memory_bytes || 0) / 1024 / 1024) || 0
         } else if (statType === 'network') {
           // Network calculations
           const rxRate =
@@ -85,14 +105,14 @@ export default function StatWithChartBackground({
               ? 0
               : Math.max(
                   0,
-                  values.network?.rx_bytes - previousNetwork.current.rx
+                  (values.network?.rx_bytes || 0) - previousNetwork.current.rx
                 )
           const txRate =
             previousNetwork.current.tx < 0
               ? 0
               : Math.max(
                   0,
-                  values.network?.tx_bytes - previousNetwork.current.tx
+                  (values.network?.tx_bytes || 0) - previousNetwork.current.tx
                 )
 
           networkValues.current = { rx: rxRate, tx: txRate }
@@ -117,7 +137,7 @@ export default function StatWithChartBackground({
     }
   }, [addListener, removeListener, isOffline, statType])
 
-  let chartData: any = {
+  let chartData = {
     datasets: [
       {
         fill: true,
@@ -128,7 +148,7 @@ export default function StatWithChartBackground({
     ],
   }
 
-  let chartOptions: any = {
+  const chartOptions = {
     responsive: true,
     maintainAspectRatio: false,
     animation: false,
@@ -138,7 +158,7 @@ export default function StatWithChartBackground({
     },
     scales: {
       x: {
-        type: 'realtime',
+        type: 'realtime' as const,
         display: false,
         realtime: {
           duration: 20000,
@@ -146,7 +166,7 @@ export default function StatWithChartBackground({
           delay: 1000,
           frameRate: 30,
           pause: false,
-          onRefresh: (chart: any) => {
+          onRefresh: () => {
             if (isOffline) return
 
             if (statType === 'network') {
@@ -191,7 +211,7 @@ export default function StatWithChartBackground({
     layout: {
       padding: 0,
     },
-  }
+  } as const
 
   // Special configuration for network chart
   if (statType === 'network') {
@@ -239,7 +259,8 @@ export default function StatWithChartBackground({
         <div className="h-full w-full">
           <Line
             data={chartData}
-            options={chartOptions}
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            options={chartOptions as any}
             style={{ padding: 0, margin: 0 }}
           />
         </div>

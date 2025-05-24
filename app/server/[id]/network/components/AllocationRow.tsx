@@ -14,7 +14,6 @@ import {
 import { toast } from 'sonner'
 import { DeleteAllocationButton } from './DeleteAllocationButton'
 import { Spinner } from '@/components/ui/spinner'
-import { cn } from '@/lib/utils'
 
 interface AllocationRowProps {
   allocation: Allocation

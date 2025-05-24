@@ -19,6 +19,22 @@ interface SubNavigationProps {
   children?: ReactNode
 }
 
+// Check if user has permission for a specific feature
+const hasPermission = (
+  requiredPermission: string | null | undefined,
+  permissions: string[],
+  isAdmin: boolean
+) => {
+  // If no permission required, always show
+  if (!requiredPermission) return true
+
+  // Admin or user with wildcard permission can access everything
+  if (isAdmin || permissions.includes('*')) return true
+
+  // Check for specific permission
+  return permissions.includes(requiredPermission)
+}
+
 export default function SubNavigation({
   customNavItems,
   children,
@@ -30,7 +46,6 @@ export default function SubNavigation({
   const [isInitialLoad, setIsInitialLoad] = useState(true)
   const [hoveredTabIndex, setHoveredTabIndex] = useState<number | null>(null)
   const [activeRoute, setActiveRoute] = useState('')
-  const [scrollY, setScrollY] = useState(0)
   const [sidebarTopPosition, setSidebarTopPosition] = useState(0)
 
   // Sidebar state - initialized with false to match server rendering
@@ -41,23 +56,11 @@ export default function SubNavigation({
 
   // Get permissions from server store
   const { permissions } = useServerStore()
-  const { isAdmin, data: userData } = useUserStore()
+  const { isAdmin } = useUserStore()
 
   // Function to check if a path is active, considering the basePath
   const isActive = (path: string) => {
     return pathname.endsWith(path) || pathname.includes(`${path}/`)
-  }
-
-  // Check if user has permission for a specific feature
-  const hasPermission = (requiredPermission: string | null | undefined) => {
-    // If no permission required, always show
-    if (!requiredPermission) return true
-
-    // Admin or user with wildcard permission can access everything
-    if (isAdmin || permissions.includes('*')) return true
-
-    // Check for specific permission
-    return permissions.includes(requiredPermission)
   }
 
   // Filter nav items based on permissions
@@ -67,11 +70,13 @@ export default function SubNavigation({
       permissions,
       isAdmin,
       filtered: customNavItems
-        .filter((item) => hasPermission(item.permission))
+        .filter((item) => hasPermission(item.permission, permissions, isAdmin))
         .map((i) => i.name),
     })
 
-    return customNavItems.filter((item) => hasPermission(item.permission))
+    return customNavItems.filter((item) =>
+      hasPermission(item.permission, permissions, isAdmin)
+    )
   }, [permissions, isAdmin, customNavItems])
 
   // Update sidebar position when scrolling (for mobile)
@@ -86,7 +91,6 @@ export default function SubNavigation({
     }
 
     const handleScroll = () => {
-      setScrollY(window.scrollY)
       updateSidebarPosition()
     }
 

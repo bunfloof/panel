@@ -1,8 +1,6 @@
 'use client'
 
 import SubNavigation, { NavItem } from './SubNavigation'
-import { useServerStore } from '@/stores/serverStore'
-import { useUserStore } from '@/stores/userStore'
 
 interface ServerSubNavigationProps {
   serverId: string

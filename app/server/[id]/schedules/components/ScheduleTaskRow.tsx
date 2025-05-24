@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Schedule, Task } from '@/api/server/schedules/getServerSchedules'
-import { PencilIcon, PlayIcon, Trash2Icon, ArrowDownIcon, ClockIcon, CodeIcon, PowerIcon, ArchiveIcon } from 'lucide-react'
+import { PencilIcon, Trash2Icon, ArrowDownIcon, ClockIcon, CodeIcon, PowerIcon, ArchiveIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { TaskModal } from './TaskModal'
 import { deleteScheduleTask } from '@/api/server/schedules'

@@ -1,5 +1,4 @@
 import http from '@/api/http'
-import { ServerResponse } from '../types'
 import { rawDataToServerSubuser, Subuser } from './getServerSubusers'
 
 interface CreateSubuserParams {

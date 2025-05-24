@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { Spinner } from '@/components/ui/spinner'
-import { useSearchParams, useParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { useServerStore } from '@/stores/serverStore'
 import { Button } from '@/components/ui/button'
 import { AlertCircle, X } from 'lucide-react'
@@ -12,8 +12,48 @@ import { Pagination } from './components/Pagination'
 import axios from 'axios'
 import { ActivityLog } from '@/api/server/activity'
 
+interface ActivityLogResponse {
+  attributes: {
+    id: string
+    batch: string
+    event: string
+    ip: string
+    description: string
+    properties: Record<string, unknown>
+    has_additional_metadata: boolean
+    is_api: boolean
+    timestamp: string
+    relationships?: {
+      actor?: {
+        attributes?: {
+          uuid: string
+          username: string
+          email: string
+          image: string
+          '2fa_enabled': boolean
+          created_at: string
+          updated_at: string
+        }
+      }
+    }
+  }
+}
+
+interface ActivityLogsResponse {
+  data: ActivityLogResponse[]
+  meta: {
+    pagination: {
+      total: number
+      count: number
+      per_page: number
+      current_page: number
+      total_pages: number
+    }
+  }
+}
+
 // Helper function to transform activity logs
-const transformActivityLog = (data: any): ActivityLog => ({
+const transformActivityLog = (data: ActivityLogResponse): ActivityLog => ({
   id: data.attributes.id,
   batch: data.attributes.batch,
   event: data.attributes.event,
@@ -67,7 +107,7 @@ export default function ActivityPage() {
   })
 
   // Fetch activity logs directly
-  const fetchActivityLogs = async () => {
+  const fetchActivityLogs = useCallback(async () => {
     try {
       setIsLoading(true)
       setError(null)
@@ -82,7 +122,7 @@ export default function ActivityPage() {
         queryParams.append('filter[event]', filters.event)
       }
 
-      const { data } = await axios.get(
+      const { data } = await axios.get<ActivityLogsResponse>(
         `/api/client/servers/${serverId}/activity?${queryParams.toString()}`
       )
 
@@ -97,22 +137,19 @@ export default function ActivityPage() {
         currentPage: data.meta.pagination.current_page,
         totalPages: data.meta.pagination.total_pages,
       })
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to fetch activity logs:', err)
-      setError(
-        err?.response?.data?.message ||
-          err?.message ||
-          'Failed to load activity logs'
-      )
+      const error = err as Error
+      setError(error?.message || 'Failed to load activity logs')
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [serverId, page, filters])
 
   // Fetch when component mounts or when filters/page change
   useEffect(() => {
     fetchActivityLogs()
-  }, [serverId, page, filters])
+  }, [fetchActivityLogs])
 
   // Update filters when search params change
   useEffect(() => {

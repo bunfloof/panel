@@ -38,15 +38,31 @@ import {
 } from '@/api/server/backups'
 import { useServerStore } from '@/stores/serverStore'
 
+interface ApiErrorResponse {
+  response?: {
+    data?: {
+      errors?: Array<{
+        detail?: string
+      }>
+    }
+  }
+  message?: string
+}
+
 // Helper function to extract error message from API response
-const extractErrorMessage = (error: any): string => {
+const extractErrorMessage = (error: unknown): string => {
+  const apiError = error as ApiErrorResponse
+
   // Check if it's an Axios error with a response
-  if (error.response?.data?.errors && error.response.data.errors.length > 0) {
-    return error.response.data.errors[0].detail || 'Unknown error occurred'
+  if (
+    apiError.response?.data?.errors &&
+    apiError.response.data.errors.length > 0
+  ) {
+    return apiError.response.data.errors[0].detail || 'Unknown error occurred'
   }
 
   // Fallback to error message or generic message
-  return error.message || 'Failed to complete operation'
+  return apiError.message || 'Failed to complete operation'
 }
 
 interface BackupContextMenuProps {

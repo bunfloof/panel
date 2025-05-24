@@ -12,7 +12,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { createDirectory } from '@/api/server/files'
 import { useFilesStore } from '@/stores/filesStore'
 import { Alert, AlertDescription } from '@/components/ui/alert'

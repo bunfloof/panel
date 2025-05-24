@@ -141,7 +141,6 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
   const [showMoveModal, setShowMoveModal] = useState(false)
   const [showChmodModal, setShowChmodModal] = useState(false)
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false)
-  const [showSpinner, setShowSpinner] = useState(false)
 
   // Handle directory navigation
   const handleDirectoryClick = useCallback(
@@ -169,8 +168,6 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
 
   // Operations
   const doCopy = async () => {
-    setShowSpinner(true)
-
     try {
       await copyFile(serverId, join(directory, file.name))
 
@@ -180,14 +177,10 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
       }
     } catch (error) {
       console.error('Failed to copy file', error)
-    } finally {
-      setShowSpinner(false)
     }
   }
 
   const doDownload = async () => {
-    setShowSpinner(true)
-
     try {
       const url = await getFileDownloadUrl(serverId, join(directory, file.name))
 
@@ -200,14 +193,10 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
       document.body.removeChild(link)
     } catch (error) {
       console.error('Failed to get download URL', error)
-    } finally {
-      setShowSpinner(false)
     }
   }
 
   const doArchive = async () => {
-    setShowSpinner(true)
-
     try {
       await compressFiles(serverId, directory, [file.name])
 
@@ -217,14 +206,10 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
       }
     } catch (error) {
       console.error('Failed to compress file', error)
-    } finally {
-      setShowSpinner(false)
     }
   }
 
   const doUnarchive = async () => {
-    setShowSpinner(true)
-
     try {
       await decompressFiles(serverId, directory, file.name)
 
@@ -234,14 +219,11 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
       }
     } catch (error) {
       console.error('Failed to decompress file', error)
-    } finally {
-      setShowSpinner(false)
     }
   }
 
   const doDeletion = async () => {
     setShowDeleteConfirmation(false)
-    setShowSpinner(true)
 
     try {
       await deleteFiles(serverId, directory, [file.name])
@@ -252,8 +234,6 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
       }
     } catch (error) {
       console.error('Failed to delete file', error)
-    } finally {
-      setShowSpinner(false)
     }
   }
 
