@@ -15,7 +15,7 @@ export default function PowerControls({
 }: PowerControlsProps) {
   const { sendPowerAction } = useWebSocketStore()
   const killable = status === 'stopping'
-
+  console.log('status', status)
   return (
     <div className={cn('flex space-x-2 items-end justify-end', className)}>
       <Button

@@ -10,7 +10,7 @@ import { useServerStore } from '@/stores/serverStore'
 
 export default function ConsolePage() {
   const { requestLogs, setLogsRequested } = useConsoleStore()
-  const { isConnected, server } = useServerStore()
+  const { isConnected, server, status } = useServerStore()
 
   // Request logs whenever the console page is mounted
   useEffect(() => {
@@ -39,7 +39,7 @@ export default function ConsolePage() {
 
         {/* Power Controls and Console */}
 
-        <div className="flex flex-col col-span-10">
+        <div className="flex flex-col col-span-10 space-y-2">
           <PowerControls
             status={status}
             isNodeUnderMaintenance={isNodeUnderMaintenance}

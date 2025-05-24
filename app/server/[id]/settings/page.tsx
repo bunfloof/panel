@@ -1,6 +1,7 @@
 'use client'
 
 import { useServerStore } from '@/stores/serverStore'
+import { useUserStore } from '@/stores/userStore'
 import RenameServerBox from './components/RenameServerBox'
 import ReinstallServerBox from './components/ReinstallServerBox'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -10,7 +11,7 @@ import { toast } from 'sonner'
 
 export default function SettingsPage() {
   const { server, loading, error } = useServerStore()
-
+  const { data: user } = useUserStore()
   const copyToClipboard = (text: string, message = 'Copied to clipboard') => {
     navigator.clipboard.writeText(text)
     toast.success(message)
@@ -55,6 +56,25 @@ export default function SettingsPage() {
                   copyToClipboard(
                     `sftp://${server.sftpDetails.ip}:${server.sftpDetails.port}`
                   )
+                }
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <CopyIcon size={16} />
+              </button>
+            </div>
+            <p className="text-sm font-medium text-muted-foreground">
+              Username
+            </p>
+            <div className="relative">
+              <input
+                type="text"
+                value={`${user?.username}.${server.id}`}
+                readOnly
+                className="w-full p-2 pr-8 bg-primary-foreground border rounded-md"
+              />
+              <button
+                onClick={() =>
+                  copyToClipboard(`${user?.username}.${server.id}`)
                 }
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >

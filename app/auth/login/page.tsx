@@ -239,6 +239,7 @@ export default function LoginPage() {
                 <Label htmlFor="password">Password</Label>
                 <Button
                   variant="link"
+                  type="button"
                   className="p-0 h-auto text-xs text-muted-foreground hover:text-primary"
                   onClick={handleForgotPassword}
                   disabled={isResettingPassword}

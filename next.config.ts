@@ -5,8 +5,7 @@ const nextConfig = {
   allowedDevOrigins: ['panel.furweb.com', '*'],
   experimental: {
     scrollRestoration: true,
-  },
-  output: 'export',
+  }
 }
 
 module.exports = nextConfig

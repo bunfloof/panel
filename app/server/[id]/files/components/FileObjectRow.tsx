@@ -166,7 +166,30 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
     [directory, isParentDir, router, serverId, setDirectory]
   )
 
-  // Operations
+  // Helper to open modals with delay to allow context menu to close
+  const openModal = (modalSetter: (value: boolean) => void) => {
+    // Add delay to allow context menu to close naturally
+    setTimeout(() => {
+      modalSetter(true)
+    }, 50)
+  }
+
+  // Helper to open confirmation dialog with delay to allow context menu to close
+  const openConfirmation = () => {
+    // Add delay to allow context menu to close naturally
+    setTimeout(() => {
+      setShowDeleteConfirmation(true)
+    }, 50)
+  }
+
+  // Modal close handlers with proper cleanup
+  const handleModalClose = (modalSetter: (value: boolean) => void) => {
+    modalSetter(false)
+    // Ensure proper cleanup when modal closes
+    document.body.style.pointerEvents = ''
+  }
+
+  // Operations - no need to manually close context menu, just perform actions
   const doCopy = async () => {
     try {
       await copyFile(serverId, join(directory, file.name))
@@ -320,11 +343,16 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
       {showRenameModal && (
         <RenameFileModal
           open={showRenameModal}
-          onOpenChange={() => setShowRenameModal(false)}
+          onOpenChange={(open) => {
+            if (!open) {
+              handleModalClose(setShowRenameModal)
+            }
+          }}
           files={[file.name]}
           useMoveTerminology={false}
           onComplete={() => {
             if (onAction) onAction('update')
+            handleModalClose(setShowRenameModal)
           }}
         />
       )}
@@ -332,10 +360,15 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
       {showMoveModal && (
         <MoveFileModal
           open={showMoveModal}
-          onOpenChange={() => setShowMoveModal(false)}
+          onOpenChange={(open) => {
+            if (!open) {
+              handleModalClose(setShowMoveModal)
+            }
+          }}
           files={[file.name]}
           onComplete={() => {
             if (onAction) onAction('move')
+            handleModalClose(setShowMoveModal)
           }}
         />
       )}
@@ -343,17 +376,28 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
       {showChmodModal && (
         <ChmodFileModal
           open={showChmodModal}
-          onOpenChange={() => setShowChmodModal(false)}
+          onOpenChange={(open) => {
+            if (!open) {
+              handleModalClose(setShowChmodModal)
+            }
+          }}
           files={[{ file: file.name, mode: file.modeBits }]}
           onComplete={() => {
             if (onAction) onAction('update')
+            handleModalClose(setShowChmodModal)
           }}
         />
       )}
 
       <Dialog
         open={showDeleteConfirmation}
-        onOpenChange={setShowDeleteConfirmation}
+        onOpenChange={(open) => {
+          setShowDeleteConfirmation(open)
+          if (!open) {
+            // Ensure proper cleanup when dialog closes
+            document.body.style.pointerEvents = ''
+          }
+        }}
       >
         <DialogContent>
           <DialogHeader>
@@ -391,7 +435,7 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
         </ContextMenuTrigger>
         <ContextMenuContent className="w-56">
           <ContextMenuItem
-            onClick={() => setShowRenameModal(true)}
+            onClick={() => openModal(setShowRenameModal)}
             className="flex items-center gap-2"
           >
             <PencilIcon className="h-4 w-4" />
@@ -399,7 +443,7 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
           </ContextMenuItem>
 
           <ContextMenuItem
-            onClick={() => setShowMoveModal(true)}
+            onClick={() => openModal(setShowMoveModal)}
             className="flex items-center gap-2"
           >
             <ArrowUpIcon className="h-4 w-4" />
@@ -407,7 +451,7 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
           </ContextMenuItem>
 
           <ContextMenuItem
-            onClick={() => setShowChmodModal(true)}
+            onClick={() => openModal(setShowChmodModal)}
             className="flex items-center gap-2"
           >
             <FileCodeIcon className="h-4 w-4" />
@@ -453,7 +497,7 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
           )}
 
           <ContextMenuItem
-            onClick={() => setShowDeleteConfirmation(true)}
+            onClick={openConfirmation}
             className="flex items-center gap-2 text-red-600 hover:text-red-700 data-[highlighted]:text-red-700 data-[highlighted]:bg-red-50"
           >
             <TrashIcon className="h-4 w-4" />
