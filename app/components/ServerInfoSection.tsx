@@ -1,0 +1,209 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import {
+  Power,
+  Square,
+  RotateCcw,
+  Cpu,
+  MemoryStick,
+  HardDrive,
+  Users,
+} from 'lucide-react'
+import { useServerStore } from '@/stores/serverStore'
+import { useWebSocketStore } from '@/stores/websocketStore'
+import { Button } from '@/components/ui/button'
+
+// Server stats interface
+interface ServerStats {
+  state: string
+  cpu: number
+  memory: number
+  memoryLimit: number
+  diskBytes: number
+  networkRx: number
+  networkTx: number
+  uptime: number
+}
+
+// Format bytes to human-readable format
+const formatBytes = (bytes: number) => {
+  if (bytes === 0) return '0 B'
+  const k = 1024
+  const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
+  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i]
+}
+
+export default function ServerInfoSection() {
+  const [stats, setStats] = useState<ServerStats>({
+    state: 'connecting',
+    cpu: 0,
+    memory: 0,
+    memoryLimit: 0,
+    diskBytes: 0,
+    networkRx: 0,
+    networkTx: 0,
+    uptime: 0,
+  })
+
+  const { server, status, isConnected } = useServerStore()
+  const { sendPowerAction, addListener, removeListener } = useWebSocketStore()
+
+  // Listen for server stats updates
+  useEffect(() => {
+    const handleStats = (data: unknown[]) => {
+      try {
+        let values: any
+        try {
+          values = typeof data[0] === 'string' ? JSON.parse(data[0]) : data[0]
+        } catch (e) {
+          console.error('Failed to parse stats data:', e)
+          return
+        }
+
+        setStats({
+          state: values.state || 'offline',
+          cpu: values.cpu_absolute || 0,
+          memory: Math.floor((values.memory_bytes || 0) / 1024 / 1024) || 0,
+          memoryLimit:
+            Math.floor((values.memory_limit_bytes || 0) / 1024 / 1024) || 0,
+          diskBytes: values.disk_bytes || 0,
+          networkRx: values.network?.rx_bytes || 0,
+          networkTx: values.network?.tx_bytes || 0,
+          uptime: values.uptime || 0,
+        })
+      } catch (error) {
+        console.error('Error processing stats data:', error)
+      }
+    }
+
+    addListener('stats', handleStats)
+    return () => removeListener('stats', handleStats)
+  }, [addListener, removeListener])
+
+  // Get server status details
+  const getStatusDetails = () => {
+    if (!isConnected) {
+      return {
+        dotColor: 'bg-gray-500',
+        label: 'Connecting...',
+      }
+    }
+
+    switch (stats.state) {
+      case 'running':
+        return {
+          dotColor: 'bg-green-500',
+          label: 'Running',
+        }
+      case 'starting':
+        return {
+          dotColor: 'bg-yellow-500',
+          label: 'Starting',
+        }
+      case 'stopping':
+        return {
+          dotColor: 'bg-yellow-500',
+          label: 'Stopping',
+        }
+      case 'offline':
+        return {
+          dotColor: 'bg-red-500',
+          label: 'Offline',
+        }
+      default:
+        return {
+          dotColor: 'bg-red-500',
+          label: 'Offline',
+        }
+    }
+  }
+
+  // Get server IP
+  const getServerIP = () => {
+    if (!server?.allocations?.length) return 'N/A'
+    const defaultAllocation = server.allocations.find((a) => a.is_default)
+    if (defaultAllocation) {
+      return `${defaultAllocation.ip_alias || defaultAllocation.ip}:${
+        defaultAllocation.port
+      }`
+    }
+    return `${server.allocations[0].ip}:${server.allocations[0].port}`
+  }
+
+  // Power control handlers
+  const handlePowerAction = (action: 'start' | 'stop' | 'restart' | 'kill') => {
+    sendPowerAction(action)
+  }
+
+  if (!server) return null
+
+  const statusDetails = getStatusDetails()
+
+  return (
+    <div className="p-4 border-b border-gray-200 bg-white">
+      {/* Server Name and Status */}
+      <div className="flex items-center gap-2 mb-3">
+        <div className={`w-2 h-2 rounded-full ${statusDetails.dotColor}`} />
+        <div className="flex-1 min-w-0">
+          <h3 className="font-medium text-gray-900 truncate">{server.name}</h3>
+          <p className="text-xs text-gray-500">{getServerIP()}</p>
+        </div>
+      </div>
+
+      {/* Compact Stats with Inline Icons */}
+      <div className="grid grid-cols-2 gap-2 mb-3 text-xs">
+        <div className="flex items-center gap-1">
+          <Cpu className="w-3 h-3 text-gray-500" />
+          <span className="font-medium">{stats.cpu.toFixed(1)}%</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <MemoryStick className="w-3 h-3 text-gray-500" />
+          <span className="font-medium">{stats.memory} MB</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <HardDrive className="w-3 h-3 text-gray-500" />
+          <span className="font-medium">{formatBytes(stats.diskBytes)}</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <Users className="w-3 h-3 text-gray-500" />
+          <span className="font-medium">0</span>
+        </div>
+      </div>
+
+      {/* Power Controls */}
+      <div className="flex gap-1">
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex-1 h-7 text-xs"
+          disabled={status !== 'offline' || server.isNodeUnderMaintenance}
+          onClick={() => handlePowerAction('start')}
+        >
+          <Power className="w-3 h-3" />
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex-1 h-7 text-xs"
+          disabled={!status || server.isNodeUnderMaintenance}
+          onClick={() => handlePowerAction('restart')}
+        >
+          <RotateCcw className="w-3 h-3" />
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex-1 h-7 text-xs"
+          disabled={status === 'offline' || server.isNodeUnderMaintenance}
+          onClick={() =>
+            handlePowerAction(status === 'stopping' ? 'kill' : 'stop')
+          }
+        >
+          <Square className="w-3 h-3" />
+        </Button>
+      </div>
+    </div>
+  )
+}

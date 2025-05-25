@@ -1,13 +1,24 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useState, useEffect, useMemo } from 'react'
-import { X } from 'lucide-react'
+import { X, LogOut, User as UserIcon, Cog, ChevronsUpDown } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useServerStore } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
 import { useSidebarStore } from '@/stores/sidebarStore'
+import { Button } from '@/components/ui/button'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { toast } from 'sonner'
+import ServerInfoSection from './ServerInfoSection'
 
 export interface NavItem {
   name: string
@@ -38,11 +49,15 @@ const hasPermission = (
 
 export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
   const pathname = usePathname()
+  const router = useRouter()
   const [isMobile, setIsMobile] = useState(false)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
 
   const { isOpen, close, setIsClient } = useSidebarStore()
-  const { permissions } = useServerStore()
-  const { isAdmin } = useUserStore()
+  const { data: user, isAdmin, logout: userLogout } = useUserStore()
+
+  // Check if we're on a server page
+  const isServerPage = pathname.startsWith('/server/')
 
   // Function to check if a path is active
   const isActive = (item: NavItem) => {
@@ -56,9 +71,9 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
   // Filter nav items based on permissions
   const filteredNavItems = useMemo(() => {
     return navItems.filter((item) =>
-      hasPermission(item.permission, permissions, isAdmin)
+      hasPermission(item.permission, [], isAdmin)
     )
-  }, [navItems, permissions, isAdmin])
+  }, [navItems, isAdmin])
 
   // Handle mobile/desktop detection and resize
   useEffect(() => {
@@ -82,37 +97,133 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
     }
   }
 
+  // Handle logout
+  const handleLogout = async () => {
+    setIsLoggingOut(true)
+    try {
+      await userLogout()
+      router.push('/auth/login')
+      router.refresh()
+    } catch (error) {
+      toast.error('Failed to log out')
+      setIsLoggingOut(false)
+    }
+  }
+
   // Sidebar content component
   const sidebarContent = (
-    <div className="w-64 h-full bg-gray-50 text-sm border-r border-gray-200 overflow-y-auto">
-      {/* Sidebar header with close button */}
-      <div className="flex items-center justify-between p-4 border-b border-gray-200">
-        <h2 className="font-semibold text-gray-900">Navigation</h2>
-        <button
-          onClick={close}
-          className="p-1 text-gray-600 hover:text-gray-900 focus:outline-none rounded-md hover:bg-gray-100"
-        >
-          <X className="w-5 h-5" />
-        </button>
+    <div className="w-64 h-full bg-gray-50 text-sm border-r border-gray-200 flex flex-col">
+      {/* Scrollable content area that includes header, server info, and navigation */}
+      <div className="flex-1 overflow-y-auto">
+        {/* Sidebar header with close button */}
+        <div className="flex items-center justify-between p-4 border-b border-gray-200 max-h-[3.5rem]">
+          <h2 className="font-semibold text-gray-900">
+            <Link href="/" className="text-xl font-bold">
+              Panel
+            </Link>
+          </h2>
+          <button
+            onClick={close}
+            className="p-1 text-gray-600 hover:text-gray-900 focus:outline-none rounded-md hover:bg-gray-100"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Server Information Section - only show on server pages */}
+        {isServerPage && <ServerInfoSection />}
+
+        {/* Navigation items */}
+        <div className="flex flex-col p-2">
+          {filteredNavItems.map((item) => (
+            <Link
+              key={item.path}
+              href={item.path}
+              className={`py-2 px-4 rounded-md transition-colors duration-150 ${
+                isActive(item)
+                  ? 'bg-gray-200 text-gray-900 font-medium'
+                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+              }`}
+              onClick={handleSidebarItemClick}
+            >
+              {item.name}
+            </Link>
+          ))}
+        </div>
       </div>
 
-      {/* Navigation items */}
-      <div className="flex flex-col p-2">
-        {filteredNavItems.map((item) => (
-          <Link
-            key={item.path}
-            href={item.path}
-            className={`py-2 px-4 rounded-md transition-colors duration-150 ${
-              isActive(item)
-                ? 'bg-gray-200 text-gray-900 font-medium'
-                : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
-            }`}
-            onClick={handleSidebarItemClick}
-          >
-            {item.name}
-          </Link>
-        ))}
-      </div>
+      {/* User Profile Section at Bottom - always visible */}
+      {user && (
+        <div className="p-1 border-t border-gray-200 bg-white flex-shrink-0">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                className="w-full h-auto p-3 justify-start hover:bg-gray-100"
+              >
+                <Avatar className="h-8 w-8 rounded-lg">
+                  <AvatarFallback className="bg-card text-primary rounded-lg">
+                    {user.username.substring(0, 2).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="grid flex-1 text-left text-sm leading-tight ml-2">
+                  <span className="truncate font-medium">{user.username}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {user.email}
+                  </span>
+                </div>
+                <ChevronsUpDown className="ml-auto h-4 w-4 text-gray-400" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              className="w-56"
+              side={isMobile ? 'top' : 'right'}
+              align="end"
+              sideOffset={4}
+            >
+              <DropdownMenuLabel className="p-0 font-normal">
+                <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+                  <Avatar className="h-8 w-8 rounded-lg">
+                    <AvatarFallback className="bg-card text-primary rounded-lg">
+                      {user.username.substring(0, 2).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="grid flex-1 text-left text-sm leading-tight">
+                    <span className="truncate font-medium">
+                      {user.username}
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {user.email}
+                    </span>
+                  </div>
+                </div>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => router.push('/account')}>
+                <UserIcon className="mr-2 h-4 w-4" />
+                <span>Account</span>
+              </DropdownMenuItem>
+              {isAdmin && (
+                <DropdownMenuItem
+                  onClick={() => window.open('/admin', '_blank')}
+                >
+                  <Cog className="mr-2 h-4 w-4" />
+                  <span>Admin</span>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                disabled={isLoggingOut}
+                onClick={handleLogout}
+                className="text-red-500 focus:text-red-500"
+              >
+                <LogOut className="mr-2 h-4 w-4" />
+                <span>Log out</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
     </div>
   )
 

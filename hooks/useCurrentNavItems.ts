@@ -71,28 +71,6 @@ export function useCurrentNavItems(): NavItem[] {
       ]
     }
 
-    // For account pages, show account navigation
-    if (pathname.startsWith('/account')) {
-      return [
-        {
-          name: 'Account',
-          path: '/account',
-          exact: true,
-          permission: null,
-        },
-        {
-          name: 'API Credentials',
-          path: '/account/api',
-          permission: null,
-        },
-        {
-          name: 'Activity',
-          path: '/account/activity',
-          permission: null,
-        },
-      ]
-    }
-
     // For main pages, show main navigation
     return [
       {
