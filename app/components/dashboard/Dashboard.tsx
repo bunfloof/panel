@@ -16,6 +16,7 @@ import {
   PaginationPrevious,
 } from '@/components/ui/pagination'
 import ServerRow from './ServerRow'
+import { useUserStore } from '@/stores/userStore'
 import useSWR from 'swr'
 
 // Type definitions
@@ -84,7 +85,6 @@ export default function Dashboard() {
 
   const [searchQuery, setSearchQuery] = useState('')
   const [currentPage, setCurrentPage] = useState(defaultPage)
-  const [isAdmin, setIsAdmin] = useState(false)
   const [initialized, setInitialized] = useState(false)
   const [showAdminServers, setShowAdminServers] = useState(() => {
     // Initialize from localStorage if available
@@ -101,6 +101,14 @@ export default function Dashboard() {
   const [serversWithResources, setServersWithResources] = useState<
     Record<string, ServerResources>
   >({})
+
+  // Get user data and admin status from userStore
+  const {
+    data: user,
+    isAdmin,
+    fetchUserData,
+    loading: userLoading,
+  } = useUserStore()
 
   // Create query string for filtering
   const getQueryString = useCallback(() => {
@@ -127,26 +135,31 @@ export default function Dashboard() {
     getQueryString,
   ])
 
-  // Get admin status
-  const {} = useSWR('/api/client/account', fetcher, {
-    onSuccess: (data) => {
-      const isUserAdmin = data.attributes.admin
-      setIsAdmin(isUserAdmin)
+  // Initialize user data and admin status
+  useEffect(() => {
+    const initializeUser = async () => {
+      if (!user && !userLoading) {
+        await fetchUserData()
+      }
 
       // Reset admin view if user is not admin
-      if (!isUserAdmin && localStorage.getItem('showAdminServers') === 'true') {
+      if (
+        user &&
+        !isAdmin &&
+        localStorage.getItem('showAdminServers') === 'true'
+      ) {
         localStorage.setItem('showAdminServers', 'false')
         setShowAdminServers(false)
       }
 
-      setInitialized(true)
-    },
-    onError: () => {
-      setIsAdmin(false)
-      setInitialized(true)
-    },
-    revalidateOnFocus: false,
-  })
+      // Mark as initialized once we have user data or determined there's an error
+      if (user || (!userLoading && !user)) {
+        setInitialized(true)
+      }
+    }
+
+    initializeUser()
+  }, [user, isAdmin, userLoading, fetchUserData])
 
   // Build API URL based on current filters
   const getApiUrl = () => {
@@ -330,13 +343,13 @@ export default function Dashboard() {
   }
 
   // Show loading only on initial page load
-  const showLoading = initialLoad || isLoading
+  const showLoading = initialLoad || isLoading || userLoading
 
   // Get total pages from server data
   const totalPages = serversData?.meta?.pagination?.total_pages || 1
 
   return (
-    <div className="container mx-auto py-8">
+    <div className="container mx-auto p-4">
       <div className="mb-6">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold">Dashboard</h1>

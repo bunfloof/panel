@@ -74,6 +74,11 @@ export function useCurrentNavItems(): NavItem[] {
     // For main pages, show main navigation
     return [
       {
+        name: 'Projects',
+        path: '/projects',
+        permission: null,
+      },
+      {
         name: 'Dashboard',
         path: '/',
         exact: true,

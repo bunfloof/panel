@@ -19,11 +19,13 @@ import { Input } from '@/components/ui/input'
 import getTwoFactorTokenData from '@/api/account/getTwoFactorTokenData'
 import enableAccountTwoFactor from '@/api/account/enableAccountTwoFactor'
 import disableAccountTwoFactor from '@/api/account/disableAccountTwoFactor'
+import getTotp from '@/api/v1/client/getTotp'
 import { httpErrorToHuman } from '@/api/http'
 
 export default function ConfigureTwoFactorBox() {
   const { data: user, updateUserData } = useUserStore()
   const [isEnabled, setIsEnabled] = useState<boolean>(false)
+  const [isCheckingStatus, setIsCheckingStatus] = useState<boolean>(true)
   const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false)
   const [dialogType, setDialogType] = useState<
     'enable' | 'disable' | 'recovery'
@@ -37,9 +39,28 @@ export default function ConfigureTwoFactorBox() {
   const [password, setPassword] = useState<string>('')
   const [recoveryTokens, setRecoveryTokens] = useState<string[]>([])
 
+  const checkTotpStatus = async () => {
+    if (!user?.token) {
+      setIsCheckingStatus(false)
+      return
+    }
+
+    setIsCheckingStatus(true)
+    try {
+      const response = await getTotp(user.token)
+      setIsEnabled(response.use_totp === 1)
+    } catch (error) {
+      console.error('Failed to check TOTP status:', error)
+      // Fallback to user.useTotp if API fails
+      setIsEnabled(user.useTotp || false)
+    } finally {
+      setIsCheckingStatus(false)
+    }
+  }
+
   useEffect(() => {
     if (user) {
-      setIsEnabled(user.useTotp || false)
+      checkTotpStatus()
     }
   }, [user])
 
@@ -80,11 +101,12 @@ export default function ConfigureTwoFactorBox() {
     try {
       const tokens = await enableAccountTwoFactor(code, password)
       updateUserData({ useTotp: true })
-      setIsEnabled(true)
       setRecoveryTokens(tokens)
       setDialogType('recovery')
       setCode('')
       setPassword('')
+      // Refresh the actual TOTP status from the API
+      await checkTotpStatus()
     } catch (error) {
       toast.error(httpErrorToHuman(error))
     } finally {
@@ -104,9 +126,10 @@ export default function ConfigureTwoFactorBox() {
     try {
       await disableAccountTwoFactor(password)
       updateUserData({ useTotp: false })
-      setIsEnabled(false)
       setIsDialogOpen(false)
       toast.success('Two-factor authentication has been disabled')
+      // Refresh the actual TOTP status from the API
+      await checkTotpStatus()
     } catch (error) {
       toast.error(httpErrorToHuman(error))
     } finally {
@@ -144,7 +167,14 @@ export default function ConfigureTwoFactorBox() {
         </div>
 
         <div className="py-2">
-          {isEnabled ? (
+          {isCheckingStatus ? (
+            <div className="flex items-center">
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <span className="text-sm text-muted-foreground">
+                Checking two-factor status...
+              </span>
+            </div>
+          ) : isEnabled ? (
             <Button variant="destructive" onClick={handleDisableClick}>
               <KeyRound className="mr-2 h-4 w-4" />
               Disable Two-Factor
@@ -309,7 +339,7 @@ export default function ConfigureTwoFactorBox() {
               <div>
                 <p className="font-medium">Important</p>
                 <p className="text-sm">
-                  These codes will not be shown again. If you lose them, you’ll
+                  These codes will not be shown again. If you lose them, you'll
                   need to disable and re-enable two-factor authentication.
                 </p>
               </div>
@@ -346,7 +376,7 @@ export default function ConfigureTwoFactorBox() {
                 toast.success('Two-factor authentication has been enabled')
               }}
             >
-              I’ve Saved These Codes
+              I've Saved These Codes
             </Button>
           </DialogFooter>
         </DialogContent>

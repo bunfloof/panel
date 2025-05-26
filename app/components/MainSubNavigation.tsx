@@ -16,6 +16,11 @@ const mainNavItems: NavItem[] = [
     path: '/account',
     permission: null,
   },
+  {
+    name: 'Projects',
+    path: '/projects',
+    permission: null,
+  },
 ]
 
 // Define paths where MainSubNavigation should not be shown

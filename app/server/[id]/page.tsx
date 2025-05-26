@@ -1,5 +1,10 @@
 import { redirect } from 'next/navigation'
 
-export default function ServerPage({ params }: { params: { id: string } }) {
-  redirect(`/server/${params.id}/console`)
+export default async function ServerPage({
+  params,
+}: {
+  params: Promise<{ id: string }>
+}) {
+  const { id } = await params
+  redirect(`/server/${id}/console`)
 }

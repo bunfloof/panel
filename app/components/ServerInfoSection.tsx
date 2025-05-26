@@ -26,6 +26,20 @@ interface ServerStats {
   uptime: number
 }
 
+// Raw stats data interface from WebSocket
+interface RawStatsData {
+  state?: string
+  cpu_absolute?: number
+  memory_bytes?: number
+  memory_limit_bytes?: number
+  disk_bytes?: number
+  network?: {
+    rx_bytes?: number
+    tx_bytes?: number
+  }
+  uptime?: number
+}
+
 // Format bytes to human-readable format
 const formatBytes = (bytes: number) => {
   if (bytes === 0) return '0 B'
@@ -54,7 +68,7 @@ export default function ServerInfoSection() {
   useEffect(() => {
     const handleStats = (data: unknown[]) => {
       try {
-        let values: any
+        let values: RawStatsData
         try {
           values = typeof data[0] === 'string' ? JSON.parse(data[0]) : data[0]
         } catch (e) {

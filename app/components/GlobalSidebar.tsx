@@ -105,7 +105,7 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
       router.push('/auth/login')
       router.refresh()
     } catch (error) {
-      toast.error('Failed to log out')
+      toast.error('Failed to log out' + error)
       setIsLoggingOut(false)
     }
   }

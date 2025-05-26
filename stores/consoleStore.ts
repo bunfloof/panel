@@ -78,11 +78,45 @@ export const useConsoleStore = create<ConsoleState>()(
 
       writeToTerminal: (line: string) => {
         // Begin text replacement section
-        // Replace the pterodactyl prompt with fenix prompt (yellow to cyan)
+        // Replace the pterodactyl prompt with bun prompt (yellow to cyan)
         // Remove this section if you don't like it
+        // Begin text replacement section
+        // Replace specific complete log lines first (these take precedence)
+        line = line.replace(
+          /\u001b\[33m\u001b\[1m\[Pterodactyl Daemon\]:\u001b\[39m Checking server disk space usage, this could take a few seconds\.\.\.\u001b\[0m/g,
+          '\u001b[1m\u001b[96m[Bun The Furry]:\u001b[39m\u001b[92m Đang kiểm tra storage của máy chủ...\u001b[0m'
+        )
+
+        line = line.replace(
+          /\u001b\[33m\u001b\[1m\[Pterodactyl Daemon\]:\u001b\[39m Updating process configuration files\.\.\.\u001b\[0m/g,
+          '\u001b[1m\u001b[96m[Bun The Furry]:\u001b[39m\u001b[92m Đang cập configuration files...\u001b[0m'
+        )
+
+        line = line.replace(
+          /\u001b\[33m\u001b\[1m\[Pterodactyl Daemon\]:\u001b\[39m Pulling Docker container image, this could take a few minutes to complete\.\.\.\u001b\[0m/g,
+          '\u001b[1m\u001b[96m[Bun The Furry]:\u001b[39m\u001b[92m Đang kéo docker image...\u001b[0m'
+        )
+
+        line = line.replace(
+          /\u001b\[33m\u001b\[1m\[Pterodactyl Daemon\]:\u001b\[39m Ensuring file permissions are set correctly, this could take a few seconds\.\.\.\u001b\[0m/g,
+          '\u001b[1m\u001b[96m[Bun The Furry]:\u001b[39m\u001b[92m Đảm bảo file permissions được thiết lập đúng...\u001b[0m'
+        )
+
+        line = line.replace(
+          /\u001b\[33m\u001b\[1m\[Pterodactyl Daemon\]:\u001b\[39m Finished pulling Docker container image\u001b\[0m/g,
+          '\u001b[1m\u001b[96m[Bun The Furry]:\u001b[39m\u001b[92m Kéo xong docker image 😊\u001b[0m'
+        )
+
+        // General fallback replacement for any other [Pterodactyl Daemon] messages (comes last)
+        line = line.replace(
+          /\u001b\[33m\u001b\[1m\[Pterodactyl Daemon\]:\u001b\[39m/g,
+          '\u001b[1m\u001b[96m[Bun]:\u001b[39m\u001b[92m'
+        )
+
+        // Your existing replacement
         line = line.replace(
           /\u001b\[1m\u001b\[33mcontainer@pterodactyl~/g,
-          '\u001b[1m\u001b[96mcontainer@fenix~'
+          '\u001b[1m\u001b[96mcontainer@bun:'
         )
         // End text replacement section
 
@@ -136,7 +170,7 @@ export const useConsoleStore = create<ConsoleState>()(
         // Begin text replacement section
         // Original: '\u001b[1m\u001b[33mcontainer@pterodactyl~ \u001b[0m'
         // Remove this comment block if you don't like it
-        const TERMINAL_PRELUDE = '\u001b[1m\u001b[96mcontainer@fenix~ \u001b[0m'
+        const TERMINAL_PRELUDE = '\u001b[1m\u001b[96mcontainer@bun~ \u001b[0m'
         // End text replacement section
 
         // Event handlers
@@ -177,7 +211,7 @@ export const useConsoleStore = create<ConsoleState>()(
         const handleStatusChange = (status: any) => {
           if (!status) return
           get().writeToTerminal(
-            TERMINAL_PRELUDE + 'Server marked as ' + status + '...\u001b[0m'
+            TERMINAL_PRELUDE + 'Server detected as ' + status + '...\u001b[0m'
           )
         }
 
