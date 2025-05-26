@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Search, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -19,7 +19,7 @@ import ServerRow from './ServerRow'
 import { useUserStore } from '@/stores/userStore'
 import useSWR from 'swr'
 
-// Type definitions
+// Type definitions remain the same
 type ServerAllocation = {
   id: number
   ip: string
@@ -70,11 +70,20 @@ type Server = {
   resources?: ServerResources
 }
 
-// Fetcher function for SWR
+// Fetcher function with AbortController support
 const fetcher = async (url: string) => {
-  const res = await fetch(url)
-  if (!res.ok) throw new Error('Failed to fetch data')
-  return res.json()
+  const controller = new AbortController()
+
+  try {
+    const res = await fetch(url, { signal: controller.signal })
+    if (!res.ok) throw new Error('Failed to fetch data')
+    return res.json()
+  } catch (error: any) {
+    if (error.name === 'AbortError') {
+      throw new Error('Request cancelled')
+    }
+    throw error
+  }
 }
 
 export default function Dashboard() {
@@ -85,9 +94,7 @@ export default function Dashboard() {
 
   const [searchQuery, setSearchQuery] = useState('')
   const [currentPage, setCurrentPage] = useState(defaultPage)
-  const [initialized, setInitialized] = useState(false)
   const [showAdminServers, setShowAdminServers] = useState(() => {
-    // Initialize from localStorage if available
     if (typeof window !== 'undefined') {
       const savedPreference = localStorage.getItem('showAdminServers')
       return savedPreference === 'true'
@@ -95,9 +102,15 @@ export default function Dashboard() {
     return false
   })
   const [refreshing, setRefreshing] = useState(false)
-  const [initialLoad, setInitialLoad] = useState(true)
 
-  // Store server resources separately - keyed by server UUID
+  // Track initialization state more robustly
+  const [initState, setInitState] = useState<
+    'pending' | 'initialized' | 'error'
+  >('pending')
+  const initTimeoutRef = useRef<NodeJS.Timeout>()
+  const fetchAttemptRef = useRef(0)
+
+  // Store server resources separately
   const [serversWithResources, setServersWithResources] = useState<
     Record<string, ServerResources>
   >({})
@@ -108,6 +121,7 @@ export default function Dashboard() {
     isAdmin,
     fetchUserData,
     loading: userLoading,
+    error: userError,
   } = useUserStore()
 
   // Create query string for filtering
@@ -121,13 +135,13 @@ export default function Dashboard() {
 
   // Update URL when parameters change
   useEffect(() => {
-    if (initialized) {
+    if (initState === 'initialized') {
       const queryString = getQueryString()
       const url = queryString ? `/?${queryString}` : '/'
       router.push(url, { scroll: false })
     }
   }, [
-    initialized,
+    initState,
     currentPage,
     searchQuery,
     showAdminServers,
@@ -135,31 +149,61 @@ export default function Dashboard() {
     getQueryString,
   ])
 
-  // Initialize user data and admin status
+  // More resilient initialization
   useEffect(() => {
     const initializeUser = async () => {
-      if (!user && !userLoading) {
-        await fetchUserData()
+      // Clear any existing timeout
+      if (initTimeoutRef.current) {
+        clearTimeout(initTimeoutRef.current)
       }
 
-      // Reset admin view if user is not admin
-      if (
-        user &&
-        !isAdmin &&
-        localStorage.getItem('showAdminServers') === 'true'
-      ) {
-        localStorage.setItem('showAdminServers', 'false')
-        setShowAdminServers(false)
-      }
+      // Set a timeout to force initialization after 3 seconds
+      initTimeoutRef.current = setTimeout(() => {
+        if (initState === 'pending') {
+          console.warn('Initialization timeout - proceeding without user data')
+          setInitState('initialized')
+        }
+      }, 3000)
 
-      // Mark as initialized once we have user data or determined there's an error
-      if (user || (!userLoading && !user)) {
-        setInitialized(true)
+      try {
+        // Only fetch if we don't have user data and haven't exceeded retry limit
+        if (!user && fetchAttemptRef.current < 3) {
+          fetchAttemptRef.current++
+          await fetchUserData()
+        }
+
+        // Reset admin view if user is not admin
+        if (
+          user &&
+          !isAdmin &&
+          localStorage.getItem('showAdminServers') === 'true'
+        ) {
+          localStorage.setItem('showAdminServers', 'false')
+          setShowAdminServers(false)
+        }
+
+        // Initialize successfully if we have user data or determined there's an error
+        if (user || userError || fetchAttemptRef.current >= 3) {
+          setInitState('initialized')
+          clearTimeout(initTimeoutRef.current)
+        }
+      } catch (error) {
+        console.error('Error initializing user:', error)
+        // Still initialize even if there's an error
+        setInitState('initialized')
+        clearTimeout(initTimeoutRef.current)
       }
     }
 
     initializeUser()
-  }, [user, isAdmin, userLoading, fetchUserData])
+
+    // Cleanup
+    return () => {
+      if (initTimeoutRef.current) {
+        clearTimeout(initTimeoutRef.current)
+      }
+    }
+  }, [user, isAdmin, userError, fetchUserData, initState])
 
   // Build API URL based on current filters
   const getApiUrl = () => {
@@ -168,29 +212,39 @@ export default function Dashboard() {
     return `/api/client?page=${currentPage}${filterParam}${adminParam}`
   }
 
-  // Fetch servers data with SWR - this gives us the basic server info without resources
+  // Fetch servers data with SWR
   const {
     data: serversData,
+    error: serversError,
     isLoading,
+    isValidating,
     mutate,
-  } = useSWR(initialized ? getApiUrl() : null, fetcher, {
-    revalidateOnFocus: false,
-    refreshInterval: 0,
-    onSuccess: () => {
-      // Mark initial load as complete when we get first successful data
-      setInitialLoad(false)
-    },
-  })
+  } = useSWR(
+    // Always try to fetch, don't wait for full initialization
+    initState !== 'error' ? getApiUrl() : null,
+    fetcher,
+    {
+      revalidateOnFocus: false,
+      refreshInterval: 0,
+      // Add error retry with backoff
+      errorRetryCount: 3,
+      errorRetryInterval: 1000,
+      // Keep previous data while revalidating
+      keepPreviousData: true,
+    }
+  )
 
   // Function to fetch resources for servers
-  const fetchServerResources = useCallback(
-    async (serverData: Server[]) => {
-      // Process each server in parallel
+  const fetchServerResources = useCallback(async (serverData: Server[]) => {
+    const abortControllers: AbortController[] = []
+
+    try {
       await Promise.all(
         serverData.map(async (server: Server) => {
           const uuid = server.attributes.uuid
+          const controller = new AbortController()
+          abortControllers.push(controller)
 
-          // Skip if server is suspended/installing - we'll check for existing resources in the state update
           if (
             server.attributes.is_installing ||
             server.attributes.is_suspended
@@ -200,66 +254,69 @@ export default function Dashboard() {
 
           try {
             const resourcesResponse = await fetch(
-              `/api/client/servers/${uuid}/resources`
+              `/api/client/servers/${uuid}/resources`,
+              { signal: controller.signal }
             )
             if (!resourcesResponse.ok) return
 
             const resourcesData = await resourcesResponse.json()
 
-            // Update this specific server's resources using functional update
             setServersWithResources((current) => ({
               ...current,
               [uuid]: resourcesData.attributes,
             }))
-          } catch (error) {
-            console.error(
-              `Error fetching resources for server ${server.attributes.name}:`,
-              error
-            )
+          } catch (error: any) {
+            if (error.name !== 'AbortError') {
+              console.error(
+                `Error fetching resources for server ${server.attributes.name}:`,
+                error
+              )
+            }
           }
         })
       )
-    },
-    [] // No dependencies needed - function is stable
-  )
+    } catch (error) {
+      console.error('Error in fetchServerResources:', error)
+    }
 
-  // Fetch resources for each server individually
+    // Return cleanup function
+    return () => {
+      abortControllers.forEach((controller) => controller.abort())
+    }
+  }, [])
+
+  // Fetch resources with cleanup
   useEffect(() => {
     if (!serversData?.data || serversData.data.length === 0) return
 
-    // Call the memoized function with the current servers
-    fetchServerResources(serversData.data)
+    const cleanup = fetchServerResources(serversData.data)
+    return () => {
+      cleanup.then((cleanupFn) => cleanupFn && cleanupFn())
+    }
   }, [serversData, fetchServerResources])
 
-  // Auto-refresh resources at intervals
+  // Auto-refresh with cleanup
   useEffect(() => {
-    if (!initialized || !serversData?.data || serversData.data.length === 0)
-      return
+    if (!serversData?.data || serversData.data.length === 0) return
 
     const intervalId = setInterval(() => {
-      // Only refresh resources for existing servers without re-fetching the entire list
       if (!refreshing) {
-        // Use the same function to refresh resources
         fetchServerResources(serversData.data)
       }
     }, 30000)
 
     return () => clearInterval(intervalId)
-  }, [initialized, serversData, refreshing, fetchServerResources])
+  }, [serversData, refreshing, fetchServerResources])
 
-  // Refresh server resources manually
+  // Refresh handler
   const refreshServerResources = async () => {
     if (refreshing) return
 
     setRefreshing(true)
     try {
-      // First clear the existing resources so we show loading state
       setServersWithResources({})
-
-      // Refresh the base server data first
       await mutate()
 
-      // Then refresh resources for each server
       if (serversData?.data && serversData.data.length > 0) {
         await fetchServerResources(serversData.data)
       }
@@ -279,27 +336,18 @@ export default function Dashboard() {
     setCurrentPage(page)
   }
 
-  // Handle admin view toggle - this needs to refetch data
   const handleToggleAdminView = () => {
     const newValue = !showAdminServers
     setShowAdminServers(newValue)
     localStorage.setItem('showAdminServers', newValue.toString())
-
-    // Reset to page 1 when toggling views
     setCurrentPage(1)
-
-    // Clear resources cache
     setServersWithResources({})
-
-    // Re-fetch servers with new admin filter
     mutate()
   }
 
   const renderServerRow = (server: Server, index: number) => {
-    // Get this server's resources if available
     const resources = serversWithResources[server.attributes.uuid]
 
-    // Convert server to the format expected by ServerRow
     const serverData = {
       id: server.attributes.identifier,
       uuid: server.attributes.uuid,
@@ -342,10 +390,13 @@ export default function Dashboard() {
     )
   }
 
-  // Show loading only on initial page load
-  const showLoading = initialLoad || isLoading || userLoading
+  // Determine loading state
+  const isInitializing = initState === 'pending'
+  const hasError = serversError && !serversData
+  const showLoading = isInitializing || (isLoading && !serversData)
+  const showContent = !showLoading && (serversData || hasError)
 
-  // Get total pages from server data
+  // Get total pages
   const totalPages = serversData?.meta?.pagination?.total_pages || 1
 
   return (
@@ -371,11 +422,13 @@ export default function Dashboard() {
               variant="outline"
               size="sm"
               onClick={refreshServerResources}
-              disabled={refreshing}
+              disabled={refreshing || !serversData}
               className="ml-4 flex items-center gap-1"
             >
               <RefreshCw
-                className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`}
+                className={`h-4 w-4 ${
+                  refreshing || isValidating ? 'animate-spin' : ''
+                }`}
               />
               <span className="hidden sm:inline">Refresh</span>
             </Button>
@@ -402,6 +455,20 @@ export default function Dashboard() {
         <div className="flex justify-center py-12">
           <Spinner size="lg" />
         </div>
+      ) : hasError ? (
+        <div className="text-center py-12">
+          <p className="text-sm text-muted-foreground mb-4">
+            Failed to load servers. Please try again.
+          </p>
+          <Button
+            variant="outline"
+            onClick={() => mutate()}
+            className="flex items-center gap-2"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Retry
+          </Button>
+        </div>
       ) : (
         <div className="space-y-2">
           {!serversData?.data || serversData.data.length === 0 ? (
@@ -420,7 +487,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {totalPages > 1 && !showLoading && (
+      {totalPages > 1 && showContent && (
         <Pagination className="mt-6">
           <PaginationContent>
             <PaginationItem>
