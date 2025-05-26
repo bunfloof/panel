@@ -6,6 +6,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { X, LogOut, User as UserIcon, Cog, ChevronsUpDown } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useUserStore } from '@/stores/userStore'
+import { useServerStore } from '@/stores/serverStore'
 import { useSidebarStore } from '@/stores/sidebarStore'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -55,6 +56,7 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
 
   const { isOpen, close, setIsClient } = useSidebarStore()
   const { data: user, isAdmin, logout: userLogout } = useUserStore()
+  const { permissions: serverPermissions } = useServerStore()
 
   // Check if we're on a server page
   const isServerPage = pathname.startsWith('/server/')
@@ -70,10 +72,13 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
 
   // Filter nav items based on permissions
   const filteredNavItems = useMemo(() => {
+    // Use server permissions only on server pages, empty array otherwise
+    const permissions = isServerPage ? serverPermissions : []
+
     return navItems.filter((item) =>
-      hasPermission(item.permission, [], isAdmin)
+      hasPermission(item.permission, permissions, isAdmin)
     )
-  }, [navItems, isAdmin])
+  }, [navItems, isAdmin, serverPermissions, isServerPage])
 
   // Handle mobile/desktop detection and resize
   useEffect(() => {

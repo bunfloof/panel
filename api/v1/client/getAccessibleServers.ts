@@ -36,7 +36,16 @@ interface ServerObject {
   attributes: ServerAttributes
 }
 
-export default (token: string): Promise<{ data: ServerObject[] }> => {
+export default (
+  token: string,
+  external_id?: string
+): Promise<{ data: ServerObject[] }> => {
+  const params: { external_id?: string } = {}
+
+  if (external_id) {
+    params.external_id = external_id
+  }
+
   return axios
     .get(`${draegonConfig.apiBaseUrl}/api/v1/client/getaccessibleservers`, {
       headers: {
@@ -44,6 +53,7 @@ export default (token: string): Promise<{ data: ServerObject[] }> => {
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
+      params,
       timeout: 20000,
     })
     .then(({ data }) => data)
