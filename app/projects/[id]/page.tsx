@@ -194,6 +194,14 @@ export default function ProjectPage() {
     }
   }
 
+  // Handle server deletion by refreshing the list
+  const handleServerDeleted = useCallback(
+    async (serverId: number) => {
+      await refreshServers()
+    },
+    [refreshServers]
+  )
+
   const renderServerRow = (server: ServerData, index: number) => {
     const resources = serversWithResources[server.attributes.uuid]
 
@@ -244,6 +252,7 @@ export default function ProjectPage() {
         projectId={projectId}
         editMode={editMode}
         className={index > 0 ? 'mt-2' : ''}
+        onServerDeleted={handleServerDeleted}
       />
     )
   }

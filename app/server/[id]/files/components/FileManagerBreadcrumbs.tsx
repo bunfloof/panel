@@ -30,7 +30,7 @@ export default function FileManagerBreadcrumbs({
   const [fileName, setFileName] = useState<string | null>(null)
   const { server } = useServerStore()
   const searchParams = useSearchParams()
-  const serverId = server?.uuid as string
+  const serverId = server?.id as string
 
   const { directory } = useFilesStore()
 

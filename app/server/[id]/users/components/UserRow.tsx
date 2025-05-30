@@ -1,9 +1,8 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useParams, useRouter } from 'next/navigation'
 import { Subuser } from '@/api/server/users/getServerSubusers'
-import { useSubusersStore } from '@/stores/subusersStore'
-import { EditSubuserModal } from './EditSubuserModal'
 import { RemoveSubuserButton } from './RemoveSubuserButton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -17,8 +16,9 @@ interface UserRowProps {
 }
 
 export function UserRow({ subuser, currentUser }: UserRowProps) {
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
-  const { updateSubuser } = useSubusersStore()
+  const params = useParams()
+  const router = useRouter()
+  const serverId = params.id as string
   const [isSelf, setIsSelf] = useState(false)
 
   // Check if this subuser is the currently logged-in user
@@ -72,79 +72,69 @@ export function UserRow({ subuser, currentUser }: UserRowProps) {
   ).length
 
   return (
-    <div className="bg-card border rounded-lg p-4 mb-4">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center">
-        <div className="flex items-center mb-4 sm:mb-0">
-          <Avatar className="h-10 w-10 mr-4">
-            <AvatarImage
-              src={`${subuser.image}?s=100`}
-              alt={subuser.username}
-            />
-            <AvatarFallback>
-              {subuser.username.substring(0, 2).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
-          <div>
-            <p className="font-medium">{subuser.username}</p>
-            <p className="text-sm text-muted-foreground">{subuser.email}</p>
+    <div className="bg-card flex flex-col sm:flex-row sm:items-center justify-between p-4 border rounded-lg">
+      <div className="flex items-center space-x-4 mb-4 sm:mb-0">
+        <Avatar>
+          <AvatarImage src={subuser.image} alt={subuser.username} />
+          <AvatarFallback>
+            {subuser.username.slice(0, 2).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+
+        <div>
+          <p className="font-medium">
+            {subuser.email || subuser.username}
             {isSelf && (
-              <Badge variant="outline" className="mt-1">
+              <Badge className="ml-2" variant="outline">
                 You
               </Badge>
             )}
-          </div>
-        </div>
-
-        <div className="flex flex-1 justify-between sm:justify-end items-center gap-4">
-          <div className="flex items-center">
-            {subuser.twoFactorEnabled ? (
-              <Badge variant="outline" className="flex gap-1 items-center">
-                <ShieldCheck className="h-3 w-3" />
-                <span>2FA Enabled</span>
-              </Badge>
-            ) : (
-              <Badge
-                variant="outline"
-                className="flex gap-1 items-center text-destructive"
-              >
-                <ShieldOff className="h-3 w-3" />
-                <span>No 2FA</span>
-              </Badge>
-            )}
-          </div>
-
-          <div className="hidden sm:block">
-            <Badge variant="secondary">{permissionCount} Permissions</Badge>
-          </div>
-
-          <div className="flex items-center space-x-2">
-            {!isSelf && (
-              <>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setIsEditModalOpen(true)}
-                >
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                <RemoveSubuserButton subuser={subuser} />
-              </>
-            )}
-          </div>
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {subuser.email ? subuser.username : 'Username not available'}
+          </p>
         </div>
       </div>
 
-      {!isSelf && (
-        <EditSubuserModal
-          subuser={subuser}
-          isOpen={isEditModalOpen}
-          onClose={() => setIsEditModalOpen(false)}
-          onUpdated={(updatedSubuser) => {
-            updateSubuser(updatedSubuser)
-            setIsEditModalOpen(false)
-          }}
-        />
-      )}
+      <div className="flex flex-1 justify-between sm:justify-end items-center gap-4">
+        <div className="flex items-center">
+          {subuser.twoFactorEnabled ? (
+            <Badge variant="outline" className="flex gap-1 items-center">
+              <ShieldCheck className="h-3 w-3" />
+              <span>2FA Enabled</span>
+            </Badge>
+          ) : (
+            <Badge
+              variant="outline"
+              className="flex gap-1 items-center text-destructive"
+            >
+              <ShieldOff className="h-3 w-3" />
+              <span>No 2FA</span>
+            </Badge>
+          )}
+        </div>
+
+        <div className="hidden sm:block">
+          <Badge variant="secondary">{permissionCount} Permissions</Badge>
+        </div>
+
+        <div className="flex items-center space-x-2">
+          {!isSelf && (
+            <>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() =>
+                  router.push(`/server/${serverId}/users/${subuser.uuid}`)
+                }
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+              <RemoveSubuserButton subuser={subuser} />
+            </>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

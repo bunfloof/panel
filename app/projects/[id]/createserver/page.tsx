@@ -21,6 +21,7 @@ import { NestSelector } from './components/NestSelector'
 import { EggSelector } from './components/EggSelector'
 import { DockerImageSelector } from './components/DockerImageSelector'
 import { EnvironmentVariables } from './components/EnvironmentVariables'
+import { SubuserSelector } from './components/SubuserSelector'
 
 interface ServerLimits {
   memory: number
@@ -37,6 +38,12 @@ interface EnvironmentVariable {
   user_editable: boolean
   rules: string
   value?: string
+}
+
+interface SubuserSelection {
+  user_uuid: string
+  permissions: string[]
+  draegon_permissions: string[]
 }
 
 export default function CreateServerPage() {
@@ -56,6 +63,7 @@ export default function CreateServerPage() {
   const [environmentVariables, setEnvironmentVariables] = useState<
     EnvironmentVariable[]
   >([])
+  const [selectedSubusers, setSelectedSubusers] = useState<SubuserSelection[]>([])
 
   // Loading states
   const [loading, setLoading] = useState(true)
@@ -78,6 +86,7 @@ export default function CreateServerPage() {
   const [eggs, setEggs] = useState<any[]>([])
   const [selectedEggDetails, setSelectedEggDetails] = useState<any>(null)
   const [error, setError] = useState<string | null>(null)
+  const [mainServerUuid, setMainServerUuid] = useState<string | null>(null)
 
   // Calculate available resources
   const availableMemory = planLimits.memory - allocatedResources.memory
@@ -98,6 +107,12 @@ export default function CreateServerPage() {
           getPlan(user.token!, projectId),
           getNests(user.token!),
         ])
+
+        // Use any accessible server for subusers (preferably the main server, but fallback to any)
+        const mainServer = serversRes.data.find(server => server.attributes.server_owner) || serversRes.data[0]
+        if (mainServer) {
+          setMainServerUuid(mainServer.attributes.uuid)
+        }
 
         // Calculate allocated resources
         const totalMemory = serversRes.data.reduce(
@@ -315,6 +330,7 @@ export default function CreateServerPage() {
             ? selectedDockerImage
             : undefined,
         environment: Object.keys(envVars).length > 0 ? envVars : undefined,
+        subusers: selectedSubusers.length > 0 ? selectedSubusers : undefined,
       }
 
       const response = await createServer(user.token, request)
@@ -624,6 +640,15 @@ export default function CreateServerPage() {
                 </>
               ) : null}
             </>
+          )}
+
+          {/* Subuser Selection */}
+          {mainServerUuid && (
+            <SubuserSelector
+              mainServerUuid={mainServerUuid}
+              disabled={creating}
+              onChange={setSelectedSubusers}
+            />
           )}
 
           {/* Create Button */}

@@ -1,6 +1,12 @@
 import axios from 'axios'
 import { draegonConfig } from '@/config/draegon'
 
+interface SubuserRequest {
+  user_uuid: string
+  permissions: string[]
+  draegon_permissions: string[]
+}
+
 interface CreateServerRequest {
   external_id: string
   name: string
@@ -10,6 +16,7 @@ interface CreateServerRequest {
   egg: number // egg ID
   dockerImage?: string
   environment?: Record<string, string>
+  subusers?: SubuserRequest[]
 }
 
 interface ServerObject {

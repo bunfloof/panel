@@ -28,6 +28,7 @@ export interface SftpDetails {
 
 export interface ServerInfo {
   id: string
+  internalId?: number | string
   uuid: string
   name: string
   description: string
@@ -155,6 +156,7 @@ export const useServerStore = create<ServerState>()(
 
           const serverInfo: ServerInfo = {
             id: data.attributes.identifier,
+            internalId: data.attributes.internal_id,
             uuid: data.attributes.uuid,
             name: data.attributes.name,
             description: data.attributes.description,
