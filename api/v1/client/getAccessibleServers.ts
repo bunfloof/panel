@@ -19,7 +19,9 @@ interface DefaultAllocation {
 
 interface ServerAttributes {
   server_owner: boolean
+  internal_id: number
   external_id: string | null
+  identifier: string
   uuid: string
   name: string
   description: string

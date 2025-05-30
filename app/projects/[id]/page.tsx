@@ -2,34 +2,22 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useParams } from 'next/navigation'
-import { RefreshCw, ArrowLeft } from 'lucide-react'
+import { RefreshCw, ArrowLeft, Edit } from 'lucide-react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import ServerRow from '@/app/components/dashboard/ServerRow'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import ServerRow from './components/ServerRow'
 import { useUserStore } from '@/stores/userStore'
 import getAccessibleServers from '@/api/v1/client/getAccessibleServers'
 import useSWR from 'swr'
-
-// Type definitions from Dashboard
-type ServerAllocation = {
-  id: number
-  ip: string
-  port: number
-  alias?: string
-  is_default: boolean
-}
-
-type ServerLimits = {
-  memory: number
-  disk: number
-  cpu: number
-}
 
 interface ServerData {
   object: 'server'
   attributes: {
     server_owner: boolean
+    identifier: string
+    internal_id: number
     external_id: string | null
     uuid: string
     name: string
@@ -83,6 +71,7 @@ export default function ProjectPage() {
   const projectId = params.id as string
 
   const [refreshing, setRefreshing] = useState(false)
+  const [editMode, setEditMode] = useState(false)
 
   // Store server resources separately
   const [serversWithResources, setServersWithResources] = useState<
@@ -209,10 +198,13 @@ export default function ProjectPage() {
     const resources = serversWithResources[server.attributes.uuid]
 
     const serverData = {
-      id: server.attributes.uuid, // Use UUID as ID since we don't have identifier
+      id: server.attributes.identifier,
+      internalId: server.attributes.internal_id,
+      externalId: server.attributes.external_id || '',
       uuid: server.attributes.uuid,
       name: server.attributes.name,
       description: server.attributes.description,
+
       allocations: [
         {
           ip: server.attributes.default_allocation.ip,
@@ -249,6 +241,8 @@ export default function ProjectPage() {
       <ServerRow
         key={server.attributes.uuid}
         server={serverData}
+        projectId={projectId}
+        editMode={editMode}
         className={index > 0 ? 'mt-2' : ''}
       />
     )
@@ -332,20 +326,38 @@ export default function ProjectPage() {
               </p>
             </div>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={refreshServers}
-            disabled={refreshing || !serversData}
-            className="flex items-center gap-1"
-          >
-            <RefreshCw
-              className={`h-4 w-4 ${
-                refreshing || isValidating ? 'animate-spin' : ''
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setEditMode(!editMode)}
+              disabled={servers.length === 0}
+              className={`flex items-center gap-1 ${
+                editMode
+                  ? 'bg-primary text-primary-foreground hover:bg-primary-foreground/90'
+                  : ''
               }`}
-            />
-            <span className="hidden sm:inline">Refresh</span>
-          </Button>
+            >
+              <Edit className="h-4 w-4" />
+              <span className="hidden sm:inline">
+                {editMode ? 'Cancel Edit' : 'Edit Servers'}
+              </span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={refreshServers}
+              disabled={refreshing || !serversData}
+              className="flex items-center gap-1"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${
+                  refreshing || isValidating ? 'animate-spin' : ''
+                }`}
+              />
+              <span className="hidden sm:inline">Refresh</span>
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -356,12 +368,23 @@ export default function ProjectPage() {
           </p>
         </div>
       ) : (
-        <div className="space-y-2">
-          {servers.map((server: ServerData, index: number) =>
-            renderServerRow(server, index)
-          )}
-        </div>
+        <>
+          <div className="space-y-2">
+            {servers.map((server: ServerData, index: number) =>
+              renderServerRow(server, index)
+            )}
+          </div>
+        </>
       )}
+
+      {/* Create Server Button */}
+      <div className="flex justify-end mt-6">
+        <Button asChild>
+          <Link href={`/projects/${projectId}/createserver`}>
+            Create Server
+          </Link>
+        </Button>
+      </div>
     </div>
   )
 }

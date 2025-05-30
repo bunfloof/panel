@@ -5,71 +5,32 @@ import { useUserStore } from '@/stores/userStore'
 import { Spinner } from '@/components/ui/spinner'
 import { Button } from '@/components/ui/button'
 import { RefreshCw } from 'lucide-react'
-import getAccessibleServers from '@/api/v1/client/getAccessibleServers'
+import getAccessibleServersSimple from '@/api/v1/client/getAccessibleServersSimple'
 import ProjectRow from './components/ProjectRow'
 import useSWR from 'swr'
 
-interface ServerData {
-  object: 'server'
-  attributes: {
-    server_owner: boolean
-    external_id: string | null
-    uuid: string
-    name: string
-    description: string
-    limits: {
-      memory: number
-      swap: number
-      disk: number
-      io: number
-      cpu: number
-      threads: number | null
-      oom_disabled: boolean
-    }
-    status: string | null
-    is_suspended: boolean
-    is_installing: boolean
-    is_transferring: boolean
-    default_allocation: {
-      ip: string
-      ip_alias: string | null
-      port: number
-    }
-  }
+interface SimpleServerData {
+  main_external_id: string
+  is_main_suspended: boolean
+  accessible_external_id: string[]
 }
 
 interface Project {
   external_id: string
   serverCount: number
+  is_main_suspended: boolean
 }
 
 // Fetcher function for SWR
 const projectsFetcher = async (url: string, token: string) => {
-  const response = await getAccessibleServers(token)
+  const response = await getAccessibleServersSimple(token)
 
-  // Filter servers that have external_id and group by base project ID
-  const serversByProject = new Map<string, number>()
-
-  response.data.forEach((server: ServerData) => {
-    const externalId = server.attributes.external_id
-    if (!externalId) return // Skip servers without external_id
-
-    // Extract base project ID (e.g., "2924sub1" -> "2924")
-    const baseProjectId = externalId.match(/^(\d+)/)?.[1]
-    if (!baseProjectId) return // Skip if we can't extract a base ID
-
-    // Count servers for each base project
-    const currentCount = serversByProject.get(baseProjectId) || 0
-    serversByProject.set(baseProjectId, currentCount + 1)
-  })
-
-  // Convert to array of projects
-  const projectsArray = Array.from(serversByProject.entries()).map(
-    ([external_id, serverCount]) => ({
-      external_id,
-      serverCount,
-    })
-  )
+  // Convert the simplified response to our project format
+  const projectsArray = response.data.map((serverData: SimpleServerData) => ({
+    external_id: serverData.main_external_id,
+    serverCount: serverData.accessible_external_id.length,
+    is_main_suspended: serverData.is_main_suspended,
+  }))
 
   // Sort projects by external_id numerically
   projectsArray.sort(

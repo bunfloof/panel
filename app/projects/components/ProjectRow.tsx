@@ -5,6 +5,7 @@ import { FolderOpen } from 'lucide-react'
 interface Project {
   external_id: string
   serverCount: number
+  is_main_suspended: boolean
 }
 
 interface ProjectRowProps {
@@ -16,13 +17,20 @@ export default function ProjectRow({
   project,
   className = '',
 }: ProjectRowProps) {
+  // Determine status bar color based on suspension status
+  const getStatusBarClass = () => {
+    return project.is_main_suspended ? 'bg-red-500' : 'bg-blue-500'
+  }
+
   return (
     <Link
       href={`/projects/${project.external_id}`}
       className={`relative grid grid-cols-12 gap-4 rounded-lg border bg-primary-foreground p-4 transition-all ${className} hover:bg-accent`}
     >
-      {/* Status indicator bar - using a neutral blue for projects */}
-      <div className="absolute right-0 z-20 m-1 h-[calc(100%-0.5rem)] w-2 rounded-full bg-blue-500 opacity-50 transition-all duration-150 hover:opacity-75" />
+      {/* Status indicator bar */}
+      <div
+        className={`absolute right-0 z-20 m-1 h-[calc(100%-0.5rem)] w-2 rounded-full opacity-50 transition-all duration-150 hover:opacity-75 ${getStatusBarClass()}`}
+      />
 
       {/* Project info */}
       <div className="col-span-12 flex items-center sm:col-span-8 lg:col-span-9">
@@ -34,6 +42,11 @@ export default function ProjectRow({
           <p className="text-sm text-muted-foreground">
             {project.serverCount} server{project.serverCount !== 1 ? 's' : ''}
           </p>
+          {project.is_main_suspended && (
+            <span className="rounded bg-red-500 px-2 py-1 text-xs text-red-100">
+              Suspended
+            </span>
+          )}
         </div>
       </div>
 
