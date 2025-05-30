@@ -3,8 +3,16 @@
 import { Square, CheckSquare } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
 
+type Egg = {
+  attributes: {
+    id: number
+    name: string
+    description: string
+  }
+}
+
 interface EggSelectorProps {
-  eggs: any[]
+  eggs: Egg[]
   selectedEggId: number | null
   onSelectEgg: (id: number) => void
   loading: boolean

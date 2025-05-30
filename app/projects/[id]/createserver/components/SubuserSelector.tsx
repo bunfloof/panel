@@ -139,10 +139,7 @@ export function SubuserSelector({
     setModalOpen(true)
   }
 
-  const handleSavePermissions = (
-    permissions: string[],
-    draegonPermissions: string[]
-  ) => {
+  const handleSavePermissions = (permissions: string[]) => {
     if (!modalSubuser) return
 
     const newPermissions = new Map(subuserPermissions)

@@ -78,8 +78,8 @@ const fetcher = async (url: string) => {
     const res = await fetch(url, { signal: controller.signal })
     if (!res.ok) throw new Error('Failed to fetch data')
     return res.json()
-  } catch (error: any) {
-    if (error.name === 'AbortError') {
+  } catch (error: unknown) {
+    if (error instanceof Error && error.name === 'AbortError') {
       throw new Error('Request cancelled')
     }
     throw error
@@ -107,7 +107,7 @@ export default function Dashboard() {
   const [initState, setInitState] = useState<
     'pending' | 'initialized' | 'error'
   >('pending')
-  const initTimeoutRef = useRef<NodeJS.Timeout>()
+  const initTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const fetchAttemptRef = useRef(0)
 
   // Store server resources separately
@@ -120,7 +120,6 @@ export default function Dashboard() {
     data: user,
     isAdmin,
     fetchUserData,
-    loading: userLoading,
     error: userError,
   } = useUserStore()
 
@@ -265,8 +264,8 @@ export default function Dashboard() {
               ...current,
               [uuid]: resourcesData.attributes,
             }))
-          } catch (error: any) {
-            if (error.name !== 'AbortError') {
+          } catch (error: unknown) {
+            if (!(error instanceof Error) || error.name !== 'AbortError') {
               console.error(
                 `Error fetching resources for server ${server.attributes.name}:`,
                 error

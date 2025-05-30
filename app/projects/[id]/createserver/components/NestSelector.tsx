@@ -2,8 +2,16 @@
 
 import { Square, CheckSquare } from 'lucide-react'
 
+type Nest = {
+  attributes: {
+    id: number
+    name: string
+    description: string
+  }
+}
+
 interface NestSelectorProps {
-  nests: any[]
+  nests: Nest[]
   selectedNestId: number | null
   onSelectNest: (id: number) => void
 }

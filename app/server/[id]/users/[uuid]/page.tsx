@@ -36,6 +36,31 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { AlertCircle, ArrowLeft } from 'lucide-react'
 import { Subuser } from '@/api/server/users/getServerSubusers'
 
+// Local interface for server details
+interface ServerDetailsResponse {
+  object: 'server'
+  attributes: {
+    id: number
+    external_id: string
+    uuid: string
+    identifier: string
+    name: string
+    description: string
+    status: string | null
+    suspended: boolean
+    limits?: unknown
+    feature_limits?: unknown
+    user?: number
+    node?: number
+    allocation?: number
+    nest?: number
+    egg?: number
+    container?: unknown
+    updated_at?: string
+    created_at?: string
+  }
+}
+
 const formSchema = z.object({
   email: z
     .string()
@@ -60,7 +85,8 @@ export default function EditUserPage() {
   const [existingDraegonPermissions, setExistingDraegonPermissions] = useState<
     DraegonPermission[]
   >([])
-  const [serverDetails, setServerDetails] = useState<any>(null)
+  const [serverDetails, setServerDetails] =
+    useState<ServerDetailsResponse | null>(null)
 
   const serverId = params.id as string
   const userId = params.uuid as string
@@ -145,7 +171,7 @@ export default function EditUserPage() {
     }
 
     loadSubuser()
-  }, [userId, isNewUser, subusers, server, user])
+  }, [userId, isNewUser, subusers, server, user, isSubserver])
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),

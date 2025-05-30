@@ -63,7 +63,9 @@ export default function CreateServerPage() {
   const [environmentVariables, setEnvironmentVariables] = useState<
     EnvironmentVariable[]
   >([])
-  const [selectedSubusers, setSelectedSubusers] = useState<SubuserSelection[]>([])
+  const [selectedSubusers, setSelectedSubusers] = useState<SubuserSelection[]>(
+    []
+  )
 
   // Loading states
   const [loading, setLoading] = useState(true)
@@ -82,9 +84,49 @@ export default function CreateServerPage() {
     memory: 0,
     disk: 0,
   })
-  const [nests, setNests] = useState<any[]>([])
-  const [eggs, setEggs] = useState<any[]>([])
-  const [selectedEggDetails, setSelectedEggDetails] = useState<any>(null)
+
+  type Nest = {
+    attributes: {
+      id: number
+      name: string
+      description: string
+    }
+  }
+
+  type Egg = {
+    attributes: {
+      id: number
+      name: string
+      description: string
+    }
+  }
+
+  type EggDetails = {
+    id: number
+    name: string
+    description: string
+    startup: string
+    docker_image: string
+    docker_images: Record<string, string>
+    relationships?: {
+      variables?: {
+        data: Array<{
+          attributes: {
+            name: string
+            env_variable: string
+            default_value: string
+            description: string
+            rules: string
+          }
+        }>
+      }
+    }
+  }
+
+  const [nests, setNests] = useState<Nest[]>([])
+  const [eggs, setEggs] = useState<Egg[]>([])
+  const [selectedEggDetails, setSelectedEggDetails] =
+    useState<EggDetails | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [mainServerUuid, setMainServerUuid] = useState<string | null>(null)
 
@@ -109,7 +151,9 @@ export default function CreateServerPage() {
         ])
 
         // Use any accessible server for subusers (preferably the main server, but fallback to any)
-        const mainServer = serversRes.data.find(server => server.attributes.server_owner) || serversRes.data[0]
+        const mainServer =
+          serversRes.data.find((server) => server.attributes.server_owner) ||
+          serversRes.data[0]
         if (mainServer) {
           setMainServerUuid(mainServer.attributes.uuid)
         }
@@ -233,9 +277,9 @@ export default function CreateServerPage() {
             )
           setEnvironmentVariables(variables)
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         // Ignore abort errors
-        if (error?.name === 'AbortError') {
+        if (error instanceof Error && error.name === 'AbortError') {
           return
         }
         console.error('Failed to fetch egg details:', error)
@@ -341,12 +385,25 @@ export default function CreateServerPage() {
       } else {
         setError('Failed to create server. Please try again.')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Failed to create server:', error)
-      const errorMessage =
-        error?.response?.data?.message ||
-        error?.message ||
-        'Failed to create server'
+      let errorMessage = 'Failed to create server'
+
+      if (error && typeof error === 'object') {
+        const errorObj = error as {
+          response?: {
+            data?: {
+              message?: string
+            }
+          }
+          message?: string
+        }
+
+        errorMessage =
+          errorObj.response?.data?.message ||
+          errorObj.message ||
+          'Failed to create server'
+      }
       setError(errorMessage)
       toast.error(errorMessage)
     } finally {
@@ -431,8 +488,8 @@ export default function CreateServerPage() {
           {(availableMemory <= 0 || availableDisk <= 0) && (
             <Alert className="mt-4" variant="destructive">
               <AlertDescription>
-                You don't have enough resources available. Please edit existing
-                servers to free up resources before creating a new one.
+                You don&apos;t have enough resources available. Please edit
+                existing servers to free up resources before creating a new one.
               </AlertDescription>
             </Alert>
           )}

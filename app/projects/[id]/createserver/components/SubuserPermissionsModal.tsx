@@ -1,12 +1,9 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import { Subuser } from '@/api/server/users/getServerSubusers'
 import { SubuserPermission, permissionCategories } from '@/types/permission'
-import {
-  DraegonPermission,
-  draegonPermissionDescriptions,
-} from '@/types/draegonPermission'
+import { draegonPermissionDescriptions } from '@/types/draegonPermission'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -77,24 +74,19 @@ export function SubuserPermissionsModal({
     ).map((key) => `${category}.${key}`)
 
     // Filter to only include permissions the current user can assign
-    const assignablePermissions = categoryPermissions.filter(permission => canAssignPermission(permission))
+    const assignablePermissions = categoryPermissions.filter((permission) =>
+      canAssignPermission(permission)
+    )
 
     if (checked) {
       // Add all assignable permissions from this category
       setPermissions([...new Set([...permissions, ...assignablePermissions])])
     } else {
       // Remove all assignable permissions from this category
-      setPermissions(permissions.filter((perm) => !assignablePermissions.includes(perm)))
+      setPermissions(
+        permissions.filter((perm) => !assignablePermissions.includes(perm))
+      )
     }
-  }
-
-  // Check if all permissions in a category are selected
-  const isCategoryFullySelected = (category: string) => {
-    const categoryPermissions = Object.keys(
-      permissionCategories[category as keyof typeof permissionCategories].keys
-    ).map((key) => `${category}.${key}`)
-
-    return categoryPermissions.every((perm) => permissions.includes(perm))
   }
 
   // Check if current user can assign a specific permission
@@ -234,7 +226,7 @@ export function SubuserPermissionsModal({
                                       {key}
                                       {!canAssign && (
                                         <span className="ml-2 text-xs font-normal text-muted-foreground">
-                                          (You don't have this permission)
+                                          (You don&apos;t have this permission)
                                         </span>
                                       )}
                                     </Label>

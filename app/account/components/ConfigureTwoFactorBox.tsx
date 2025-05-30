@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useUserStore } from '@/stores/userStore'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
@@ -39,7 +39,7 @@ export default function ConfigureTwoFactorBox() {
   const [password, setPassword] = useState<string>('')
   const [recoveryTokens, setRecoveryTokens] = useState<string[]>([])
 
-  const checkTotpStatus = async () => {
+  const checkTotpStatus = useCallback(async () => {
     if (!user?.token) {
       setIsCheckingStatus(false)
       return
@@ -56,13 +56,13 @@ export default function ConfigureTwoFactorBox() {
     } finally {
       setIsCheckingStatus(false)
     }
-  }
+  }, [user?.token, user?.useTotp])
 
   useEffect(() => {
     if (user) {
       checkTotpStatus()
     }
-  }, [user])
+  }, [user, checkTotpStatus])
 
   const handleEnableClick = async () => {
     setDialogType('enable')
@@ -339,7 +339,7 @@ export default function ConfigureTwoFactorBox() {
               <div>
                 <p className="font-medium">Important</p>
                 <p className="text-sm">
-                  These codes will not be shown again. If you lose them, you'll
+                  These codes will not be shown again. If you lose them, you’ll
                   need to disable and re-enable two-factor authentication.
                 </p>
               </div>
@@ -376,7 +376,7 @@ export default function ConfigureTwoFactorBox() {
                 toast.success('Two-factor authentication has been enabled')
               }}
             >
-              I've Saved These Codes
+              I’ve Saved These Codes
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -14,7 +14,7 @@ import MainNavigation from '@/app/components/MainNavigation'
 import MainSubNavigation from '@/app/components/MainSubNavigation'
 import GlobalSidebar from '@/app/components/GlobalSidebar'
 import { useCurrentNavItems } from '@/hooks/useCurrentNavItems'
-import { Spinner } from '@/components/ui/spinner'
+
 
 interface AuthGuardProps {
   children: ReactNode
@@ -120,11 +120,7 @@ function AuthGuardContent({ children }: AuthGuardProps) {
 
   // Redirecting state
   if (authState === 'redirecting') {
-    return (
-      <div className="h-dvh flex items-center justify-center">
-        <Spinner size="lg" />
-      </div>
-    )
+    return null
   }
 
   // Auth pages render without navigation

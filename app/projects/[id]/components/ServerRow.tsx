@@ -172,14 +172,29 @@ export default function ServerRow({
       if (onServerDeleted) {
         onServerDeleted(server.internalId)
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Delete server error:', error)
       // Handle different error response structures
-      const errorMessage =
-        error?.response?.data?.error ||
-        error?.response?.data?.message ||
-        error?.message ||
-        'Failed to delete server'
+      let errorMessage = 'Failed to delete server'
+
+      if (error && typeof error === 'object') {
+        const errorObj = error as {
+          response?: {
+            data?: {
+              error?: string
+              message?: string
+            }
+          }
+          message?: string
+        }
+
+        errorMessage =
+          errorObj.response?.data?.error ||
+          errorObj.response?.data?.message ||
+          errorObj.message ||
+          'Failed to delete server'
+      }
+
       toast.error(errorMessage)
     } finally {
       setIsDeleting(false)

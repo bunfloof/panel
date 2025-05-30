@@ -6,7 +6,6 @@ import { RefreshCw, ArrowLeft, Edit } from 'lucide-react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import ServerRow from './components/ServerRow'
 import { useUserStore } from '@/stores/userStore'
 import getAccessibleServers from '@/api/v1/client/getAccessibleServers'
@@ -132,8 +131,8 @@ export default function ProjectPage() {
               ...current,
               [uuid]: resourcesData.attributes,
             }))
-          } catch (error: any) {
-            if (error.name !== 'AbortError') {
+          } catch (error: Error | unknown) {
+            if (error instanceof Error && error.name !== 'AbortError') {
               console.error(
                 `Error fetching resources for server ${server.attributes.name}:`,
                 error
@@ -176,7 +175,7 @@ export default function ProjectPage() {
   }, [serversData, refreshing, fetchServerResources])
 
   // Refresh handler using SWR mutate
-  const refreshServers = async () => {
+  const refreshServers = useCallback(async () => {
     if (refreshing) return
 
     setRefreshing(true)
@@ -192,15 +191,12 @@ export default function ProjectPage() {
     } finally {
       setRefreshing(false)
     }
-  }
+  }, [refreshing, mutate, serversData?.data, fetchServerResources])
 
   // Handle server deletion by refreshing the list
-  const handleServerDeleted = useCallback(
-    async (serverId: number) => {
-      await refreshServers()
-    },
-    [refreshServers]
-  )
+  const handleServerDeleted = useCallback(async () => {
+    await refreshServers()
+  }, [refreshServers])
 
   const renderServerRow = (server: ServerData, index: number) => {
     const resources = serversWithResources[server.attributes.uuid]
@@ -260,7 +256,6 @@ export default function ProjectPage() {
   // Determine loading state
   const hasError = serversError && !serversData
   const showLoading = isLoading && !serversData
-  const showContent = !showLoading && (serversData || hasError)
 
   if (showLoading) {
     return (

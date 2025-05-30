@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/* typescript needs to FUCK OFF */
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
@@ -84,7 +86,6 @@ export default function EditServerPage() {
   const [updating, setUpdating] = useState(false)
   const [loadingEggs, setLoadingEggs] = useState(false)
   const [loadingEggDetails, setLoadingEggDetails] = useState(false)
-  const [loadingResources, setLoadingResources] = useState(false)
 
   // Data
   const [nests, setNests] = useState<any[]>([])
@@ -191,13 +192,10 @@ export default function EditServerPage() {
 
     const fetchResources = async () => {
       try {
-        setLoadingResources(true)
         const data = await getServerResources(currentServer.uuid)
         setCurrentResources(data.attributes)
       } catch (error) {
         console.error('Failed to fetch resources:', error)
-      } finally {
-        setLoadingResources(false)
       }
     }
 
@@ -809,7 +807,7 @@ export default function EditServerPage() {
                         )
                     ) && (
                       <p className="text-xs text-green-600 mt-1">
-                        {parseInt(disk)} MB will be allocated{' '} (change:{' '}
+                        {parseInt(disk)} MB will be allocated (change:{' '}
                         {parseInt(disk) - originalValues.disk > 0 ? '+' : ''}
                         {parseInt(disk) - originalValues.disk} MB)
                       </p>

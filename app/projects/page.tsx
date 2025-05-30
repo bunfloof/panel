@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState } from 'react'
 import { useUserStore } from '@/stores/userStore'
 import { Spinner } from '@/components/ui/spinner'
 import { Button } from '@/components/ui/button'
@@ -13,12 +13,6 @@ interface SimpleServerData {
   main_external_id: string
   is_main_suspended: boolean
   accessible_external_id: string[]
-}
-
-interface Project {
-  external_id: string
-  serverCount: number
-  is_main_suspended: boolean
 }
 
 // Fetcher function for SWR
