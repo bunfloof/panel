@@ -8,6 +8,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { SubuserRow } from './SubuserRow'
 import { SubuserPermissionsModal } from './SubuserPermissionsModal'
+import { httpErrorToHuman } from '@/api/http'
 
 interface SubuserSelection {
   user_uuid: string
@@ -29,6 +30,7 @@ export function SubuserSelector({
   const { data: currentUser } = useUserStore()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [hidden, setHidden] = useState(false)
   const [subusers, setSubusers] = useState<Subuser[]>([])
   const [currentUserPermissions, setCurrentUserPermissions] = useState<
     string[]
@@ -87,7 +89,26 @@ export function SubuserSelector({
         }
       } catch (err) {
         console.error('Failed to fetch subusers:', err)
-        setError('Failed to load users from existing servers in this project.')
+
+        // Check if it's an authorization error (401/403) or server error (5xx) and hide the component
+        if (
+          err &&
+          typeof err === 'object' &&
+          'response' in err &&
+          err.response &&
+          typeof err.response === 'object' &&
+          'status' in err.response
+        ) {
+          const status = (err.response as any).status
+          console.log('Subuser fetch error status:', status)
+
+          if (status === 403) {
+            setHidden(true)
+            return
+          }
+        }
+
+        setError(httpErrorToHuman(err))
       } finally {
         setLoading(false)
       }
@@ -112,17 +133,10 @@ export function SubuserSelector({
 
     if (selected) {
       newSelected.add(subuser.uuid)
-      // Initialize with the subuser's current permissions, but filtered by what current user can grant
-      const allowedPermissions =
-        currentUserPermissions.length === 0
-          ? subuser.permissions // If current user has no restrictions (server owner), allow all
-          : subuser.permissions.filter((permission) =>
-              currentUserPermissions.includes(permission)
-            )
-
+      // Initialize with the subuser's current permissions (don't filter here - filtering happens in modal)
       newPermissions.set(subuser.uuid, {
         user_uuid: subuser.uuid,
-        permissions: allowedPermissions,
+        permissions: subuser.permissions, // Keep all original permissions
         draegon_permissions: [], // Always empty for create server flow
       })
     } else {
@@ -149,6 +163,11 @@ export function SubuserSelector({
       draegon_permissions: [], // Always empty for create server flow
     })
     setSubuserPermissions(newPermissions)
+  }
+
+  // Hide the component if we got a 503 error
+  if (hidden) {
+    return null
   }
 
   if (loading) {
@@ -235,6 +254,10 @@ export function SubuserSelector({
                 subuser={subuser}
                 isSelected={isSelected}
                 hasPermissions={hasPermissions}
+                selectedPermissions={
+                  isSelected ? userPerms?.permissions : undefined
+                }
+                currentUserPermissions={currentUserPermissions}
                 onToggleSelect={(selected) =>
                   handleToggleSubuser(subuser, selected)
                 }

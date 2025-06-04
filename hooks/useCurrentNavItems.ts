@@ -29,6 +29,11 @@ export function useCurrentNavItems(): NavItem[] {
           permission: 'file.read',
         },
         {
+          name: 'Mods',
+          path: `/server/${serverId}/mods`,
+          permission: 'file.read',
+        },
+        {
           name: 'Databases',
           path: `/server/${serverId}/databases`,
           permission: 'database.read',

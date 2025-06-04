@@ -74,6 +74,7 @@ export default function EditServerPage() {
   const [environmentVariables, setEnvironmentVariables] = useState<
     EnvironmentVariable[]
   >([])
+  const [reinstall, setReinstall] = useState(false)
 
   // Original values to track changes
   const [originalValues, setOriginalValues] = useState<any>(null)
@@ -434,6 +435,11 @@ export default function EditServerPage() {
         // API requires nest_id and egg_id when sending environment variables
         request.nest_id = selectedNestId || originalValues.nest
         request.egg_id = selectedEggId || originalValues.egg
+      }
+
+      // Include reinstall if checked
+      if (reinstall) {
+        request.reinstall = true
       }
 
       const response = await editServer(user.token, request)
@@ -865,6 +871,7 @@ export default function EditServerPage() {
                       dockerImages={selectedEggDetails.docker_images}
                       selectedImage={selectedDockerImage}
                       onSelectImage={setSelectedDockerImage}
+                      selectedNestId={selectedNestId || 0}
                     />
 
                     {/* Environment Variables */}
@@ -901,6 +908,38 @@ export default function EditServerPage() {
                 ) : null}
               </>
             )}
+          </div>
+
+          {/* Reinstall Option */}
+          <div className="space-y-4">
+            <div className="p-4 border border-amber-200 bg-amber-50 rounded-lg">
+              <div className="flex items-start space-x-3">
+                <input
+                  type="checkbox"
+                  id="reinstall"
+                  checked={reinstall}
+                  onChange={(e) => setReinstall(e.target.checked)}
+                  className="mt-1 h-4 w-4 text-amber-600 focus:ring-amber-500 border-gray-300 rounded"
+                  disabled={updating}
+                />
+                <div className="flex-1">
+                  <Label
+                    htmlFor="reinstall"
+                    className="text-amber-800 font-medium cursor-pointer"
+                  >
+                    Re-run installation script
+                  </Label>
+                  <p className="text-sm text-amber-700 mt-1">
+                    Check this option to run the installation script based on
+                    the environmental variables you’ve just set. Your server
+                    will stop, and then, run the installation script. If you
+                    don’t want to do this now, you can always run the
+                    installation script later in the server Settings tab. Some
+                    files may be overwritten during this process.
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Update Button */}

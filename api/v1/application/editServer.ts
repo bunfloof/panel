@@ -10,6 +10,7 @@ interface EditServerRequest {
   egg_id?: number
   dockerImage?: string
   environment?: Record<string, string>
+  reinstall?: boolean
 }
 
 interface ServerLimits {

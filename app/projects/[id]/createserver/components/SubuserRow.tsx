@@ -11,6 +11,8 @@ interface SubuserRowProps {
   subuser: Subuser
   isSelected: boolean
   hasPermissions: boolean
+  selectedPermissions?: string[]
+  currentUserPermissions?: string[]
   onToggleSelect: (selected: boolean) => void
   onManagePermissions: () => void
 }
@@ -19,13 +21,25 @@ export function SubuserRow({
   subuser,
   isSelected,
   hasPermissions,
+  selectedPermissions,
+  currentUserPermissions = [],
   onToggleSelect,
   onManagePermissions,
 }: SubuserRowProps) {
-  // Filter out the websocket.connect permission since it's managed separately
-  const permissionCount = subuser.permissions.filter(
-    (permission) => permission !== 'websocket.connect'
-  ).length
+  // Use selectedPermissions if provided (for selected users), otherwise use original permissions
+  const permissionsToCount = selectedPermissions || subuser.permissions
+
+  // Filter permissions to only include those the current user can assign
+  // If currentUserPermissions is empty, assume no restrictions (server owner)
+  const assignablePermissions =
+    currentUserPermissions.length === 0
+      ? permissionsToCount
+      : permissionsToCount.filter((permission) =>
+          currentUserPermissions.includes(permission)
+        )
+
+  // Count only assignable permissions
+  const permissionCount = assignablePermissions.length
 
   return (
     <div

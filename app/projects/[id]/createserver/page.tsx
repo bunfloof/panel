@@ -150,10 +150,10 @@ export default function CreateServerPage() {
           getNests(user.token!),
         ])
 
-        // Use any accessible server for subusers (preferably the main server, but fallback to any)
-        const mainServer =
-          serversRes.data.find((server) => server.attributes.server_owner) ||
-          serversRes.data[0]
+        // Use the main server (external_id exactly matches project ID) for subusers
+        const mainServer = serversRes.data.find(
+          (server) => server.attributes.external_id === projectId
+        )
         if (mainServer) {
           setMainServerUuid(mainServer.attributes.uuid)
         }
@@ -662,6 +662,7 @@ export default function CreateServerPage() {
                     dockerImages={selectedEggDetails.docker_images}
                     selectedImage={selectedDockerImage}
                     onSelectImage={setSelectedDockerImage}
+                    selectedNestId={selectedNestId || 0}
                   />
 
                   {/* Environment Variables */}

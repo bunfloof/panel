@@ -30,6 +30,11 @@ export default function ServerSubNavigation({
       permission: 'file.read',
     },
     {
+      name: 'Mods',
+      path: `/server/${serverId}/mods`,
+      permission: 'file.read',
+    },
+    {
       name: 'Databases',
       path: `/server/${serverId}/databases`,
       permission: 'database.read',
@@ -64,7 +69,6 @@ export default function ServerSubNavigation({
       path: `/server/${serverId}/settings`,
       permission: 'startup.read',
     },
-
     {
       name: 'Activity',
       path: `/server/${serverId}/activity`,

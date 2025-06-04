@@ -60,6 +60,12 @@ export function SubuserPermissionsModal({
     onClose()
   }
 
+  const handleClose = () => {
+    // Auto-save when closing the modal
+    onSave(permissions, showProjectPermissions ? draegonPermissions : [])
+    onClose()
+  }
+
   const handleReset = () => {
     setPermissions(initialPermissions)
     setDraegonPermissions(
@@ -124,7 +130,7 @@ export function SubuserPermissionsModal({
   const isCurrentUserRestricted = currentUserPermissions.length > 0
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
@@ -309,7 +315,7 @@ export function SubuserPermissionsModal({
           <Button type="button" variant="outline" onClick={handleReset}>
             Reset
           </Button>
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={handleClose}>
             Cancel
           </Button>
           <Button onClick={handleSave}>Save Permissions</Button>
