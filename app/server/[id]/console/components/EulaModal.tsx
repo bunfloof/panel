@@ -148,7 +148,8 @@ eula=false`
 
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            By pressing I Accept below you are indicating your agreement to the{' '}
+            By pressing “I Accept” below you are indicating your agreement to
+            the{' '}
             <a
               target="_blank"
               rel="noreferrer noopener"

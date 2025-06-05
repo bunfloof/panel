@@ -86,6 +86,37 @@ const getReleaseTypeInfo = (releaseType: FileReleaseType) => {
   }
 }
 
+// Get category type name from website URL
+const getCategoryTypeFromUrl = (websiteUrl: string): string => {
+  try {
+    const url = new URL(websiteUrl)
+    const pathParts = url.pathname.split('/')
+    const minecraftIndex = pathParts.indexOf('minecraft')
+
+    if (minecraftIndex !== -1 && pathParts[minecraftIndex + 1]) {
+      const categorySlug = pathParts[minecraftIndex + 1]
+
+      const classMap: Record<string, string> = {
+        shaders: 'Shaders',
+        'mc-mods': 'Mods',
+        modpacks: 'Modpacks',
+        customization: 'Customization',
+        'mc-addons': 'Addons',
+        'data-packs': 'Data Packs',
+        'bukkit-plugins': 'Bukkit Plugins',
+        worlds: 'Worlds',
+        'texture-packs': 'Resource Packs',
+      }
+
+      return classMap[categorySlug] || categorySlug
+    }
+  } catch (error) {
+    console.error('Error parsing website URL:', error)
+  }
+
+  return 'Unknown'
+}
+
 export default function FileDetailsCard({
   file,
   mod,
@@ -95,6 +126,11 @@ export default function FileDetailsCard({
   const [showSaveModal, setShowSaveModal] = useState(false)
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const { server } = useServerStore()
+
+  // Get category type to check if this is a modpack
+  const categoryType = getCategoryTypeFromUrl(mod.links.websiteUrl)
+  const isModpack = categoryType === 'Modpacks'
+  const isShader = categoryType === 'Shaders'
 
   // If file is null (still loading), show loading state
   if (!file) {
@@ -336,8 +372,42 @@ export default function FileDetailsCard({
         </div>
       </section>
 
-      {/* Warning Section for non-server packs */}
-      {file && !file.isServerPack && (
+      {/* Warning Section for shaders (highest priority) */}
+      {file && isShader && (
+        <div className="mt-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
+          <div className="text-sm text-red-800">
+            <p className="font-medium mb-1">Shaders are Client-Side Only</p>
+            <p>
+              Shaders are client-side modifications that only work in the
+              Minecraft client. They cannot be installed on servers and will not
+              function in a server environment. Shaders must be installed
+              individually by each player on their own client.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Warning Section for non-modpacks (excluding shaders) */}
+      {file && !isModpack && !isShader && (
+        <div className="mt-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
+          <div className="text-sm text-red-800">
+            <p className="font-medium mb-1">Not a Modpack</p>
+            <p>
+              This file is from a <strong>{categoryType}</strong>, not a
+              modpack. Installing individual mods/plugins using the bulk
+              installer may cause conflicts or issues. Please install this
+              manually or use the appropriate installation method for{' '}
+              {categoryType.toLowerCase()}. Click on download and save to server
+              instead.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Warning Section for non-server packs (only show if it's actually a modpack) */}
+      {file && isModpack && !file.isServerPack && (
         <div className="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg flex items-start gap-3">
           <AlertTriangle className="w-5 h-5 text-yellow-600 mt-0.5 flex-shrink-0" />
           <div className="text-sm text-yellow-800">

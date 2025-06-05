@@ -159,20 +159,24 @@ export default function ModProjectLayout({
             {/* Mod logo */}
             <div className="flex-shrink-0">
               <img
-                src={mod.logo?.thumbnailUrl || mod.logo?.url || '/images/mod-placeholder.png'}
+                src={
+                  mod.logo?.thumbnailUrl ||
+                  mod.logo?.url ||
+                  '/images/mod-placeholder.png'
+                }
                 alt={`${mod.name} logo`}
                 className="w-32 h-32 rounded-lg object-cover bg-muted"
                 onError={(e) => {
                   // Fallback to a simple colored background if image fails to load
-                  const target = e.target as HTMLImageElement;
-                  target.style.display = 'none';
+                  const target = e.target as HTMLImageElement
+                  target.style.display = 'none'
                   target.parentElement!.innerHTML = `
                     <div class="w-32 h-32 rounded-lg bg-muted flex items-center justify-center">
                       <span class="text-4xl font-bold text-muted-foreground">
                         ${mod.name.charAt(0).toUpperCase()}
                       </span>
                     </div>
-                  `;
+                  `
                 }}
               />
             </div>

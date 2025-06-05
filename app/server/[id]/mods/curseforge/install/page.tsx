@@ -148,20 +148,6 @@ export default function InstallModpackPage() {
         const eggDetailsRes = await getEggDetails(user.token!, nestId, eggId)
         setEggDetails(eggDetailsRes.attributes)
 
-        // Set default docker image only if no image is currently selected
-        if (!selectedDockerImage) {
-          console.log(
-            'Setting default docker image:',
-            eggDetailsRes.attributes.docker_image
-          )
-          setSelectedDockerImage(eggDetailsRes.attributes.docker_image)
-        } else {
-          console.log(
-            'Skipping default docker image setting, already have:',
-            selectedDockerImage
-          )
-        }
-
         // Set up environment variables
         if (eggDetailsRes.attributes.relationships?.variables?.data) {
           const variables =

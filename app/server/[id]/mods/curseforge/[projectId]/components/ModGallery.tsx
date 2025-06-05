@@ -11,19 +11,23 @@ export default function ModGallery({ screenshots }: ModGalleryProps) {
       {screenshots.map((screenshot) => (
         <div key={screenshot.id} className="aspect-video">
           <img
-            src={screenshot.thumbnailUrl || screenshot.url || '/images/screenshot-placeholder.png'}
+            src={
+              screenshot.thumbnailUrl ||
+              screenshot.url ||
+              '/images/screenshot-placeholder.png'
+            }
             alt={screenshot.title || 'Screenshot'}
             className="w-full h-full object-cover rounded-lg cursor-pointer hover:opacity-80 transition-opacity bg-muted"
             onClick={() => window.open(screenshot.url, '_blank')}
             onError={(e) => {
               // Hide broken image and show placeholder
-              const target = e.target as HTMLImageElement;
-              target.style.display = 'none';
+              const target = e.target as HTMLImageElement
+              target.style.display = 'none'
               target.parentElement!.innerHTML = `
                 <div class="w-full h-full bg-muted rounded-lg flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity">
                   <span class="text-muted-foreground text-sm">Image unavailable</span>
                 </div>
-              `;
+              `
             }}
           />
         </div>

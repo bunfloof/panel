@@ -2,6 +2,7 @@
 
 import SubNavigation, { NavItem } from './SubNavigation'
 import { useServerStore } from '@/stores/serverStore'
+import { useUserStore } from '@/stores/userStore'
 
 interface ServerSubNavigationProps {
   serverId: string
@@ -13,6 +14,7 @@ export default function ServerSubNavigation({
   children,
 }: ServerSubNavigationProps) {
   const { server } = useServerStore()
+  const { data: userData } = useUserStore()
 
   // Construct the admin URL to bypass basePath
   const adminUrl =
@@ -83,13 +85,17 @@ export default function ServerSubNavigation({
       path: `/server/${serverId}/activity`,
       permission: 'activity.read',
     },
-    {
+  ]
+
+  // Only add Admin item if user is root admin
+  if (userData?.rootAdmin) {
+    serverNavItems.push({
       name: 'Admin',
       path: adminUrl,
-      permission: 'admin.websocket.install',
+      permission: null, // No permission check needed since we're already checking rootAdmin
       openInNewTab: true,
-    },
-  ]
+    })
+  }
 
   return (
     <div className="flex flex-col min-h-0 flex-1">

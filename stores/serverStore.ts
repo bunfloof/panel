@@ -44,6 +44,7 @@ export interface ServerInfo {
     cpu: number // percentage
     disk: number // in MB
   }
+  dockerImage?: string
   // Add other server properties as needed
 }
 
@@ -171,6 +172,7 @@ export const useServerStore = create<ServerState>()(
             },
             allocations: allocations,
             limits: data.attributes.limits,
+            dockerImage: data.attributes.docker_image,
           }
 
           console.log('[DEBUG] Parsed server info:', serverInfo)

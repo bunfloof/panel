@@ -34,7 +34,7 @@ export default function WebSocketStatus() {
       setError('connecting')
       timeoutRef.current = setTimeout(() => {
         setVisible(true)
-      }, 2000)
+      }, 5000)
     } else {
       // Default case - no errors to show
       setError('')

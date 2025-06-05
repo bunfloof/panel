@@ -13,7 +13,12 @@ const processChangelogHtml = (html: string): string => {
     /href="\/linkout\?remoteUrl=([^"]+)"/g,
     (match, encodedUrl) => {
       try {
-        const decodedUrl = decodeURIComponent(encodedUrl)
+        // Decode twice to handle double-encoded URLs
+        let decodedUrl = decodeURIComponent(encodedUrl)
+        // If still encoded, decode again
+        if (decodedUrl.includes('%')) {
+          decodedUrl = decodeURIComponent(decodedUrl)
+        }
         return `href="${decodedUrl}" target="_blank" rel="noopener noreferrer"`
       } catch {
         return match

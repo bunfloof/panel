@@ -2,10 +2,12 @@ import { usePathname } from 'next/navigation'
 import { useMemo } from 'react'
 import { NavItem } from '@/app/components/GlobalSidebar'
 import { useServerStore } from '@/stores/serverStore'
+import { useUserStore } from '@/stores/userStore'
 
 export function useCurrentNavItems(): NavItem[] {
   const pathname = usePathname()
   const { server } = useServerStore()
+  const { data: userData } = useUserStore()
 
   return useMemo(() => {
     // For server pages, show server-specific navigation
@@ -19,7 +21,7 @@ export function useCurrentNavItems(): NavItem[] {
           ? `${window.location.protocol}//${window.location.host}/admin/servers/view/${server?.internalId}`
           : `/admin/servers/view/${server?.internalId}`
 
-      return [
+      const serverNavItems: NavItem[] = [
         {
           name: 'Overview',
           path: `/server/${serverId}`,
@@ -81,13 +83,19 @@ export function useCurrentNavItems(): NavItem[] {
           path: `/server/${serverId}/activity`,
           permission: 'activity.read',
         },
-        {
+      ]
+
+      // Only add Admin item if user is root admin
+      if (userData?.rootAdmin) {
+        serverNavItems.push({
           name: 'Admin',
           path: adminUrl,
-          permission: 'admin.websocket.install',
+          permission: null, // No permission check needed since we're already checking rootAdmin
           openInNewTab: true,
-        },
-      ]
+        })
+      }
+
+      return serverNavItems
     }
 
     // For main pages, show main navigation
@@ -109,5 +117,5 @@ export function useCurrentNavItems(): NavItem[] {
         permission: null,
       },
     ]
-  }, [pathname, server?.internalId])
+  }, [pathname, server?.internalId, userData?.rootAdmin])
 }

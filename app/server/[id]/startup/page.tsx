@@ -62,13 +62,17 @@ export default function StartupPage() {
   }
 
   const canEditDockerImage = data && Object.keys(data.dockerImages).length > 1
+
+  // Get the current docker image from server store, fallback to first available image
+  const currentDockerImage =
+    server?.dockerImage || Object.values(data?.dockerImages || {})[0]
+
   const isCustomImage =
     data &&
+    currentDockerImage &&
     !Object.values(data.dockerImages)
       .map((v) => v.toLowerCase())
-      .includes(
-        data.dockerImages[Object.keys(data.dockerImages)[0]].toLowerCase()
-      )
+      .includes(currentDockerImage.toLowerCase())
 
   return (
     <div className="container mx-auto p-4 space-y-8">
@@ -89,7 +93,7 @@ export default function StartupPage() {
           <div className="space-y-2 max-w-md">
             <Select
               disabled={loading || !canEditDockerImage}
-              defaultValue={Object.values(data.dockerImages)[0]}
+              defaultValue={currentDockerImage}
               onValueChange={handleDockerImageChange}
             >
               <SelectTrigger className="w-full">
@@ -110,8 +114,7 @@ export default function StartupPage() {
         ) : (
           <div className="space-y-2 max-w-md">
             <div className="p-3 border rounded bg-muted/50">
-              {Object.values(data?.dockerImages || {})[0] ||
-                'No image selected'}
+              {currentDockerImage || 'No image selected'}
             </div>
             {isCustomImage && (
               <p className="text-xs text-muted-foreground">
