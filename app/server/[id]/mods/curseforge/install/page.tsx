@@ -435,6 +435,17 @@ export default function InstallModpackPage() {
 
       if (response.success) {
         toast.success('Modpack installation started successfully!')
+
+        // Immediately update server state to show installing
+        const serverStore = useServerStore.getState()
+        if (serverStore.server) {
+          const updatedServer = {
+            ...serverStore.server,
+            isInstalling: true,
+          }
+          serverStore.setServer(updatedServer)
+        }
+
         router.push(`/server/${serverId}`)
       } else {
         setError('Failed to install modpack. Please try again.')

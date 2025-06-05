@@ -87,7 +87,7 @@ interface ServerStatsData {
 }
 
 export default function ServerStatusCard() {
-  const { server, isConnected } = useServerStore()
+  const { server, isConnected, status } = useServerStore()
   const { addListener, removeListener } = useWebSocketStore()
   // State for server stats
   const [stats, setStats] = useState({
@@ -126,8 +126,6 @@ export default function ServerStatusCard() {
           networkTx: values.network?.tx_bytes || 0,
           uptime: values.uptime || 0,
         })
-
-        // Mark that we've received data
       } catch (error) {
         console.error('Error processing stats data:', error)
       }
@@ -152,7 +150,11 @@ export default function ServerStatusCard() {
 
   // Get state color and style based on server state
   const getStateDetails = () => {
-    if (!isConnected) {
+    // Use the server store status as the primary source of truth
+    const currentStatus = status || stats.state
+
+    // Only show "Connecting..." if we don't have a definitive status and are trying to connect
+    if (!status && !isConnected) {
       return {
         dotColor: 'bg-muted-foreground',
         textColor: 'text-muted-foreground',
@@ -160,7 +162,7 @@ export default function ServerStatusCard() {
       }
     }
 
-    switch (stats.state) {
+    switch (currentStatus) {
       case 'running':
         return {
           dotColor: 'bg-green-500',
@@ -184,6 +186,12 @@ export default function ServerStatusCard() {
           dotColor: 'bg-red-500',
           textColor: 'text-red-500',
           label: 'Offline',
+        }
+      case 'restoring_backup':
+        return {
+          dotColor: 'bg-yellow-500',
+          textColor: 'text-yellow-500',
+          label: 'Restoring Backup',
         }
       case 'connecting':
         return {

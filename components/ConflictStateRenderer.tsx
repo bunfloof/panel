@@ -1,9 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react'
 import { ScreenBlock } from '@/components/ui/screen-block'
 import { ServerCog, AlertTriangle, RefreshCcw, RotateCw } from 'lucide-react'
-import {
-  useServerStore,
-} from '@/stores/serverStore'
+import { useServerStore } from '@/stores/serverStore'
 import { Button } from '@/components/ui/button'
 import { useWebSocketStore } from '@/stores/websocketStore'
 
