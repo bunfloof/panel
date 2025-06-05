@@ -1,6 +1,6 @@
 'use client'
 
-import { Loader2, ExternalLink } from 'lucide-react'
+import { Loader2, ExternalLink, AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import useSWR from 'swr'
 import { getMod } from '@/api/v1/curseforge'
@@ -18,7 +18,10 @@ export function ModpackHeader({ projectId }: ModpackHeaderProps) {
   } = useSWR(
     projectId ? ['mod-details', projectId] : null,
     () => getMod(projectId),
-    { revalidateOnFocus: false }
+    {
+      revalidateOnFocus: false,
+      shouldRetryOnError: false, // Don't retry on error to avoid spam
+    }
   )
 
   const mod = modData?.data
@@ -39,8 +42,15 @@ export function ModpackHeader({ projectId }: ModpackHeaderProps) {
   if (modError || !mod) {
     return (
       <div className="p-4 border rounded-lg bg-destructive/10 border-destructive/20">
-        <p className="text-sm text-destructive">
-          Failed to load modpack details. Please check the Project ID.
+        <div className="flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4 text-destructive" />
+          <p className="text-sm text-destructive font-medium">
+            Modpack not found
+          </p>
+        </div>
+        <p className="text-xs text-muted-foreground mt-1">
+          Project ID {projectId} does not exist or is not accessible. Please
+          check the Project ID.
         </p>
       </div>
     )
@@ -90,9 +100,16 @@ export function ModpackHeader({ projectId }: ModpackHeaderProps) {
         {/* Mod logo */}
         <div className="flex-shrink-0">
           <img
-            src={mod.logo.thumbnailUrl || mod.logo.url}
+            src={
+              mod.logo?.thumbnailUrl || mod.logo?.url || '/placeholder-mod.png'
+            }
             alt={`${mod.name} logo`}
             className="w-16 h-16 rounded-lg object-cover"
+            onError={(e) => {
+              // Fallback to a placeholder if image fails to load
+              const target = e.target as HTMLImageElement
+              target.src = '/placeholder-mod.png'
+            }}
           />
         </div>
 

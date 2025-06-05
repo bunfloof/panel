@@ -7,6 +7,7 @@ interface InstallModpackRequest {
   egg_id: number
   dockerImage: string
   environment: Record<string, string>
+  filesToDelete?: string[]
 }
 
 interface ServerLimits {
@@ -58,12 +59,18 @@ export default async function installModpack(
   request: InstallModpackRequest
 ): Promise<InstallModpackResponse> {
   try {
-    const response = await axios.patch(
-      `${draegonConfig.apiBaseUrl}/api/v1/application/editserver`,
-      {
-        ...request,
-        reinstall: true, // Always reinstall when installing a modpack
-      },
+    const requestBody = {
+      server_id: request.server_id,
+      nest_id: request.nest_id,
+      egg_id: request.egg_id,
+      dockerImage: request.dockerImage,
+      environment: request.environment,
+      filesToDelete: request.filesToDelete,
+    }
+
+    const response = await axios.post(
+      `${draegonConfig.apiBaseUrl}/api/v1/modpacks/install`,
+      requestBody,
       {
         headers: {
           Authorization: `Bearer ${token}`,

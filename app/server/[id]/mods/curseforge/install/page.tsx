@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, useSearchParams, useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { ArrowLeft, Loader2 } from 'lucide-react'
@@ -15,11 +15,18 @@ import { useServerStore } from '@/stores/serverStore'
 import getServer from '@/api/v1/application/getServer'
 import getEggDetails from '@/api/v1/application/getEggDetails'
 import installModpack from '@/api/v1/modpacks/installModpack'
-import { getModFile } from '@/api/v1/curseforge'
+import { getModFile, getMod } from '@/api/v1/curseforge'
 import { modpackConfig } from '@/config/modpack'
 import { ModpackHeader } from './components/ModpackHeader'
 import { DockerImageSelector } from './components/DockerImageSelector'
 import { EnvironmentVariables } from './components/EnvironmentVariables'
+import { FileDetailsCard } from './components/FileDetailsCard'
+import { ModpackMode } from './components/ModpackMode'
+import { DeletionOptions, DeletionOption } from './components/DeletionOptions'
+import {
+  MiniFileManager,
+  validateWorldDeletion,
+} from './components/MiniFileManager'
 
 interface EnvironmentVariable {
   id: number
@@ -52,6 +59,15 @@ export default function InstallModpackPage() {
     EnvironmentVariable[]
   >([])
 
+  // New component states
+  const [installMode, setInstallMode] = useState<'install' | 'update' | null>(
+    null
+  )
+  const [deletionOptions, setDeletionOptions] = useState<DeletionOption[]>([])
+  const [selectedFiles, setSelectedFiles] = useState<string[]>([])
+  const [worldFolders, setWorldFolders] = useState<string[]>([])
+  const [worldConfirmation, setWorldConfirmation] = useState('')
+
   // Loading states
   const [loading, setLoading] = useState(true)
   const [installing, setInstalling] = useState(false)
@@ -62,6 +78,10 @@ export default function InstallModpackPage() {
   const [currentServer, setCurrentServer] = useState<any>(null)
   const [eggDetails, setEggDetails] = useState<any>(null)
   const [error, setError] = useState<string | null>(null)
+  const [modpackName, setModpackName] = useState<string>('')
+
+  // Ref to track Java auto-detection to prevent duplicate runs
+  const javaDetectionRef = useRef<string>('')
 
   // Fetch initial server data
   useEffect(() => {
@@ -91,6 +111,26 @@ export default function InstallModpackPage() {
     fetchServerData()
   }, [user?.token, server?.internalId])
 
+  // Fetch modpack name when projectId changes
+  useEffect(() => {
+    const fetchModpackName = async () => {
+      if (!projectId || isNaN(parseInt(projectId))) {
+        setModpackName('')
+        return
+      }
+
+      try {
+        const modData = await getMod(parseInt(projectId))
+        setModpackName(modData.data.name)
+      } catch (error) {
+        console.error('Failed to fetch modpack name:', error)
+        setModpackName('')
+      }
+    }
+
+    fetchModpackName()
+  }, [projectId])
+
   // Fetch egg details when component loads
   useEffect(() => {
     if (!user?.token) return
@@ -103,8 +143,19 @@ export default function InstallModpackPage() {
         const eggDetailsRes = await getEggDetails(user.token!, nestId, eggId)
         setEggDetails(eggDetailsRes.attributes)
 
-        // Set default docker image
-        setSelectedDockerImage(eggDetailsRes.attributes.docker_image)
+        // Set default docker image only if no image is currently selected
+        if (!selectedDockerImage) {
+          console.log(
+            'Setting default docker image:',
+            eggDetailsRes.attributes.docker_image
+          )
+          setSelectedDockerImage(eggDetailsRes.attributes.docker_image)
+        } else {
+          console.log(
+            'Skipping default docker image setting, already have:',
+            selectedDockerImage
+          )
+        }
 
         // Set up environment variables
         if (eggDetailsRes.attributes.relationships?.variables?.data) {
@@ -155,6 +206,30 @@ export default function InstallModpackPage() {
               }
             )
           setEnvironmentVariables(variables)
+
+          // Update projectId and versionId state from the loaded environment variables
+          const projectIdVar = variables.find(
+            (v) => v.env_variable === 'PROJECT_ID'
+          )
+          const versionIdVar = variables.find(
+            (v) => v.env_variable === 'VERSION_ID'
+          )
+
+          if (projectIdVar?.value && projectIdVar.value !== projectId) {
+            console.log(
+              'Setting projectId from environment variable:',
+              projectIdVar.value
+            )
+            setProjectId(projectIdVar.value)
+          }
+
+          if (versionIdVar?.value && versionIdVar.value !== versionId) {
+            console.log(
+              'Setting versionId from environment variable:',
+              versionIdVar.value
+            )
+            setVersionId(versionIdVar.value)
+          }
         }
       } catch (error) {
         console.error('Failed to fetch egg details:', error)
@@ -167,24 +242,41 @@ export default function InstallModpackPage() {
     fetchEggDetails()
   }, [user?.token, currentServer, urlProjectId, urlVersionId])
 
-  // Auto-detect Java version when project_id and version_id are set
+  // Auto-detect Java version when project_id and version_id are set (FIXED: prevent duplicate runs)
   useEffect(() => {
     const autoDetectJavaVersion = async () => {
       if (!projectId || !versionId || versionId === 'latest' || !eggDetails)
         return
 
+      // Create unique key for this detection run
+      const detectionKey = `${projectId}-${versionId}`
+
+      // Skip if we already processed this combination
+      if (javaDetectionRef.current === detectionKey) {
+        return
+      }
+
+      javaDetectionRef.current = detectionKey
+
       try {
         setAutoSettingDockerImage(true)
+        console.log('Auto-detecting Java version for:', {
+          projectId,
+          versionId,
+        })
+
         const modFileRes = await getModFile(
           parseInt(projectId),
           parseInt(versionId)
         )
         const gameVersions = modFileRes.data.gameVersions
+        console.log('Game versions found:', gameVersions)
 
         // Find Minecraft version
         const minecraftVersion = gameVersions.find((version: string) =>
           /^\d+\.\d+(\.\d+)?$/.test(version)
         )
+        console.log('Minecraft version detected:', minecraftVersion)
 
         if (minecraftVersion) {
           const versionParts = minecraftVersion.split('.').map(Number)
@@ -192,25 +284,60 @@ export default function InstallModpackPage() {
           const minor = versionParts[1]
           const patch = versionParts[2] || 0
 
+          console.log('Version parts:', { major, minor, patch })
+
           let targetJavaVersion = 'Java 8'
 
-          // Java version logic
-          if (major > 1 || (major === 1 && minor >= 20)) {
-            if (minor >= 20 && (patch >= 5 || minor > 20)) {
+          // Java version logic - fixed and more explicit
+          if (major > 1) {
+            // Versions like 2.x.x should use Java 21
+            targetJavaVersion = 'Java 21'
+          } else if (major === 1) {
+            if (minor >= 21) {
+              targetJavaVersion = 'Java 21'
+            } else if (minor === 20 && patch >= 5) {
               targetJavaVersion = 'Java 21'
             } else if (minor >= 18) {
               targetJavaVersion = 'Java 17'
+            } else if (minor >= 17) {
+              targetJavaVersion = 'Java 17'
+            }
+            // else stay with Java 8 for 1.16 and below
+          }
+
+          console.log('Target Java version:', targetJavaVersion)
+
+          // Find the corresponding docker image - handle case sensitivity
+          const dockerImages = eggDetails.docker_images
+          console.log('Available docker images:', Object.keys(dockerImages))
+
+          // Try exact match first, then case-insensitive match
+          let targetImage = dockerImages[targetJavaVersion]
+
+          if (!targetImage) {
+            // Try case-insensitive search
+            const imageKey = Object.keys(dockerImages).find(
+              (key) => key.toLowerCase() === targetJavaVersion.toLowerCase()
+            )
+            if (imageKey) {
+              targetImage = dockerImages[imageKey]
+              console.log(
+                `Found case-insensitive match: "${imageKey}" for "${targetJavaVersion}"`
+              )
             }
           }
 
-          // Find the corresponding docker image
-          const dockerImages = eggDetails.docker_images
-          const targetImage = dockerImages[targetJavaVersion]
+          console.log('Target image:', targetImage)
 
           if (targetImage) {
+            console.log('Auto-detection setting docker image to:', targetImage)
             setSelectedDockerImage(targetImage)
             toast.success(
               `Automatically selected ${targetJavaVersion} for Minecraft ${minecraftVersion}`
+            )
+          } else {
+            console.warn(
+              'Target Java version not found in available docker images'
             )
           }
         }
@@ -224,6 +351,15 @@ export default function InstallModpackPage() {
 
     autoDetectJavaVersion()
   }, [projectId, versionId, eggDetails])
+
+  // Auto-select deletion options based on install mode
+  useEffect(() => {
+    if (installMode === 'install') {
+      setDeletionOptions(['everything'])
+    } else if (installMode === 'update') {
+      setDeletionOptions(['keep-configs', 'keep-world'])
+    }
+  }, [installMode])
 
   const updateEnvironmentVariable = (envVariable: string, value: string) => {
     setEnvironmentVariables((prev) =>
@@ -261,6 +397,19 @@ export default function InstallModpackPage() {
       return
     }
 
+    if (!installMode) {
+      toast.error('Please select an installation mode')
+      return
+    }
+
+    // Validate world deletion confirmation
+    if (
+      !validateWorldDeletion(selectedFiles, worldFolders, worldConfirmation)
+    ) {
+      toast.error('Please confirm world folder deletion by typing "I agree"')
+      return
+    }
+
     try {
       setInstalling(true)
       setError(null)
@@ -278,6 +427,8 @@ export default function InstallModpackPage() {
         egg_id: modpackConfig.curseforge.eggId,
         dockerImage: selectedDockerImage,
         environment: envVars,
+        // Only send filesToDelete as requested
+        filesToDelete: selectedFiles.length > 0 ? selectedFiles : undefined,
       }
 
       const response = await installModpack(user.token, request)
@@ -309,17 +460,27 @@ export default function InstallModpackPage() {
   }
 
   const projectIdNum = parseInt(projectId)
+  const versionIdNum = parseInt(versionId)
   const showModpackHeader = projectId && !isNaN(projectIdNum)
+  const showFileDetails =
+    projectId &&
+    versionId &&
+    !isNaN(projectIdNum) &&
+    !isNaN(versionIdNum) &&
+    versionId !== 'latest'
 
   return (
     <div className="container mx-auto p-4 max-w-4xl">
       {/* Header */}
       <div className="mb-6">
-        <Button variant="ghost" size="sm" asChild className="mb-4">
-          <Link href={`/server/${serverId}/mods/curseforge`}>
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Mods
-          </Link>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mb-4"
+          onClick={() => router.back()}
+        >
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Back
         </Button>
 
         <h1 className="text-3xl font-bold mb-2">Install CurseForge Modpack</h1>
@@ -334,10 +495,21 @@ export default function InstallModpackPage() {
         </Alert>
       )}
 
-      {/* Modpack Header */}
+      {/* Modpack Header - Show whenever we have a project ID */}
       {showModpackHeader && (
         <div className="mb-6">
           <ModpackHeader projectId={projectIdNum} />
+        </div>
+      )}
+
+      {/* File Details Card - Show when we have both project and version ID */}
+      {showFileDetails && (
+        <div className="mb-6">
+          <FileDetailsCard
+            projectId={projectIdNum}
+            versionId={versionIdNum}
+            projectName={modpackName}
+          />
         </div>
       )}
 
@@ -379,35 +551,64 @@ export default function InstallModpackPage() {
             </div>
           )}
 
+          {/* NEW: Installation Mode Selection */}
+          <ModpackMode
+            mode={installMode}
+            onModeChange={setInstallMode}
+            disabled={installing}
+          />
+
+          {/* NEW: File Deletion Options - Show only when mode is selected */}
+          {installMode && (
+            <DeletionOptions
+              selectedOptions={deletionOptions}
+              onOptionsChange={setDeletionOptions}
+              disabled={installing}
+            />
+          )}
+
+          {/* NEW: Mini File Manager - Show only when mode is selected */}
+          {installMode && (
+            <MiniFileManager
+              selectedFiles={selectedFiles}
+              onFilesChange={setSelectedFiles}
+              deletionOptions={deletionOptions}
+              disabled={installing}
+              onWorldFoldersChange={setWorldFolders}
+              onWorldConfirmationChange={setWorldConfirmation}
+              worldConfirmation={worldConfirmation}
+            />
+          )}
+
           {/* Install Button */}
-          <div className="flex gap-3 pt-4">
+          <div className="flex gap-3 pt-4 justify-end">
+            <Button variant="outline" size="lg" asChild>
+              <Link href={`/server/${serverId}/mods/curseforge`}>Cancel</Link>
+            </Button>
             <Button
               onClick={handleInstallModpack}
-              disabled={installing}
+              disabled={
+                installing ||
+                !installMode ||
+                !validateWorldDeletion(
+                  selectedFiles,
+                  worldFolders,
+                  worldConfirmation
+                )
+              }
               size="lg"
             >
               {installing ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Installing Modpack...
+                  {installMode === 'update' ? 'Updating' : 'Installing'}{' '}
+                  Modpack...
                 </>
               ) : (
-                'Install Modpack'
+                `${installMode === 'update' ? 'Update' : 'Install'} Modpack`
               )}
             </Button>
-            <Button variant="outline" size="lg" asChild>
-              <Link href={`/server/${serverId}/mods/curseforge`}>Cancel</Link>
-            </Button>
           </div>
-
-          {/* Warning */}
-          <Alert>
-            <AlertDescription>
-              <strong>Warning:</strong> Installing a modpack will reinstall your
-              server and replace all existing files. Make sure to backup any
-              important data before proceeding.
-            </AlertDescription>
-          </Alert>
         </div>
       )}
     </div>

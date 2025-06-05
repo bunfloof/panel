@@ -30,7 +30,7 @@ export function useCurrentNavItems(): NavItem[] {
         },
         {
           name: 'Mods',
-          path: `/server/${serverId}/mods`,
+          path: `/server/${serverId}/mods/curseforge`,
           permission: 'file.read',
         },
         {

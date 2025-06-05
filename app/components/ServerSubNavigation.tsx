@@ -31,7 +31,7 @@ export default function ServerSubNavigation({
     },
     {
       name: 'Mods',
-      path: `/server/${serverId}/mods`,
+      path: `/server/${serverId}/mods/curseforge`,
       permission: 'file.read',
     },
     {

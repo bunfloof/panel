@@ -26,9 +26,12 @@ import {
   ChevronDown,
   Monitor,
   Server,
+  AlertTriangle,
+  HardDriveDownload,
 } from 'lucide-react'
 import type { ModFile, ModDetails, FileReleaseType } from '@/api/v1/curseforge'
 import SaveFileModal from './SaveFileModal'
+import { useServerStore } from '@/stores/serverStore'
 
 interface FileDetailsCardProps {
   file: ModFile | null
@@ -97,6 +100,7 @@ export default function FileDetailsCard({
 }: FileDetailsCardProps) {
   const [showSaveModal, setShowSaveModal] = useState(false)
   const [dropdownOpen, setDropdownOpen] = useState(false)
+  const { server } = useServerStore()
 
   // If file is null (still loading), show loading state
   if (!file) {
@@ -338,12 +342,28 @@ export default function FileDetailsCard({
         </div>
       </section>
 
-      {/* Download Button Section */}
+      {/* Warning Section for non-server packs */}
+      {file && !file.isServerPack && (
+        <div className="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-yellow-600 mt-0.5 flex-shrink-0" />
+          <div className="text-sm text-yellow-800">
+            <p className="font-medium mb-1">Not a Server Pack</p>
+            <p>
+              This file is not marked as a server pack. It may not contain the
+              necessary server files and could cause installation issues. If a
+              server pack exists for this modpack, you should install the server
+              pack instead.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Download and Install Button Section */}
       {file && (
-        <div className="flex justify-end mt-6 pt-4 border-t">
+        <div className="flex justify-end gap-3 mt-6 pt-4 border-t">
           <DropdownMenu open={dropdownOpen} onOpenChange={setDropdownOpen}>
             <DropdownMenuTrigger asChild>
-              <Button className="flex items-center gap-2">
+              <Button variant="outline" className="flex items-center gap-2">
                 <Download className="w-4 h-4" />
                 Download
                 <ChevronDown className="w-4 h-4" />
@@ -366,6 +386,14 @@ export default function FileDetailsCard({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <Link
+            href={`/server/${server?.id}/mods/curseforge/install?project_id=${file.modId}&version_id=${file.id}`}
+          >
+            <Button className="flex items-center gap-2">
+              <HardDriveDownload className="w-4 h-4" />
+              Install
+            </Button>
+          </Link>
         </div>
       )}
 

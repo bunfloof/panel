@@ -5,6 +5,7 @@ import ConsoleClient from './components/ConsoleClient'
 import ServerStats from './components/ServerStats'
 import PowerControls from './components/PowerControls'
 import ServerStatusCard from './components/ServerStatusCard'
+import EulaModal from './components/EulaModal'
 import { useConsoleStore } from '@/stores/consoleStore'
 import { useServerStore } from '@/stores/serverStore'
 
@@ -52,6 +53,9 @@ export default function ConsolePage() {
           <ServerStats />
         </div>
       </div>
+
+      {/* EULA Modal */}
+      <EulaModal />
     </div>
   )
 }

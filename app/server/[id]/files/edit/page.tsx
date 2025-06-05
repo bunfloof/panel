@@ -89,6 +89,9 @@ export default function FileEditPage() {
       // Save the file content
       await saveFileContents(serverId, saveFilePath, currentContent)
 
+      // Update the content state with the saved content
+      setContent(currentContent)
+
       if (name) {
         // If we saved with a new name, redirect to edit that file
         router.push(
@@ -127,7 +130,7 @@ export default function FileEditPage() {
         {filePath && filePath.endsWith('.pteroignore') && (
           <div className="mb-4 p-4 border-l-4 border-blue-500 bg-blue-50 rounded">
             <p className="text-sm text-gray-700">
-              You’re editing a{' '}
+              You're editing a{' '}
               <code className="bg-gray-100 px-1 py-0.5 rounded">
                 .pteroignore
               </code>{' '}
