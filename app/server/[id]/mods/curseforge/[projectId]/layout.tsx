@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 'use client'
 
 import { useParams, usePathname } from 'next/navigation'
@@ -59,7 +60,7 @@ export default function ModProjectLayout({
         <div className="text-center">
           <h1 className="text-2xl font-bold mb-2">Mod Not Found</h1>
           <p className="text-muted-foreground mb-4">
-            The mod you're looking for doesn't exist or has been removed.
+            The mod you’re looking for doesn’t exist or has been removed.
           </p>
           <Button asChild>
             <Link href={`/server/${serverId}/mods/curseforge`}>
@@ -75,7 +76,9 @@ export default function ModProjectLayout({
   // Get unique game versions and mod loaders
   const gameVersions = Array.from<string>(
     new Set<string>(
-      mod?.latestFilesIndexes?.map((file: any) => file.gameVersion) || []
+      mod?.latestFilesIndexes?.map(
+        (file: { gameVersion: string }) => file.gameVersion
+      ) || []
     )
   ).slice(0, 10)
 
@@ -94,7 +97,7 @@ export default function ModProjectLayout({
 
   const modLoaders = Array.from<string>(
     new Set<string>(
-      (mod?.latestFilesIndexes || []).map((file: any) =>
+      (mod?.latestFilesIndexes || []).map((file: { modLoader: number }) =>
         getModLoaderName(file.modLoader)
       )
     )
@@ -156,9 +159,21 @@ export default function ModProjectLayout({
             {/* Mod logo */}
             <div className="flex-shrink-0">
               <img
-                src={mod.logo.thumbnailUrl || mod.logo.url}
+                src={mod.logo?.thumbnailUrl || mod.logo?.url || '/images/mod-placeholder.png'}
                 alt={`${mod.name} logo`}
-                className="w-32 h-32 rounded-lg object-cover"
+                className="w-32 h-32 rounded-lg object-cover bg-muted"
+                onError={(e) => {
+                  // Fallback to a simple colored background if image fails to load
+                  const target = e.target as HTMLImageElement;
+                  target.style.display = 'none';
+                  target.parentElement!.innerHTML = `
+                    <div class="w-32 h-32 rounded-lg bg-muted flex items-center justify-center">
+                      <span class="text-4xl font-bold text-muted-foreground">
+                        ${mod.name.charAt(0).toUpperCase()}
+                      </span>
+                    </div>
+                  `;
+                }}
               />
             </div>
 
@@ -168,19 +183,24 @@ export default function ModProjectLayout({
               <ul className="flex flex-wrap items-center gap-2 text-md text-muted-foreground mb-4">
                 <li className="flex items-center">
                   <span className="mr-1">by</span>
-                  {mod.authors.map((author: any, index: number) => (
-                    <span key={author.id}>
-                      <a
-                        href={author.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-foreground hover:underline font-medium"
-                      >
-                        {author.name}
-                      </a>
-                      {index < mod.authors.length - 1 && ', '}
-                    </span>
-                  ))}
+                  {mod.authors.map(
+                    (
+                      author: { id: number; name: string; url: string },
+                      index: number
+                    ) => (
+                      <span key={author.id}>
+                        <a
+                          href={author.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-foreground hover:underline font-medium"
+                        >
+                          {author.name}
+                        </a>
+                        {index < mod.authors.length - 1 && ', '}
+                      </span>
+                    )
+                  )}
                 </li>
                 <li className="text-muted-foreground/50">|</li>
                 <li>

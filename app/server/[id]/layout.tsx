@@ -5,6 +5,7 @@ import ServerSubNavigation from '../../components/ServerSubNavigation'
 import { ConflictStateRenderer } from '@/components/ConflictStateRenderer'
 import { Spinner } from '@/components/ui/spinner'
 import { useServerStateManager } from './ServerStateManager'
+import WebSocketStatus from '@/components/WebSocketStatus'
 
 // Loading component to show while fetching server data
 function ServerLoading() {
@@ -29,6 +30,9 @@ export default function ServerLayout({ children }: ServerLayoutProps) {
 
   return (
     <ServerSubNavigation serverId={server?.id || ''}>
+      {/* WebSocket status banner - shows at top when there are connection issues */}
+      <WebSocketStatus />
+
       {/* Show conflict state renderer for issues like suspended server or transferring */}
       {inConflictState && <ConflictStateRenderer />}
 

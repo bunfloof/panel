@@ -1,7 +1,7 @@
 // components/WebSocketStatus.tsx
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useWebSocketStore } from '@/stores/websocketStore'
 import { useServerStore } from '@/stores/serverStore'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -11,6 +11,7 @@ export default function WebSocketStatus() {
   const { server } = useServerStore()
   const [error, setError] = useState<'connecting' | string>('')
   const [visible, setVisible] = useState(false)
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
 
   // Update error state based on connection state and any websocket errors
   useEffect(() => {
@@ -18,18 +19,39 @@ export default function WebSocketStatus() {
       // Clear errors when connected
       setError('')
       setVisible(false)
+      // Clear any pending timeout
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current)
+        timeoutRef.current = null
+      }
     } else if (wsError) {
       // Set the error message if there's a WebSocket error
       setError(wsError)
       setVisible(true)
     } else if (server && !connected) {
       // Set to connecting state if we have a server but no connection
+      // But wait 2 seconds before showing to avoid showing on page refresh
       setError('connecting')
-      setVisible(true)
+      timeoutRef.current = setTimeout(() => {
+        setVisible(true)
+      }, 2000)
     } else {
       // Default case - no errors to show
       setError('')
       setVisible(false)
+      // Clear any pending timeout
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current)
+        timeoutRef.current = null
+      }
+    }
+
+    // Cleanup timeout on unmount or dependency change
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current)
+        timeoutRef.current = null
+      }
     }
   }, [connected, wsError, server])
 

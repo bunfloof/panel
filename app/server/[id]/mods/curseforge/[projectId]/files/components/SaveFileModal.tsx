@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { useServerStore } from '@/stores/serverStore'
 import { Button } from '@/components/ui/button'
 import {
@@ -55,7 +55,38 @@ export default function SaveFileModal({
   const { server } = useServerStore()
   const serverId = server?.uuid as string
 
-  // Load current directory content when modal opens
+  // Function to load directory contents
+  const loadDirectoryContents = useCallback(
+    async (path: string) => {
+      try {
+        setIsLoading(true)
+        const contents = await loadDirectory(serverId, path)
+
+        // Filter to only show directories
+        const dirContents = contents.filter((item) => !item.isFile)
+
+        // Update directory tree map
+        setDirectoryTree((prev) => new Map(prev).set(path, dirContents))
+
+        if (path === '/') {
+          setDirectories(dirContents)
+        }
+      } catch (error) {
+        console.error('Failed to load directory contents:', error)
+        // Don't show error message for 500 errors (empty directories are expected to return 500)
+        setDirectoryTree((prev) => new Map(prev).set(path, []))
+
+        if (path === '/') {
+          setDirectories([])
+        }
+      } finally {
+        setIsLoading(false)
+      }
+    },
+    [serverId]
+  )
+
+  // Initial load effect
   useEffect(() => {
     if (open) {
       setCurrentPath('/')
@@ -65,35 +96,7 @@ export default function SaveFileModal({
       setError(null)
       loadDirectoryContents('/')
     }
-  }, [open])
-
-  // Function to load directory contents
-  const loadDirectoryContents = async (path: string) => {
-    try {
-      setIsLoading(true)
-      const contents = await loadDirectory(serverId, path)
-
-      // Filter to only show directories
-      const dirContents = contents.filter((item) => !item.isFile)
-
-      // Update directory tree map
-      setDirectoryTree((prev) => new Map(prev).set(path, dirContents))
-
-      if (path === '/') {
-        setDirectories(dirContents)
-      }
-    } catch (error) {
-      console.error('Failed to load directory contents:', error)
-      // Don't show error message for 500 errors (empty directories are expected to return 500)
-      setDirectoryTree((prev) => new Map(prev).set(path, []))
-
-      if (path === '/') {
-        setDirectories([])
-      }
-    } finally {
-      setIsLoading(false)
-    }
-  }
+  }, [open, loadDirectoryContents])
 
   // Toggle directory expansion
   const toggleDirectory = async (path: string, e: React.MouseEvent) => {

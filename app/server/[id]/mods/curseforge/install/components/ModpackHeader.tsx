@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 'use client'
 
 import { Loader2, ExternalLink, AlertTriangle } from 'lucide-react'
@@ -119,19 +120,24 @@ export function ModpackHeader({ projectId }: ModpackHeaderProps) {
           <ul className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground mb-2">
             <li className="flex items-center">
               <span className="mr-1">by</span>
-              {mod.authors.map((author: any, index: number) => (
-                <span key={author.id}>
-                  <a
-                    href={author.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-foreground hover:underline font-medium"
-                  >
-                    {author.name}
-                  </a>
-                  {index < mod.authors.length - 1 && ', '}
-                </span>
-              ))}
+              {mod.authors.map(
+                (
+                  author: { id: number; name: string; url: string },
+                  index: number
+                ) => (
+                  <span key={author.id}>
+                    <a
+                      href={author.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-foreground hover:underline font-medium"
+                    >
+                      {author.name}
+                    </a>
+                    {index < mod.authors.length - 1 && ', '}
+                  </span>
+                )
+              )}
             </li>
             <li className="text-muted-foreground/50">|</li>
             <li>

@@ -9,7 +9,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Label } from '@/components/ui/label'
-import type { ModLoaderType } from '@/api/v1/curseforge'
 
 interface FilesFiltersProps {
   gameVersions: string[]

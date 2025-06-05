@@ -13,6 +13,7 @@ export interface NavItem {
   path: string
   exact?: boolean
   permission?: string | null
+  openInNewTab?: boolean
 }
 
 interface SubNavigationProps {
@@ -154,6 +155,8 @@ export default function SubNavigation({
                   key={item.path}
                   href={item.path}
                   data-path={item.path}
+                  target={item.openInNewTab ? '_blank' : undefined}
+                  rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
                   className={`relative flex-shrink-0 inline-flex items-center py-3 px-3 no-underline whitespace-nowrap group ${
                     item.exact
                       ? pathname.endsWith(item.path)

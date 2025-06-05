@@ -43,7 +43,6 @@ export default function SearchTags({
   onClearGameVersion,
   onClearCategory,
   onClearSearch,
-  onClearAll,
   getBrowseByName,
 }: SearchTagsProps) {
   const hasAnyFilters =

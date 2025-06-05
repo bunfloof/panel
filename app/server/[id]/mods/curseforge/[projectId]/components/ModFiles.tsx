@@ -100,7 +100,6 @@ export default function ModFiles() {
   // Fetch server pack file if viewing a client pack
   const {
     data: serverPackData,
-    error: serverPackError,
     isLoading: serverPackLoading,
   } = useSWR(
     projectId &&
@@ -140,7 +139,6 @@ export default function ModFiles() {
   const mod = modData?.data
   const file = fileData?.data
   const changelog = changelogData?.data
-  const allFiles = filesData?.data || []
   const serverPack = serverPackData?.data
   const serverPackChangelog = serverPackChangelogData?.data
 
@@ -246,7 +244,7 @@ export default function ModFiles() {
           <div className="space-y-4">
             <h3 className="text-lg font-semibold">File Not Found</h3>
             <p className="text-muted-foreground">
-              The file you're looking for doesn't exist or has been removed.
+              The file you’re looking for doesn’t exist or has been removed.
             </p>
             <Button asChild>
               <Link

@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react'
 interface ModDescriptionProps {
   description?: string
   isLoading: boolean
-  error?: any
+  error?: unknown
 }
 
 // Process description HTML to fix linkout URLs and make content mobile-responsive
@@ -22,7 +22,7 @@ const processDescriptionHtml = (html: string): string => {
           decodedUrl = decodeURIComponent(decodedUrl)
         }
         return `href="${decodedUrl}" target="_blank" rel="noopener noreferrer"`
-      } catch (error) {
+      } catch {
         return match
       }
     }

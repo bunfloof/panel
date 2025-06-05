@@ -1,6 +1,7 @@
 'use client'
 
 import SubNavigation, { NavItem } from './SubNavigation'
+import { useServerStore } from '@/stores/serverStore'
 
 interface ServerSubNavigationProps {
   serverId: string
@@ -11,6 +12,14 @@ export default function ServerSubNavigation({
   serverId,
   children,
 }: ServerSubNavigationProps) {
+  const { server } = useServerStore()
+
+  // Construct the admin URL to bypass basePath
+  const adminUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.protocol}//${window.location.host}/admin/servers/view/${server?.internalId}`
+      : `/admin/servers/view/${server?.internalId}`
+
   // Define server navigation items with their required permissions
   const serverNavItems: NavItem[] = [
     {
@@ -73,6 +82,12 @@ export default function ServerSubNavigation({
       name: 'Activity',
       path: `/server/${serverId}/activity`,
       permission: 'activity.read',
+    },
+    {
+      name: 'Admin',
+      path: adminUrl,
+      permission: 'admin.websocket.install',
+      openInNewTab: true,
     },
   ]
 

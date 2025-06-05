@@ -99,7 +99,7 @@ export function SubuserSelector({
           typeof err.response === 'object' &&
           'status' in err.response
         ) {
-          const status = (err.response as any).status
+          const status = (err.response as { status: number }).status
           console.log('Subuser fetch error status:', status)
 
           if (status === 403) {

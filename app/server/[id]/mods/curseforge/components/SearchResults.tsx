@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 import React from 'react'
 import Link from 'next/link'
 import {
@@ -25,7 +26,7 @@ import { useParams } from 'next/navigation'
 interface SearchResultsProps {
   results?: SearchModsResponse
   loading: boolean
-  error: any
+  error: unknown
   sortField: ModsSearchSortField
   sortOrder: SortOrder
   currentPage: number
@@ -138,7 +139,7 @@ const getCategoryDisplayName = (websiteUrl: string): string => {
       const category = pathParts[2]
       return classMap[category] || 'Mods' // fallback to 'Mods' if category not found
     }
-  } catch (error) {
+  } catch {
     // If URL parsing fails, fallback to 'Mods'
   }
 
@@ -242,10 +243,26 @@ function ModCard({ mod }: { mod: Mod }) {
         {/* Mod logo - smaller and more compact */}
         <div className="flex-shrink-0">
           <img
-            src={mod.logo.thumbnailUrl || mod.logo.url}
+            src={
+              mod.logo?.thumbnailUrl ||
+              mod.logo?.url ||
+              '/images/mod-placeholder.png'
+            }
             alt={`${mod.name} logo`}
-            className="w-16 h-16 rounded object-cover"
+            className="w-16 h-16 rounded object-cover bg-muted"
             loading="lazy"
+            onError={(e) => {
+              // Fallback to a simple colored background if image fails to load
+              const target = e.target as HTMLImageElement
+              target.style.display = 'none'
+              target.parentElement!.innerHTML = `
+                <div class="w-16 h-16 rounded bg-muted flex items-center justify-center">
+                  <span class="text-2xl font-bold text-muted-foreground">
+                    ${mod.name.charAt(0).toUpperCase()}
+                  </span>
+                </div>
+              `
+            }}
           />
         </div>
 
@@ -276,7 +293,7 @@ function ModCard({ mod }: { mod: Mod }) {
                   </span>
                 ))
                 .reduce(
-                  (prev: React.ReactNode[], curr: React.ReactNode, i: number) =>
+                  (prev: React.ReactNode[], curr: React.ReactNode) =>
                     prev.length === 0 ? [curr] : [...prev, ', ', curr],
                   []
                 )}
@@ -437,7 +454,8 @@ export default function SearchResults({
       ) : error ? (
         <div className="text-center py-12">
           <p className="text-destructive">
-            Error loading results: {error.message}
+            Error loading results:{' '}
+            {error instanceof Error ? error.message : 'Unknown error'}
           </p>
         </div>
       ) : !results || results.data.length === 0 ? (

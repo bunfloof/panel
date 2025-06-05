@@ -1,17 +1,14 @@
-import React from 'react'
 import type { ModFile } from '@/api/v1/curseforge'
 import FilesTable from './FilesTable'
 
 interface AdditionalFilesProps {
   files: ModFile[]
-  currentFileId: number
   isLoading: boolean
-  error?: any
+  error?: unknown
 }
 
 export default function AdditionalFiles({
   files,
-  currentFileId,
   isLoading,
   error,
 }: AdditionalFilesProps) {
@@ -21,7 +18,8 @@ export default function AdditionalFiles({
         <div className="text-center">
           <h3 className="text-lg font-semibold mb-2">Unable to Load Files</h3>
           <p className="text-muted-foreground">
-            Failed to load additional files: {error.message}
+            Failed to load additional files:{' '}
+            {error instanceof Error ? error.message : 'Unknown error'}
           </p>
         </div>
       </div>

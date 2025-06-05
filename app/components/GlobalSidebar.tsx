@@ -26,6 +26,7 @@ export interface NavItem {
   path: string
   exact?: boolean
   permission?: string | null
+  openInNewTab?: boolean
 }
 
 interface GlobalSidebarProps {
@@ -144,6 +145,8 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
             <Link
               key={item.path}
               href={item.path}
+              target={item.openInNewTab ? '_blank' : undefined}
+              rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
               className={`py-2 px-4 rounded-md transition-colors duration-150 ${
                 isActive(item)
                   ? 'bg-gray-200 text-gray-900 font-medium'

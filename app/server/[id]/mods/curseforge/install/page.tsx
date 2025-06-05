@@ -6,8 +6,6 @@ import { toast } from 'sonner'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/spinner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { useUserStore } from '@/stores/userStore'
@@ -75,8 +73,15 @@ export default function InstallModpackPage() {
   const [autoSettingDockerImage, setAutoSettingDockerImage] = useState(false)
 
   // Data
-  const [currentServer, setCurrentServer] = useState<any>(null)
-  const [eggDetails, setEggDetails] = useState<any>(null)
+  const [currentServer, setCurrentServer] = useState<{
+    nest: number
+    egg: number
+    container: { environment?: Record<string, string> }
+  } | null>(null)
+  const [eggDetails, setEggDetails] = useState<{
+    docker_image: string
+    docker_images: Record<string, string>
+  } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [modpackName, setModpackName] = useState<string>('')
 
@@ -161,7 +166,17 @@ export default function InstallModpackPage() {
         if (eggDetailsRes.attributes.relationships?.variables?.data) {
           const variables =
             eggDetailsRes.attributes.relationships.variables.data.map(
-              (variable: any) => {
+              (variable: {
+                attributes: {
+                  id: number
+                  env_variable: string
+                  name: string
+                  description: string
+                  default_value: string
+                  user_editable: boolean
+                  rules: string
+                }
+              }) => {
                 let value = variable.attributes.default_value
 
                 // If server is already on CurseForge egg, prefill with current values
@@ -240,7 +255,15 @@ export default function InstallModpackPage() {
     }
 
     fetchEggDetails()
-  }, [user?.token, currentServer, urlProjectId, urlVersionId])
+  }, [
+    user?.token,
+    currentServer,
+    urlProjectId,
+    urlVersionId,
+    selectedDockerImage,
+    projectId,
+    versionId,
+  ])
 
   // Auto-detect Java version when project_id and version_id are set (FIXED: prevent duplicate runs)
   useEffect(() => {
@@ -249,10 +272,18 @@ export default function InstallModpackPage() {
         return
 
       // Create unique key for this detection run
-      const detectionKey = `${projectId}-${versionId}`
+      const detectionKey = `${projectId}-${versionId}-${
+        selectedDockerImage || 'none'
+      }`
 
       // Skip if we already processed this combination
       if (javaDetectionRef.current === detectionKey) {
+        return
+      }
+
+      // Only auto-detect if no docker image is selected yet
+      if (selectedDockerImage) {
+        javaDetectionRef.current = detectionKey
         return
       }
 
@@ -350,7 +381,7 @@ export default function InstallModpackPage() {
     }
 
     autoDetectJavaVersion()
-  }, [projectId, versionId, eggDetails])
+  }, [projectId, versionId, eggDetails, selectedDockerImage])
 
   // Auto-select deletion options based on install mode
   useEffect(() => {
@@ -450,9 +481,10 @@ export default function InstallModpackPage() {
       } else {
         setError('Failed to install modpack. Please try again.')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Failed to install modpack:', error)
-      const errorMessage = error?.message || 'Failed to install modpack'
+      const errorMessage =
+        error instanceof Error ? error.message : 'Failed to install modpack'
       setError(errorMessage)
       toast.error(errorMessage)
     } finally {

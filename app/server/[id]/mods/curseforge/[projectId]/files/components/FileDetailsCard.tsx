@@ -1,7 +1,6 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
-import { Spinner } from '@/components/ui/spinner'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Tooltip,
@@ -21,8 +20,6 @@ import {
   Calendar,
   HardDrive,
   Gamepad2,
-  FileText,
-  Loader2,
   ChevronDown,
   Monitor,
   Server,
@@ -40,7 +37,7 @@ interface FileDetailsCardProps {
   showServerPackLoader?: boolean
   changelog?: string
   changelogLoading?: boolean
-  changelogError?: any
+  changelogError?: unknown
 }
 
 // Format file size
@@ -94,9 +91,6 @@ export default function FileDetailsCard({
   mod,
   isServerPackLoading,
   showServerPackLoader,
-  changelog,
-  changelogLoading,
-  changelogError,
 }: FileDetailsCardProps) {
   const [showSaveModal, setShowSaveModal] = useState(false)
   const [dropdownOpen, setDropdownOpen] = useState(false)

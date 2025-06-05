@@ -3,8 +3,15 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import React from 'react'
 
+interface ModData {
+  id: number
+  dateCreated?: string
+  dateModified?: string
+  categories?: Array<{ id: number; name: string }>
+}
+
 interface AboutProjectCardProps {
-  mod: any
+  mod: ModData
   gameVersions: string[]
   modLoaders: string[]
 }
@@ -80,7 +87,7 @@ export default function AboutProjectCard({
         <div>
           <h4 className="font-medium mb-2">Categories</h4>
           <div className="flex flex-wrap gap-1">
-            {mod.categories?.map((category: any) => (
+            {mod.categories?.map((category: { id: number; name: string }) => (
               <Badge key={category.id} variant="outline" className="text-xs">
                 {category.name}
               </Badge>

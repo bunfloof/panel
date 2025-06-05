@@ -74,7 +74,7 @@ export default function EulaModal() {
       try {
         eulaContent = await getFileContents(uuid, 'eula.txt')
         console.log('[DEBUG] Read existing eula.txt content')
-      } catch (error) {
+      } catch {
         console.log('[DEBUG] eula.txt file not found, will create new one')
         // If file doesn't exist, create default content
         eulaContent = `#By changing the setting below to TRUE you are indicating your agreement to our EULA (https://aka.ms/MinecraftEULA).
@@ -111,9 +111,13 @@ eula=false`
       })
 
       setVisible(false)
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('[DEBUG] Failed to accept EULA:', error)
-      setError(error?.message || 'Failed to accept EULA. Please try again.')
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to accept EULA. Please try again.'
+      )
     } finally {
       setLoading(false)
     }
@@ -144,8 +148,7 @@ eula=false`
 
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            By pressing "I Accept" below you are indicating your agreement to
-            the{' '}
+            By pressing I Accept below you are indicating your agreement to the{' '}
             <a
               target="_blank"
               rel="noreferrer noopener"

@@ -127,7 +127,8 @@ export function MiniFileManager({
           }
         } catch (propertiesError) {
           console.log(
-            'Could not read server.properties, using default world detection'
+            'Could not read server.properties, using default world detection',
+            propertiesError
           )
         }
 
@@ -136,7 +137,7 @@ export function MiniFileManager({
         if (onWorldFoldersChange) {
           onWorldFoldersChange(detectedWorldFolders)
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error('Failed to load files:', err)
         setError('Failed to load files')
       } finally {
@@ -213,7 +214,7 @@ export function MiniFileManager({
     ) {
       onFilesChange(newSelectedFiles)
     }
-  }, [deletionOptions, files, worldFolders]) // Added worldFolders as dependency
+  }, [deletionOptions, files, worldFolders, onFilesChange, selectedFiles])
 
   const toggleFile = (fileName: string) => {
     if (disabled) return
@@ -375,7 +376,7 @@ export function MiniFileManager({
             </div>
             <div>
               <label className="block text-sm font-medium text-orange-800 mb-1">
-                Type "I agree" to confirm world deletion:
+                Type “I agree” to confirm world deletion:
               </label>
               <Input
                 type="text"
@@ -391,7 +392,7 @@ export function MiniFileManager({
               />
               {currentWorldConfirmation && !isWorldConfirmationValid && (
                 <p className="text-red-600 text-xs mt-1">
-                  Please type exactly "I agree" to confirm
+                  Please type exactly “I agree” to confirm
                 </p>
               )}
             </div>

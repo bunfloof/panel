@@ -124,10 +124,9 @@ export function FileDetailsCard({
     ) || 'Unknown'
 
   // Determine display name based on whether it's a server pack
-  const displayName =
-    file.isServerPack && file.parentProjectFileId
-      ? `${file.displayName} (${projectName || 'Modpack'} Server Pack)`
-      : file.displayName
+  const displayName = file.isServerPack
+    ? `${file.displayName} (${projectName || 'Modpack'} Server Pack)`
+    : file.displayName
 
   return (
     <div className="space-y-3">

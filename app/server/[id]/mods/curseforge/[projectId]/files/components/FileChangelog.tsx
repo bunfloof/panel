@@ -4,7 +4,7 @@ import { Loader2 } from 'lucide-react'
 interface FileChangelogProps {
   changelog?: string
   isLoading: boolean
-  error?: any
+  error?: unknown
 }
 
 // Process changelog HTML to fix linkout URLs (same as description processing)
@@ -15,7 +15,7 @@ const processChangelogHtml = (html: string): string => {
       try {
         const decodedUrl = decodeURIComponent(encodedUrl)
         return `href="${decodedUrl}" target="_blank" rel="noopener noreferrer"`
-      } catch (error) {
+      } catch {
         return match
       }
     }

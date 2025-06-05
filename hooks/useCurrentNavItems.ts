@@ -1,15 +1,23 @@
 import { usePathname } from 'next/navigation'
 import { useMemo } from 'react'
 import { NavItem } from '@/app/components/GlobalSidebar'
+import { useServerStore } from '@/stores/serverStore'
 
 export function useCurrentNavItems(): NavItem[] {
   const pathname = usePathname()
+  const { server } = useServerStore()
 
   return useMemo(() => {
     // For server pages, show server-specific navigation
     if (pathname.startsWith('/server/')) {
       const serverIdMatch = pathname.match(/\/server\/([^/]+)/)
       const serverId = serverIdMatch ? serverIdMatch[1] : ''
+
+      // Construct the admin URL to bypass basePath
+      const adminUrl =
+        typeof window !== 'undefined'
+          ? `${window.location.protocol}//${window.location.host}/admin/servers/view/${server?.internalId}`
+          : `/admin/servers/view/${server?.internalId}`
 
       return [
         {
@@ -73,6 +81,12 @@ export function useCurrentNavItems(): NavItem[] {
           path: `/server/${serverId}/activity`,
           permission: 'activity.read',
         },
+        {
+          name: 'Admin',
+          path: adminUrl,
+          permission: 'admin.websocket.install',
+          openInNewTab: true,
+        },
       ]
     }
 
@@ -95,5 +109,5 @@ export function useCurrentNavItems(): NavItem[] {
         permission: null,
       },
     ]
-  }, [pathname])
+  }, [pathname, server?.internalId])
 }

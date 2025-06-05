@@ -68,7 +68,7 @@ export function DeletionOptions({
     } else {
       // For keep-configs and keep-world options
       // Remove "everything" and "libraries-mods-only" first if they exist
-      let newOptions = selectedOptions.filter(
+      const newOptions = selectedOptions.filter(
         (opt) => opt !== 'everything' && opt !== 'libraries-mods-only'
       )
 
