@@ -30,11 +30,11 @@ export default function WebSocketStatus() {
       setVisible(true)
     } else if (server && !connected) {
       // Set to connecting state if we have a server but no connection
-      // But wait 2 seconds before showing to avoid showing on page refresh
+      // But wait 8 seconds before showing to avoid showing on page refresh
       setError('connecting')
       timeoutRef.current = setTimeout(() => {
         setVisible(true)
-      }, 5000)
+      }, 8000)
     } else {
       // Default case - no errors to show
       setError('')

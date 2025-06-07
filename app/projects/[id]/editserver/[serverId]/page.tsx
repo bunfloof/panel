@@ -406,12 +406,28 @@ export default function EditServerPage() {
       ) {
         request.nest_id = selectedNestId
         request.egg_id = selectedEggId
+      }
 
-        if (
-          selectedDockerImage &&
-          selectedDockerImage !== selectedEggDetails?.docker_image
-        ) {
-          request.dockerImage = selectedDockerImage
+      // Check for Docker image changes independently
+      if (
+        selectedDockerImage &&
+        selectedDockerImage !== originalValues.dockerImage
+      ) {
+        request.dockerImage = selectedDockerImage
+        // API requires nest_id and egg_id when sending docker image
+        // request.nest_id = selectedNestId || originalValues.nest
+        // request.egg_id = selectedEggId || originalValues.egg
+
+        // Send all current environment variables when Docker image changes
+        if (environmentVariables.length > 0) {
+          const allEnvVars: Record<string, string> = {}
+          environmentVariables.forEach((variable) => {
+            allEnvVars[variable.env_variable] =
+              variable.value || variable.default_value
+          })
+          request.environment = allEnvVars
+          request.nest_id = selectedNestId || originalValues.nest
+          request.egg_id = selectedEggId || originalValues.egg
         }
       }
 
@@ -498,10 +514,8 @@ export default function EditServerPage() {
       }
     }
 
-    // Check docker image changes (only if nest/egg changed)
+    // Check docker image changes independently
     if (
-      (selectedNestId !== originalValues.nest ||
-        selectedEggId !== originalValues.egg) &&
       selectedDockerImage &&
       selectedDockerImage !== originalValues.dockerImage
     ) {
@@ -931,9 +945,9 @@ export default function EditServerPage() {
                   </Label>
                   <p className="text-sm text-amber-700 mt-1">
                     Check this option to run the installation script based on
-                    the environmental variables you’ve just set. Your server
+                    the environmental variables you've just set. Your server
                     will stop, and then, run the installation script. If you
-                    don’t want to do this now, you can always run the
+                    don't want to do this now, you can always run the
                     installation script later in the server Settings tab. Some
                     files may be overwritten during this process.
                   </p>

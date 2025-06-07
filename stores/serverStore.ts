@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
 import { FeatureLimits } from '@/api/server/types'
+import { useSubdomainStore } from './subdomainStore'
 
 // Define server types
 export type ServerStatus =
@@ -182,6 +183,10 @@ export const useServerStore = create<ServerState>()(
           // Update conflict state after server update
           get().updateConflictState()
 
+          // Fetch subdomain asynchronously without blocking
+          const subdomainStore = useSubdomainStore.getState()
+          subdomainStore.fetchSubdomain(serverInfo.uuid)
+
           return serverInfo
         } catch (err: any) {
           console.error('[ERROR] Failed to fetch server:', err)
@@ -244,7 +249,7 @@ export const useServerStore = create<ServerState>()(
       setError: (error: string | null) => set({ error }),
       setLoading: (loading: boolean) => set({ loading }),
       setConnected: (connected: boolean) => set({ isConnected: connected }),
-      reset: () =>
+      reset: () => {
         set({
           server: null,
           loading: false,
@@ -254,7 +259,12 @@ export const useServerStore = create<ServerState>()(
           permissions: [],
           isConnected: false,
           inConflictState: false,
-        }),
+        })
+
+        // Also reset subdomain store
+        const subdomainStore = useSubdomainStore.getState()
+        subdomainStore.reset()
+      },
     }),
     { name: 'server-store' }
   )

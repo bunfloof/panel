@@ -26,7 +26,7 @@ export default function ServerSubNavigation({
   const serverNavItems: NavItem[] = [
     {
       name: 'Overview',
-      path: `/server/${serverId}`,
+      path: `/server/${serverId}/overview`,
       exact: true,
       permission: null,
     },

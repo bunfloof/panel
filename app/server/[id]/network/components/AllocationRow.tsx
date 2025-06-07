@@ -98,8 +98,8 @@ export function AllocationRow({
 
   return (
     <div className="bg-card border rounded-lg p-4 mb-4">
-      <div className="flex flex-col xl:flex-row xl:items-center">
-        <div className="flex items-center mb-4 xl:mb-0 xl:w-1/3">
+      <div className="flex flex-col 2xl:flex-row 2xl:items-center">
+        <div className="flex items-center mb-4 2xl:mb-0 2xl:w-1/3">
           <div className="w-8 h-8 bg-primary/10 flex items-center justify-center rounded-full mr-3">
             <NetworkIcon className="h-4 w-4 text-primary" />
           </div>
@@ -133,7 +133,7 @@ export function AllocationRow({
           </div>
         </div>
 
-        <div className="relative xl:flex-1 xl:mx-4">
+        <div className="relative 2xl:flex-1 2xl:mx-4">
           <Textarea
             placeholder="Notes"
             value={notes}
@@ -147,7 +147,7 @@ export function AllocationRow({
           )}
         </div>
 
-        <div className="flex items-center justify-end mt-4 xl:mt-0 space-x-2 xl:w-1/4">
+        <div className="flex items-center justify-end mt-4 2xl:mt-0 space-x-2 2xl:w-1/4">
           {allocation.isDefault ? (
             <Badge className="bg-primary">Primary</Badge>
           ) : (

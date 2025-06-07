@@ -24,7 +24,7 @@ export function useCurrentNavItems(): NavItem[] {
       const serverNavItems: NavItem[] = [
         {
           name: 'Overview',
-          path: `/server/${serverId}`,
+          path: `/server/${serverId}/overview`,
           exact: true,
           permission: null,
         },
@@ -114,6 +114,11 @@ export function useCurrentNavItems(): NavItem[] {
       {
         name: 'Account',
         path: '/account',
+        permission: null,
+      },
+      {
+        name: 'About',
+        path: '/about',
         permission: null,
       },
     ]
