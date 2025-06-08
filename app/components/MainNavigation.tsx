@@ -28,7 +28,7 @@ export default function MainNavigation() {
     logout: userLogout,
     loading: userLoading,
   } = useUserStore()
-  const [title, setTitle] = useState('Panel')
+  const [title, setTitle] = useState('Pterodactyl')
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   // Track first load to avoid flash of incorrect UI
   const [isFirstLoad, setIsFirstLoad] = useState(true)
@@ -61,12 +61,12 @@ export default function MainNavigation() {
         if (serverIdMatch && serverIdMatch[1]) {
           setTitle(`Server ${serverIdMatch[1]}`)
         } else {
-          setTitle('Panel')
+          setTitle('Pterodactyl')
         }
       }
     } else {
       // We're not on a server page, use default title
-      setTitle('Panel')
+      setTitle('Pterodactyl')
     }
   }, [pathname, server])
 

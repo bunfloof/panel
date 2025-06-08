@@ -127,12 +127,15 @@ export function SubdomainTable() {
       } else {
         toast.error('Failed to update subdomain')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error updating subdomain:', error)
       const errorMessage =
-        error?.response?.data?.error ||
-        error?.message ||
-        'Failed to update subdomain'
+        error instanceof Error
+          ? error.message
+          : typeof error === 'object' && error !== null && 'response' in error
+          ? (error as { response?: { data?: { error?: string } } })?.response
+              ?.data?.error || 'Failed to update subdomain'
+          : 'Failed to update subdomain'
       toast.error(errorMessage)
     }
   }
@@ -170,12 +173,15 @@ export function SubdomainTable() {
       } else {
         toast.error('Failed to delete subdomain')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error deleting subdomain:', error)
       const errorMessage =
-        error?.response?.data?.error ||
-        error?.message ||
-        'Failed to delete subdomain'
+        error instanceof Error
+          ? error.message
+          : typeof error === 'object' && error !== null && 'response' in error
+          ? (error as { response?: { data?: { error?: string } } })?.response
+              ?.data?.error || 'Failed to delete subdomain'
+          : 'Failed to delete subdomain'
       toast.error(errorMessage)
     }
   }
@@ -222,7 +228,7 @@ export function SubdomainTable() {
             No subdomains configured
           </h3>
           <p className="text-muted-foreground mb-4">
-            You haven't set up any subdomains for this server yet. Subdomains
+            You haven’t set up any subdomains for this server yet. Subdomains
             allow you to access your server through custom domain names.
           </p>
           <Button onClick={() => setShowCreateDialog(true)}>

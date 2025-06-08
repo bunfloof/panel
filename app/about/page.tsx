@@ -2,7 +2,8 @@ import React from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { ExternalLink } from 'lucide-react'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { SiTypescript } from 'react-icons/si'
+import { FaGolang } from 'react-icons/fa6'
 
 export default function AboutPage() {
   return (
@@ -37,49 +38,15 @@ export default function AboutPage() {
       <div className="mb-12">
         <p className="text-muted-foreground mb-4">
           Pterodactyl® is a free, open-source game server management panel built
-          with Rust, NextJS, and Go. Designed with security in mind, Pterodactyl
+          with PHP, NextJS, and Go. Designed with security in mind, Pterodactyl
           provides enterprise-level server management with security and
           scalability in mind, making it perfect for hosting game servers, bots,
           and other applications.
         </p>
       </div>
-
-      {/* Contact Section */}
-      <div className="mb-12">
-        <h3 className="text-xl font-semibold mb-6">Contact & Support</h3>
-        <div className="grid md:grid-cols-2 gap-8">
-          <div className="flex items-center space-x-4">
-            <Avatar className="h-16 w-16">
-              <AvatarImage src="/api/placeholder/64/64" alt="Administrator" />
-              <AvatarFallback>ADM</AvatarFallback>
-            </Avatar>
-            <div>
-              <h4 className="font-medium">System Administrator</h4>
-              <p className="text-sm text-muted-foreground">
-                Panel Management & Support
-              </p>
-              <p className="text-sm text-blue-500">admin@furweb.local</p>
-            </div>
-          </div>
-          <div className="flex items-center space-x-4">
-            <Avatar className="h-16 w-16">
-              <AvatarImage src="/api/placeholder/64/64" alt="Developer" />
-              <AvatarFallback>DEV</AvatarFallback>
-            </Avatar>
-            <div>
-              <h4 className="font-medium">Developer</h4>
-              <p className="text-sm text-muted-foreground">
-                Custom Development & Modifications
-              </p>
-              <p className="text-sm text-blue-500">dev@furweb.local</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* Open Source Projects */}
       <div className="mb-12">
-        <p className="text-sm text-muted-foreground mb-6">
+        <p className="text-sm text-muted-foreground mb-3">
           Our code is open source below:
         </p>
 
@@ -91,7 +58,9 @@ export default function AboutPage() {
             rel="noopener noreferrer"
           >
             <div className="absolute right-0 bottom-0 opacity-10 transform translate-x-1/4 translate-y-1/4 group-hover:translate-y-1/6 group-hover:scale-110 transition-all duration-200">
-              <span className="text-6xl">🦕</span>
+              <span className="text-6xl">
+                <SiTypescript className="w-28 h-28 text-foreground" />
+              </span>
             </div>
             <div className="p-4 flex items-start relative z-10">
               <div className="flex-grow">
@@ -104,7 +73,7 @@ export default function AboutPage() {
               </div>
               <ExternalLink className="w-5 h-5 text-foreground/50 group-hover:text-foreground transition-colors duration-200 ml-2 mt-1" />
             </div>
-            <div className="h-1 bg-gradient-to-r from-blue-600 to-blue-600/40"></div>
+            <div className="h-1 bg-gradient-to-r from-sky-600 to-sky-600/40"></div>
           </Link>
 
           <Link
@@ -113,8 +82,10 @@ export default function AboutPage() {
             target="_blank"
             rel="noopener noreferrer"
           >
-            <div className="absolute right-0 bottom-0 opacity-10 transform translate-x-1/4 translate-y-1/4 group-hover:translate-y-1/6 group-hover:scale-110 transition-all duration-200">
-              <span className="text-6xl">📦</span>
+            <div className="absolute right-0 bottom-0 opacity-10 transform translate-x-1/4 translate-y-1/3 group-hover:translate-y-1/3 group-hover:scale-110 transition-all duration-200">
+              <span className="text-6xl">
+                <FaGolang className="w-48 h-28 text-foreground" />
+              </span>
             </div>
             <div className="p-4 flex items-start relative z-10">
               <div className="flex-grow">
@@ -127,7 +98,7 @@ export default function AboutPage() {
               </div>
               <ExternalLink className="w-5 h-5 text-foreground/50 group-hover:text-foreground transition-colors duration-200 ml-2 mt-1" />
             </div>
-            <div className="h-1 bg-gradient-to-r from-gray-600 to-gray-600/40"></div>
+            <div className="h-1 bg-gradient-to-r from-cyan-600 to-cyan-600/40"></div>
           </Link>
         </div>
       </div>
@@ -135,8 +106,7 @@ export default function AboutPage() {
       {/* Footer */}
       <div className="text-center text-sm text-muted-foreground">
         <p>
-          Powered by <strong>Pterodactyl Panel</strong> • Made with ❤️ for the
-          gaming community
+          Powered by <strong>Pterodactyl Panel</strong>
         </p>
       </div>
     </div>

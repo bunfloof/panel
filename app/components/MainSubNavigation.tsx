@@ -22,6 +22,11 @@ const mainNavItems: NavItem[] = [
     permission: null,
   },
   {
+    name: 'Support',
+    path: '/support',
+    permission: null,
+  },
+  {
     name: 'About',
     path: '/about',
     permission: null,

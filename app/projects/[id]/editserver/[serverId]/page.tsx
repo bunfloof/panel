@@ -945,9 +945,9 @@ export default function EditServerPage() {
                   </Label>
                   <p className="text-sm text-amber-700 mt-1">
                     Check this option to run the installation script based on
-                    the environmental variables you've just set. Your server
+                    the environmental variables you’ve just set. Your server
                     will stop, and then, run the installation script. If you
-                    don't want to do this now, you can always run the
+                    don’t want to do this now, you can always run the
                     installation script later in the server Settings tab. Some
                     files may be overwritten during this process.
                   </p>

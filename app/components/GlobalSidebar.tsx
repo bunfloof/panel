@@ -125,7 +125,7 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
         <div className="flex items-center justify-between p-4 border-b border-gray-200 max-h-[3.5rem]">
           <h2 className="font-semibold text-gray-900">
             <Link href="/" className="text-xl font-bold">
-              Panel
+              Pterodactyl
             </Link>
           </h2>
           <button

@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'Furweb Panel',
-  description: 'Server management panel for Furweb',
+  title: 'Pterodactyl Panel',
+  description: 'Server management panel for Pterodactyl',
 }
 
 export default function RootLayout({

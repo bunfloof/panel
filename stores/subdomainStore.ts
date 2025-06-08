@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
 import getAutoSubdomain from '@/api/v1/subdomains/getAutoSubdomain'
 import { useUserStore } from './userStore'
+import { useExtendedServerStore } from './extendedServerStore'
+import { autoSubdomainConfig } from '@/config/autoSubdomain'
 
 interface Allocation {
   id: number
@@ -34,7 +36,7 @@ interface SubdomainState {
   error: string | null
 
   // Actions
-  fetchSubdomain: (serverUuid: string) => Promise<void>
+  fetchSubdomain: (serverUuid: string, retryCount?: number) => Promise<void>
   updateSubdomainIfPrimary: (
     subdomain: {
       ip: string
@@ -62,31 +64,81 @@ export const useSubdomainStore = create<SubdomainState>()(
       error: null,
 
       // Actions
-      fetchSubdomain: async (serverUuid: string) => {
+      fetchSubdomain: async (serverUuid: string, retryCount = 0) => {
         set({ loading: true, error: null })
 
         try {
           const userStore = useUserStore.getState()
           const token = userStore.data?.token
 
-          if (token) {
-            console.log('[DEBUG] Fetching subdomain for UUID:', serverUuid)
-            const subdomainData = await getAutoSubdomain(token, serverUuid)
-            console.log('[DEBUG] Subdomain data received:', subdomainData)
-
-            if (subdomainData.success && subdomainData.subdomain) {
-              set({
-                subdomain: subdomainData.subdomain,
-                loading: false,
-                error: null,
-              })
-              console.log('[DEBUG] Subdomain set:', subdomainData.subdomain)
-            } else {
-              set({ loading: false, error: null })
-            }
-          } else {
+          if (!token) {
             console.log('[DEBUG] No token available, skipping subdomain fetch')
             set({ loading: false, error: 'No authentication token available' })
+            return
+          }
+
+          // Check if extended server data is available
+          const extendedServerStore = useExtendedServerStore.getState()
+          const extendedServer = extendedServerStore.extendedServer
+
+          if (!extendedServer) {
+            // Retry up to 3 times with increasing delays
+            if (retryCount < 3) {
+              console.log(
+                `[DEBUG] Extended server data not available yet, retrying in ${
+                  (retryCount + 1) * 500
+                }ms (attempt ${retryCount + 1}/3)`
+              )
+              setTimeout(() => {
+                get().fetchSubdomain(serverUuid, retryCount + 1)
+              }, (retryCount + 1) * 500)
+              return
+            } else {
+              console.log(
+                '[DEBUG] Extended server data not available after retries, skipping subdomain fetch'
+              )
+              set({
+                loading: false,
+                error: 'Extended server data not available after retries',
+              })
+              return
+            }
+          }
+
+          // Check if this server is a Minecraft nest
+          console.log(
+            '[DEBUG] Checking if server is Minecraft nest for UUID:',
+            serverUuid
+          )
+
+          if (extendedServer.nestId !== autoSubdomainConfig.minecraftNestId) {
+            console.log(
+              '[DEBUG] Server is not a Minecraft nest (nest ID:',
+              extendedServer.nestId,
+              ', expected:',
+              autoSubdomainConfig.minecraftNestId,
+              '), skipping auto subdomain fetch'
+            )
+            set({ loading: false, error: null, subdomain: null })
+            return
+          }
+
+          console.log(
+            '[DEBUG] Server is Minecraft nest, proceeding with subdomain fetch'
+          )
+          console.log('[DEBUG] Fetching subdomain for UUID:', serverUuid)
+          const subdomainData = await getAutoSubdomain(token, serverUuid)
+          console.log('[DEBUG] Subdomain data received:', subdomainData)
+
+          if (subdomainData.success && subdomainData.subdomain) {
+            set({
+              subdomain: subdomainData.subdomain,
+              loading: false,
+              error: null,
+            })
+            console.log('[DEBUG] Subdomain set:', subdomainData.subdomain)
+          } else {
+            set({ loading: false, error: null })
           }
         } catch (subdomainError: any) {
           console.error('[DEBUG] Error fetching subdomain:', subdomainError)

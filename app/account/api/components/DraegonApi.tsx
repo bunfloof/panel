@@ -94,10 +94,10 @@ export default function DraegonApi() {
                 ? format(tokenData.modifiedAt, 'MMM d, yyyy HH:mm')
                 : 'Never'}
             </p>
-            <p className="text-sm text-muted-foreground mb-4">
+            {/* <p className="text-sm text-muted-foreground mb-4">
               Token:{' '}
               {tokenData?.token}
-            </p>
+            </p> */}
 
             <Dialog open={isOpen} onOpenChange={setIsOpen}>
               <DialogTrigger asChild>

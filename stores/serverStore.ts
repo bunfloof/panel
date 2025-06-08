@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
 import { FeatureLimits } from '@/api/server/types'
 import { useSubdomainStore } from './subdomainStore'
+import { useExtendedServerStore } from './extendedServerStore'
 
 // Define server types
 export type ServerStatus =
@@ -123,6 +124,12 @@ export const useServerStore = create<ServerState>()(
       fetchServer: async (serverId: string) => {
         set({ loading: true, error: null })
 
+        // Clear related stores immediately when switching servers
+        const subdomainStore = useSubdomainStore.getState()
+        const extendedServerStore = useExtendedServerStore.getState()
+        subdomainStore.reset()
+        extendedServerStore.reset()
+
         try {
           console.log('[DEBUG] Fetching server info for:', serverId)
           const res = await fetch(`/api/client/servers/${serverId}`, {
@@ -183,9 +190,12 @@ export const useServerStore = create<ServerState>()(
           // Update conflict state after server update
           get().updateConflictState()
 
-          // Fetch subdomain asynchronously without blocking
-          const subdomainStore = useSubdomainStore.getState()
-          subdomainStore.fetchSubdomain(serverInfo.uuid)
+          // Fetch extended server data and subdomain asynchronously without blocking
+          if (serverInfo.internalId) {
+            // Fetch extended server data first, then subdomain
+            extendedServerStore.fetchExtendedServer(serverInfo.internalId)
+            subdomainStore.fetchSubdomain(serverInfo.uuid)
+          }
 
           return serverInfo
         } catch (err: any) {
@@ -261,9 +271,11 @@ export const useServerStore = create<ServerState>()(
           inConflictState: false,
         })
 
-        // Also reset subdomain store
+        // Also reset related stores
         const subdomainStore = useSubdomainStore.getState()
+        const extendedServerStore = useExtendedServerStore.getState()
         subdomainStore.reset()
+        extendedServerStore.reset()
       },
     }),
     { name: 'server-store' }

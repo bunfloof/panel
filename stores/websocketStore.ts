@@ -68,7 +68,7 @@ interface WebSocketState {
 async function fetchWebsocketToken(uuid: string) {
   console.log(`[DEBUG] Fetching token for ${uuid}`)
   const resp = await fetch(
-    `https://panel.furweb.com/api/client/servers/${uuid}/websocket`,
+    `/api/client/servers/${uuid}/websocket`,
     {
       credentials: 'include',
       cache: 'no-store', // Make sure we don't get a cached token

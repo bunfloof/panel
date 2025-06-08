@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -29,7 +29,7 @@ import { Allocation } from '@/api/server/getServer'
 import { availableZones } from '@/config/subdomains'
 import createSubdomain from '@/api/v1/subdomains/createSubdomain'
 import { useUserStore } from '@/stores/userStore'
-import { mutate, useSWRConfig } from 'swr'
+import { mutate } from 'swr'
 
 interface CreateSubdomainDialogProps {
   open: boolean
@@ -46,7 +46,6 @@ export function CreateSubdomainDialog({
   const { server } = useServerStore()
   const { updateSubdomainIfPrimary } = useSubdomainStore()
   const { data: user } = useUserStore()
-  const { cache } = useSWRConfig()
 
   // Step 1: Allocation type selection
   const [allocationType, setAllocationType] =
@@ -68,28 +67,7 @@ export function CreateSubdomainDialog({
   const token = user?.token
   const cacheKey = token && server?.uuid ? `${token}::${server.uuid}` : null
 
-  // Fetch server allocations when dialog opens
-  useEffect(() => {
-    if (open && server?.uuid) {
-      fetchAllocations()
-      // Set default zone to first available zone when dialog opens
-      if (availableZones.length > 0) {
-        setZone(availableZones[0])
-      }
-    }
-  }, [open, server?.uuid])
-
-  // Set default allocation when allocations are loaded
-  useEffect(() => {
-    if (allocations.length > 0 && !allocation) {
-      const primaryAllocation = allocations.find((alloc) => alloc.isDefault)
-      if (primaryAllocation) {
-        setAllocation(`${primaryAllocation.ip}:${primaryAllocation.port}`)
-      }
-    }
-  }, [allocations, allocation])
-
-  const fetchAllocations = async () => {
+  const fetchAllocations = useCallback(async () => {
     if (!server?.uuid) return
 
     try {
@@ -101,7 +79,28 @@ export function CreateSubdomainDialog({
     } finally {
       setLoadingAllocations(false)
     }
-  }
+  }, [server?.uuid])
+
+  // Fetch server allocations when dialog opens
+  useEffect(() => {
+    if (open && server?.uuid) {
+      fetchAllocations()
+      // Set default zone to first available zone when dialog opens
+      if (availableZones.length > 0) {
+        setZone(availableZones[0])
+      }
+    }
+  }, [open, server?.uuid, fetchAllocations])
+
+  // Set default allocation when allocations are loaded
+  useEffect(() => {
+    if (allocations.length > 0 && !allocation) {
+      const primaryAllocation = allocations.find((alloc) => alloc.isDefault)
+      if (primaryAllocation) {
+        setAllocation(`${primaryAllocation.ip}:${primaryAllocation.port}`)
+      }
+    }
+  }, [allocations, allocation])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -195,12 +194,15 @@ export function CreateSubdomainDialog({
       } else {
         toast.error('Failed to create subdomain')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error creating subdomain:', error)
       const errorMessage =
-        error?.response?.data?.error ||
-        error?.message ||
-        'Failed to create subdomain'
+        error instanceof Error
+          ? error.message
+          : typeof error === 'object' && error !== null && 'response' in error
+          ? (error as { response?: { data?: { error?: string } } })?.response
+              ?.data?.error || 'Failed to create subdomain'
+          : 'Failed to create subdomain'
       toast.error(errorMessage)
     } finally {
       setLoading(false)

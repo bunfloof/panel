@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { TableRow, TableCell } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
@@ -85,12 +85,26 @@ export function SubdomainRow({
     subdomain.selectedzone
   )
 
+  const fetchAllocations = useCallback(async () => {
+    if (!server?.uuid) return
+
+    try {
+      setLoadingAllocations(true)
+      const data = await getServerAllocations(server.uuid)
+      setAllocations(data)
+    } catch (error) {
+      console.error('Error fetching allocations:', error)
+    } finally {
+      setLoadingAllocations(false)
+    }
+  }, [server?.uuid])
+
   // Fetch allocations when editing starts
   useEffect(() => {
     if (isEditing && server?.uuid) {
       fetchAllocations()
     }
-  }, [isEditing, server?.uuid])
+  }, [isEditing, server?.uuid, fetchAllocations])
 
   // Ensure current allocation is selected when allocations load
   useEffect(() => {
@@ -112,20 +126,6 @@ export function SubdomainRow({
       }
     }
   }, [allocations, isEditing, subdomain.selectedip, subdomain.selectedport])
-
-  const fetchAllocations = async () => {
-    if (!server?.uuid) return
-
-    try {
-      setLoadingAllocations(true)
-      const data = await getServerAllocations(server.uuid)
-      setAllocations(data)
-    } catch (error) {
-      console.error('Error fetching allocations:', error)
-    } finally {
-      setLoadingAllocations(false)
-    }
-  }
 
   const handleEdit = () => {
     if (isEditing) {
@@ -215,7 +215,7 @@ export function SubdomainRow({
         port: parseInt(port),
       })
       setIsEditing(false)
-    } catch (error) {
+    } catch {
       // Error handling is done in parent component
     } finally {
       setLoading(false)
@@ -232,7 +232,7 @@ export function SubdomainRow({
       await onDelete(subdomain)
       // Only close dialog after successful deletion
       setShowDeleteDialog(false)
-    } catch (error) {
+    } catch {
       // Error handling is done in parent component
       // Dialog stays open on error so user can try again
     } finally {
