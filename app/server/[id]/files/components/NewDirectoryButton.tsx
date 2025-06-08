@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useServerStore } from '@/stores/serverStore'
 import { join } from 'path'
 import { Button } from '@/components/ui/button'
+import { FolderPlus } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -88,6 +89,7 @@ export default function NewDirectoryButton({
         onClick={() => setIsDialogOpen(true)}
         className={className}
       >
+        <FolderPlus className="h-4 w-4 mr-1" />
         Create Directory
       </Button>
 

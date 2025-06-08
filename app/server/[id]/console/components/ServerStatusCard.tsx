@@ -101,6 +101,38 @@ export default function ServerStatusCard() {
     uptime: 0,
   })
 
+  // Reset stats when server changes
+  useEffect(() => {
+    if (server?.uuid) {
+      console.log('[DEBUG] Server changed, resetting stats for:', server.uuid)
+      setStats({
+        state: 'connecting',
+        cpu: 0,
+        memory: 0,
+        memoryLimit: 0,
+        diskBytes: 0,
+        networkRx: 0,
+        networkTx: 0,
+        uptime: 0,
+      })
+    }
+  }, [server?.uuid])
+
+  // Update stats when server status is known but stats are still connecting
+  useEffect(() => {
+    if (stats.state === 'connecting' && status && isConnected) {
+      console.log(
+        '[DEBUG] WebSocket connected but server status is',
+        status,
+        '- updating stats'
+      )
+      setStats((prev) => ({
+        ...prev,
+        state: status,
+      }))
+    }
+  }, [stats.state, status, isConnected])
+
   // Effect to listen for stats events
   useEffect(() => {
     const handleStats = (data: unknown[]) => {
@@ -153,8 +185,9 @@ export default function ServerStatusCard() {
     // Use the server store status as the primary source of truth
     const currentStatus = status || stats.state
 
-    // Only show "Connecting..." if we don't have a definitive status and are trying to connect
-    if (!status && !isConnected) {
+    // Only show "Connecting..." if we don't have a definitive status and are trying to connect,
+    // OR if stats are still in 'connecting' state (which means we just switched servers)
+    if ((!status && !isConnected) || stats.state === 'connecting') {
       return {
         dotColor: 'bg-muted-foreground',
         textColor: 'text-muted-foreground',
@@ -192,12 +225,6 @@ export default function ServerStatusCard() {
           dotColor: 'bg-yellow-500',
           textColor: 'text-yellow-500',
           label: 'Restoring Backup',
-        }
-      case 'connecting':
-        return {
-          dotColor: 'bg-muted-foreground',
-          textColor: 'text-muted-foreground',
-          label: 'Connecting...',
         }
       default:
         return {

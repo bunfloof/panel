@@ -44,12 +44,17 @@ export default function SettingsPage() {
             <p className="text-sm font-medium text-muted-foreground">
               Server Address
             </p>
-            <div className="relative">
+            <div className="relative group">
               <input
                 type="text"
                 value={`sftp://${server.sftpDetails.ip}:${server.sftpDetails.port}`}
                 readOnly
-                className="w-full p-2 pr-8 bg-primary-foreground border rounded-md"
+                onClick={() =>
+                  copyToClipboard(
+                    `sftp://${server.sftpDetails.ip}:${server.sftpDetails.port}`
+                  )
+                }
+                className="w-full p-2 pr-8 bg-primary-foreground border rounded-md cursor-pointer hover:bg-muted/50 transition-colors"
               />
               <button
                 onClick={() =>
@@ -57,7 +62,7 @@ export default function SettingsPage() {
                     `sftp://${server.sftpDetails.ip}:${server.sftpDetails.port}`
                   )
                 }
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
               >
                 <CopyIcon size={16} />
               </button>
@@ -65,18 +70,21 @@ export default function SettingsPage() {
             <p className="text-sm font-medium text-muted-foreground">
               Username
             </p>
-            <div className="relative">
+            <div className="relative group">
               <input
                 type="text"
                 value={`${user?.username}.${server.id}`}
                 readOnly
-                className="w-full p-2 pr-8 bg-primary-foreground border rounded-md"
+                onClick={() =>
+                  copyToClipboard(`${user?.username}.${server.id}`)
+                }
+                className="w-full p-2 pr-8 bg-primary-foreground border rounded-md cursor-pointer hover:bg-muted/50 transition-colors"
               />
               <button
                 onClick={() =>
                   copyToClipboard(`${user?.username}.${server.id}`)
                 }
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
               >
                 <CopyIcon size={16} />
               </button>

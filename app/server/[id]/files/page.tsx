@@ -6,11 +6,18 @@ import { useFilesStore, cleanDirectoryPath } from '@/stores/filesStore'
 import { loadDirectory, FileObject } from '@/api/server/files'
 import { httpErrorToHuman } from '@/api/http'
 import useSWR, { mutate } from 'swr'
-import { ArrowUpDown } from 'lucide-react'
+import { ArrowUpDown, CopyIcon, Server, FilePlus } from 'lucide-react'
 import { useServerStore } from '@/stores/serverStore'
+import { useUserStore } from '@/stores/userStore'
+import { toast } from 'sonner'
 
 // Components
 import { Spinner } from '@/components/ui/spinner'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
 import FileManagerBreadcrumbs from './components/FileManagerBreadcrumbs'
 import NewDirectoryButton from './components/NewDirectoryButton'
 import UploadButton from './components/UploadButton'
@@ -20,7 +27,6 @@ import FileManagerStatus from './components/FileManagerStatus'
 import MassActionsBar from './components/MassActionsBar'
 import FileObjectRow from './components/FileObjectRow'
 import FileActionCheckbox from './components/FileActionCheckbox'
-
 
 // Helper for sorting files (directories first, then alphabetically)
 const sortFiles = (
@@ -65,6 +71,7 @@ const directoryFetcher = async (key: string) => {
 
 export default function FilesPage() {
   const { server } = useServerStore()
+  const { data: user } = useUserStore()
   const searchParams = useSearchParams()
   const serverId = server?.uuid as string
 
@@ -75,6 +82,100 @@ export default function FilesPage() {
   // Files state management
   const { directory, selectedFiles, setDirectory, setSelectedFiles } =
     useFilesStore()
+
+  // Copy to clipboard function
+  const copyToClipboard = (text: string, message = 'Copied to clipboard') => {
+    navigator.clipboard.writeText(text)
+    toast.success(message)
+  }
+
+  // SFTP Popover component
+  const SftpButton = () => (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" className="w-full md:w-auto">
+          <Server className="h-4 w-4 mr-1" />
+          SFTP
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-80" align="end">
+        <div className="space-y-4">
+          <h3 className="font-semibold text-lg">SFTP Details</h3>
+
+          <div className="space-y-3">
+            <div>
+              <label className="text-sm font-medium text-muted-foreground block mb-1">
+                Server Address
+              </label>
+              <div className="relative group">
+                <input
+                  type="text"
+                  value={
+                    server?.sftpDetails
+                      ? `sftp://${server.sftpDetails.ip}:${server.sftpDetails.port}`
+                      : ''
+                  }
+                  readOnly
+                  onClick={() =>
+                    server?.sftpDetails &&
+                    copyToClipboard(
+                      `sftp://${server.sftpDetails.ip}:${server.sftpDetails.port}`
+                    )
+                  }
+                  className="w-full p-2 pr-8 bg-primary-foreground border rounded-md cursor-pointer hover:bg-muted/50 transition-colors"
+                />
+                <button
+                  onClick={() =>
+                    server?.sftpDetails &&
+                    copyToClipboard(
+                      `sftp://${server.sftpDetails.ip}:${server.sftpDetails.port}`
+                    )
+                  }
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  <CopyIcon size={16} />
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium text-muted-foreground block mb-1">
+                Username
+              </label>
+              <div className="relative group">
+                <input
+                  type="text"
+                  value={user && server ? `${user.username}.${server.id}` : ''}
+                  readOnly
+                  onClick={() =>
+                    user &&
+                    server &&
+                    copyToClipboard(`${user.username}.${server.id}`)
+                  }
+                  className="w-full p-2 pr-8 bg-primary-foreground border rounded-md cursor-pointer hover:bg-muted/50 transition-colors"
+                />
+                <button
+                  onClick={() =>
+                    user &&
+                    server &&
+                    copyToClipboard(`${user.username}.${server.id}`)
+                  }
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  <CopyIcon size={16} />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="text-xs text-muted-foreground p-3 border-l-4 border-primary/70 bg-muted/20 rounded">
+            Your SFTP password is the same as the password you use to access
+            this panel.
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
 
   // Extract directory from URL query parameters and update state
   useEffect(() => {
@@ -185,9 +286,12 @@ export default function FilesPage() {
           <div className="col-span-2 sm:col-span-1">
             <FileManagerStatus />
           </div>
+          <div className="col-span-1 w-full md:w-auto sm:flex-1">
+            <SftpButton />
+          </div>
           <NewDirectoryButton
             onComplete={() => handleFileOperation('add', [])}
-            className="col-span-2 sm:col-span-1 w-full md:w-auto sm:flex-1 bg-card"
+            className="col-span-1 sm:col-span-1 w-full md:w-auto sm:flex-1 bg-card"
           />
           <UploadButton
             onUploadComplete={() => handleFileOperation('add', [])}
@@ -199,7 +303,10 @@ export default function FilesPage() {
             }`}
             className="col-span-1 w-full md:w-auto sm:flex-1"
           >
-            <Button className="w-full md:w-auto">New File</Button>
+            <Button className="w-full md:w-auto">
+              <FilePlus className="h-4 w-4 mr-1" />
+              New File
+            </Button>
           </Link>
         </div>
       </div>

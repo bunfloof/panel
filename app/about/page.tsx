@@ -1,5 +1,6 @@
 import React from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { ExternalLink } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 
@@ -8,6 +9,15 @@ export default function AboutPage() {
     <div className="container mx-auto px-4 py-8 max-w-4xl">
       {/* Header Section */}
       <div className="text-center mb-12">
+        <div className="flex justify-center mb-6">
+          <Image
+            src="/app/images/pterodactyl.svg"
+            alt="Pterodactyl Logo"
+            width={120}
+            height={120}
+            priority
+          />
+        </div>
         <h1 className="font-light text-4xl mb-4">About Pterodactyl Panel</h1>
         <div className="text-muted-foreground text-sm mb-4">
           {new Date().getFullYear()} by{' '}
@@ -31,10 +41,6 @@ export default function AboutPage() {
           provides enterprise-level server management with security and
           scalability in mind, making it perfect for hosting game servers, bots,
           and other applications.
-        </p>
-        <p className="text-muted-foreground mb-4">
-          Stop settling for less. Make game servers a first class citizen on
-          your platform.
         </p>
       </div>
 

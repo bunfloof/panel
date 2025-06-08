@@ -2,7 +2,7 @@
 
 import React, { useRef, useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
-import { CloudUploadIcon } from 'lucide-react'
+import { CloudUploadIcon, Upload } from 'lucide-react'
 import { useFilesStore } from '@/stores/filesStore'
 import { getFileUploadUrl } from '@/api/server/files'
 import { httpErrorToHuman } from '@/api/http'
@@ -265,6 +265,7 @@ export default function UploadButton({
         className={className}
         onClick={() => fileUploadInput.current?.click()}
       >
+        <Upload className="h-4 w-4 mr-1" />
         Upload
       </Button>
     </>

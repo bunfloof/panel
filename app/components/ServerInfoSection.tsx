@@ -64,6 +64,38 @@ export default function ServerInfoSection() {
   const { server, status, isConnected } = useServerStore()
   const { sendPowerAction, addListener, removeListener } = useWebSocketStore()
 
+  // Reset stats when server changes
+  useEffect(() => {
+    if (server?.uuid) {
+      console.log('[DEBUG] Server changed, resetting stats for:', server.uuid)
+      setStats({
+        state: 'connecting',
+        cpu: 0,
+        memory: 0,
+        memoryLimit: 0,
+        diskBytes: 0,
+        networkRx: 0,
+        networkTx: 0,
+        uptime: 0,
+      })
+    }
+  }, [server?.uuid])
+
+  // Update stats when server status is known but stats are still connecting
+  useEffect(() => {
+    if (stats.state === 'connecting' && status && isConnected) {
+      console.log(
+        '[DEBUG] WebSocket connected but server status is',
+        status,
+        '- updating stats'
+      )
+      setStats((prev) => ({
+        ...prev,
+        state: status,
+      }))
+    }
+  }, [stats.state, status, isConnected])
+
   // Listen for server stats updates
   useEffect(() => {
     const handleStats = (data: unknown[]) => {
@@ -98,14 +130,19 @@ export default function ServerInfoSection() {
 
   // Get server status details
   const getStatusDetails = () => {
-    if (!isConnected) {
+    // Use the server store status as the primary source of truth
+    const currentStatus = status || stats.state
+
+    // Only show "Connecting..." if we don't have a definitive status and are trying to connect,
+    // OR if stats are still in 'connecting' state (which means we just switched servers)
+    if ((!status && !isConnected) || stats.state === 'connecting') {
       return {
         dotColor: 'bg-gray-500',
         label: 'Connecting...',
       }
     }
 
-    switch (stats.state) {
+    switch (currentStatus) {
       case 'running':
         return {
           dotColor: 'bg-green-500',
@@ -125,6 +162,11 @@ export default function ServerInfoSection() {
         return {
           dotColor: 'bg-red-500',
           label: 'Offline',
+        }
+      case 'restoring_backup':
+        return {
+          dotColor: 'bg-yellow-500',
+          label: 'Restoring Backup',
         }
       default:
         return {
