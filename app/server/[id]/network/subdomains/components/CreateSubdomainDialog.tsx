@@ -436,7 +436,7 @@ export function CreateSubdomainDialog({
                 <p className="font-medium mb-1">Custom Domain Notice</p>
                 <p>
                   Make sure your custom domain is properly configured as a CNAME
-                  to point to rps.foxomy.net for this to work.
+                  to point to rps.foxomy.com for this to work.
                 </p>
               </div>
             </div>

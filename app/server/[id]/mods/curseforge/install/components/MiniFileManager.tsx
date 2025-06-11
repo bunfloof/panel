@@ -208,13 +208,8 @@ export function MiniFileManager({
       }
     }
 
-    if (
-      JSON.stringify(newSelectedFiles.sort()) !==
-      JSON.stringify(selectedFiles.sort())
-    ) {
-      onFilesChange(newSelectedFiles)
-    }
-  }, [deletionOptions, files, worldFolders, onFilesChange, selectedFiles])
+    onFilesChange(newSelectedFiles)
+  }, [deletionOptions, files, worldFolders, onFilesChange])
 
   const toggleFile = (fileName: string) => {
     if (disabled) return

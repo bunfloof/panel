@@ -1,3 +1,3 @@
 export const draegonConfig = {
-  apiBaseUrl: 'https://draegon.foxomy.com',
+  apiBaseUrl: 'https://draegon1.foxomy.com',
 }
