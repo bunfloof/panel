@@ -1,6 +1,9 @@
 import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
 import getAutoSubdomain from '@/api/v1/subdomains/getAutoSubdomain'
+import getSubdomains from '@/api/v1/subdomains/getSubdomains'
+import deleteSubdomain from '@/api/v1/subdomains/deleteSubdomain'
+import { mutate } from 'swr'
 import { useUserStore } from './userStore'
 import { useExtendedServerStore } from './extendedServerStore'
 import { autoSubdomainConfig } from '@/config/autoSubdomain'
@@ -37,6 +40,10 @@ interface SubdomainState {
 
   // Actions
   fetchSubdomain: (serverUuid: string, retryCount?: number) => Promise<void>
+  cleanupOrphanedSubdomains: (
+    serverUuid: string,
+    allocations: Allocation[]
+  ) => Promise<void>
   updateSubdomainIfPrimary: (
     subdomain: {
       ip: string
@@ -64,8 +71,134 @@ export const useSubdomainStore = create<SubdomainState>()(
       error: null,
 
       // Actions
-      fetchSubdomain: async (serverUuid: string, retryCount = 0) => {
+      cleanupOrphanedSubdomains: async (
+        serverUuid: string,
+        allocations: Allocation[]
+      ) => {
+        // Set loading state for the entire cleanup + fetch process
         set({ loading: true, error: null })
+
+        const userStore = useUserStore.getState()
+        const token = userStore.data?.token
+
+        if (!token || !allocations.length) {
+          console.log('[DEBUG] No token or allocations available for cleanup')
+          set({ loading: false })
+          return
+        }
+
+        try {
+          console.log(
+            '[DEBUG] Starting orphaned subdomain cleanup for server:',
+            serverUuid
+          )
+
+          // Get all current subdomains for this server
+          const subdomainsResponse = await getSubdomains(token, serverUuid)
+
+          if (
+            !subdomainsResponse.success ||
+            !subdomainsResponse.subdomains.length
+          ) {
+            console.log(
+              '[DEBUG] No subdomains found or failed to fetch, skipping cleanup'
+            )
+            // Don't set loading to false here - let fetchSubdomain handle it
+            return
+          }
+
+          const currentSubdomains = subdomainsResponse.subdomains
+          console.log(
+            '[DEBUG] Found',
+            currentSubdomains.length,
+            'existing subdomains'
+          )
+
+          // Find subdomains that point to allocations we no longer have
+          const orphanedSubdomains = currentSubdomains.filter(
+            (subdomain: SubdomainObject) => {
+              const matchingAllocation = allocations.find(
+                (allocation) =>
+                  allocation.ip === subdomain.selectedip &&
+                  allocation.port === subdomain.selectedport
+              )
+              return !matchingAllocation
+            }
+          )
+
+          if (orphanedSubdomains.length === 0) {
+            console.log(
+              '[DEBUG] No orphaned subdomains found, skipping cleanup'
+            )
+            // Don't set loading to false here - let fetchSubdomain handle it
+            return
+          }
+
+          console.log(
+            '[DEBUG] Found',
+            orphanedSubdomains.length,
+            'orphaned subdomains to delete'
+          )
+
+          // Delete all orphaned subdomains and wait for completion
+          const deletionPromises = orphanedSubdomains.map(
+            async (subdomain: SubdomainObject) => {
+              try {
+                console.log(
+                  '[DEBUG] Deleting orphaned subdomain:',
+                  `${subdomain.selectedname}.${subdomain.selectedzone}`
+                )
+
+                const response = await deleteSubdomain(token, {
+                  server_uuid: subdomain.server_uuid,
+                  name: subdomain.selectedname,
+                  zone: subdomain.selectedzone,
+                  record_type: subdomain.selectedrecordtype,
+                })
+
+                if (response.success) {
+                  console.log(
+                    '[DEBUG] Successfully deleted orphaned subdomain:',
+                    `${subdomain.selectedname}.${subdomain.selectedzone}`
+                  )
+                } else {
+                  console.error(
+                    '[DEBUG] Failed to delete orphaned subdomain:',
+                    `${subdomain.selectedname}.${subdomain.selectedzone}`
+                  )
+                }
+
+                return response
+              } catch (error) {
+                console.error(
+                  '[DEBUG] Error deleting orphaned subdomain:',
+                  `${subdomain.selectedname}.${subdomain.selectedzone}`,
+                  error
+                )
+                throw error
+              }
+            }
+          )
+
+          // Wait for all deletions to complete
+          await Promise.allSettled(deletionPromises)
+          console.log('[DEBUG] Orphaned subdomain cleanup completed')
+        } catch (error) {
+          console.error(
+            '[DEBUG] Error during orphaned subdomain cleanup:',
+            error
+          )
+          // Don't set loading to false here - let fetchSubdomain handle it
+          // Don't throw - we want subdomain fetching to continue even if cleanup fails
+        }
+      },
+
+      fetchSubdomain: async (serverUuid: string, retryCount = 0) => {
+        // Only set loading if it's not already set (in case cleanup already set it)
+        const currentState = get()
+        if (!currentState.loading) {
+          set({ loading: true, error: null })
+        }
 
         try {
           const userStore = useUserStore.getState()
@@ -126,6 +259,11 @@ export const useSubdomainStore = create<SubdomainState>()(
           console.log(
             '[DEBUG] Server is Minecraft nest, proceeding with subdomain fetch'
           )
+
+          // Get current server allocations for cleanup
+          // We need to get allocations from outside this store to avoid circular dependency
+          // The cleanup will be called externally when allocations change
+
           console.log('[DEBUG] Fetching subdomain for UUID:', serverUuid)
           const subdomainData = await getAutoSubdomain(token, serverUuid)
           console.log('[DEBUG] Subdomain data received:', subdomainData)
@@ -137,6 +275,11 @@ export const useSubdomainStore = create<SubdomainState>()(
               error: null,
             })
             console.log('[DEBUG] Subdomain set:', subdomainData.subdomain)
+
+            // Invalidate SWR cache to refresh SubdomainRow component
+            const cacheKey = `${token}::${serverUuid}`
+            console.log('[DEBUG] Invalidating SWR cache for key:', cacheKey)
+            mutate(cacheKey)
           } else {
             set({ loading: false, error: null })
           }

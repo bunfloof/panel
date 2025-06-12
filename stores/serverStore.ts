@@ -194,7 +194,31 @@ export const useServerStore = create<ServerState>()(
           if (serverInfo.internalId) {
             // Fetch extended server data first, then subdomain
             extendedServerStore.fetchExtendedServer(serverInfo.internalId)
-            subdomainStore.fetchSubdomain(serverInfo.uuid)
+
+            // Clean up orphaned subdomains before fetching new ones
+            if (serverInfo.allocations && serverInfo.allocations.length > 0) {
+              // Cleanup will set loading state, then we call fetchSubdomain after
+              subdomainStore
+                .cleanupOrphanedSubdomains(
+                  serverInfo.uuid,
+                  serverInfo.allocations
+                )
+                .then(() => {
+                  // After cleanup is complete, fetch subdomain (won't duplicate loading state)
+                  return subdomainStore.fetchSubdomain(serverInfo.uuid)
+                })
+                .catch((error) => {
+                  console.error(
+                    '[ERROR] Subdomain cleanup failed, proceeding with fetch anyway:',
+                    error
+                  )
+                  // Still try to fetch subdomain even if cleanup fails
+                  return subdomainStore.fetchSubdomain(serverInfo.uuid)
+                })
+            } else {
+              // No allocations available, just fetch normally
+              subdomainStore.fetchSubdomain(serverInfo.uuid)
+            }
           }
 
           return serverInfo

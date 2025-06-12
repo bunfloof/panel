@@ -46,7 +46,8 @@ const subdomainsFetcher = async (key: string) => {
 }
 
 export default function SubdomainRow() {
-  const { subdomain: primarySubdomain } = useSubdomainStore()
+  const { subdomain: primarySubdomain, loading: subdomainLoading } =
+    useSubdomainStore()
   const { server } = useServerStore()
   const { data: user } = useUserStore()
   const [isEditing, setIsEditing] = useState(false)
@@ -82,6 +83,8 @@ export default function SubdomainRow() {
   const currentSubdomain = primarySubdomainData
     ? `${primarySubdomainData.selectedname}.${primarySubdomainData.selectedzone}`
     : primarySubdomain
+
+  const isSubdomainLoading = subdomainLoading
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text)
@@ -168,7 +171,14 @@ export default function SubdomainRow() {
           Subdomain
         </th>
         <td className="px-4">
-          {currentSubdomain ? (
+          {isSubdomainLoading ? (
+            <div className="flex items-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">
+                Loading subdomain… please wait
+              </span>
+            </div>
+          ) : currentSubdomain ? (
             <div className="flex items-center gap-2 flex-wrap">
               <code className="px-2 py-1 bg-muted rounded text-sm font-mono break-all">
                 {currentSubdomain}
