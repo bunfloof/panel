@@ -66,6 +66,12 @@ export default function ServerSubNavigation({
       permission: 'backup.read',
     },
     {
+      name: 'BorgBackups',
+      path: `/server/${serverId}/borgbackups`,
+      exact: true,
+      permission: null,
+    },
+    {
       name: 'Network',
       path: `/server/${serverId}/network`,
       permission: 'allocation.read',

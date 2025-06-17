@@ -228,7 +228,7 @@ export function SubdomainTable() {
             No subdomains configured
           </h3>
           <p className="text-muted-foreground mb-4">
-            You haven’t set up any subdomains for this server yet. Subdomains
+            You haven't set up any subdomains for this server yet. Subdomains
             allow you to access your server through custom domain names.
           </p>
           <Button onClick={() => setShowCreateDialog(true)}>
@@ -261,7 +261,7 @@ export function SubdomainTable() {
       </div>
 
       {/* Desktop Table */}
-      <div className="hidden md:block bg-card">
+      <div className="hidden xl:block bg-card">
         <div className="border rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <Table className="min-w-full">
@@ -291,7 +291,7 @@ export function SubdomainTable() {
       </div>
 
       {/* Mobile Cards */}
-      <div className="md:hidden space-y-4 bg-card">
+      <div className="xl:hidden space-y-4 bg-card">
         {subdomains.map((subdomain: SubdomainObject) => (
           <SubdomainRow
             key={subdomain.id}

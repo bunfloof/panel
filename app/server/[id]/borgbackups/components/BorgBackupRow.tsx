@@ -1,0 +1,410 @@
+'use client'
+
+import { useState } from 'react'
+import { useServerStore } from '@/stores/serverStore'
+import { useUserStore } from '@/stores/userStore'
+import { TableCell, TableRow } from '@/components/ui/table'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  MoreHorizontal,
+  Download,
+  RotateCcw,
+  Trash2,
+  Lock,
+  LockOpen,
+  Calendar,
+  HardDrive,
+  Files,
+  Loader2,
+} from 'lucide-react'
+import { toast } from 'sonner'
+import {
+  BorgBackup,
+  restoreBackup,
+  deleteBackup,
+  downloadBackupToFile,
+} from '@/api/borg'
+import { formatBytes, formatDate } from './utils'
+
+interface BorgBackupRowProps {
+  backup: BorgBackup
+  onDeleted: () => void
+  onRestored: () => void
+  isMobile?: boolean
+}
+
+export function BorgBackupRow({
+  backup,
+  onDeleted,
+  onRestored,
+  isMobile = false,
+}: BorgBackupRowProps) {
+  const { server } = useServerStore()
+  const { data: user } = useUserStore()
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [showRestoreDialog, setShowRestoreDialog] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
+
+  // Helper to open modals with delay to allow dropdown menu to close
+  const openModal = (modalSetter: (value: boolean) => void) => {
+    // Add delay to allow dropdown menu to close naturally
+    setTimeout(() => {
+      modalSetter(true)
+    }, 50)
+  }
+
+  // Modal close handlers with proper cleanup
+  const handleModalClose = (modalSetter: (value: boolean) => void) => {
+    modalSetter(false)
+    // Ensure proper cleanup when modal closes
+    document.body.style.pointerEvents = ''
+  }
+
+  const handleRestore = async () => {
+    if (!user?.token || !server?.uuid) return
+
+    setIsLoading(true)
+    try {
+      const response = await restoreBackup(server.uuid, backup.name, user.token)
+
+      if (response.success) {
+        toast.success('Backup restore initiated successfully')
+        onRestored()
+      } else {
+        toast.error(response.error || 'Failed to restore backup')
+      }
+    } catch (error: any) {
+      console.error('Error restoring backup:', error)
+      toast.error(error.message || 'Failed to restore backup')
+    } finally {
+      setIsLoading(false)
+      setShowRestoreDialog(false)
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!user?.token || !server?.uuid) return
+
+    setIsLoading(true)
+    try {
+      const response = await deleteBackup(server.uuid, backup.name, user.token)
+
+      if (response.success) {
+        toast.success('Backup deleted successfully')
+        onDeleted()
+      } else {
+        toast.error(response.error || 'Failed to delete backup')
+      }
+    } catch (error: any) {
+      console.error('Error deleting backup:', error)
+      toast.error(error.message || 'Failed to delete backup')
+    } finally {
+      setIsLoading(false)
+      setShowDeleteDialog(false)
+    }
+  }
+
+  const handleDownload = async () => {
+    if (!user?.token || !server?.uuid) return
+
+    try {
+      toast.info('Starting download...')
+      await downloadBackupToFile(server.uuid, backup.name, '', user.token)
+      toast.success('Download started')
+    } catch (error: any) {
+      console.error('Error downloading backup:', error)
+      toast.error(error.message || 'Failed to download backup')
+    }
+  }
+
+  // Format the backup name for display
+  const displayName = backup.name.split('::')[1] || backup.name
+  const formattedDate = formatDate(backup.timestamp)
+  const formattedSize = formatBytes(backup.size)
+
+  if (isMobile) {
+    return (
+      <Card>
+        <CardContent className="p-4">
+          <div className="flex items-start justify-between">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-2">
+                <h3 className="font-medium truncate">{displayName}</h3>
+                <Badge
+                  variant={backup.locked ? 'destructive' : 'default'}
+                  className="text-xs"
+                >
+                  {backup.locked ? (
+                    <Lock className="h-3 w-3" />
+                  ) : (
+                    <LockOpen className="h-3 w-3" />
+                  )}
+                </Badge>
+              </div>
+
+              <div className="space-y-1 text-sm text-muted-foreground">
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-3 w-3" />
+                  <span>{formattedDate}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <HardDrive className="h-3 w-3" />
+                  <span>{formattedSize}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Files className="h-3 w-3" />
+                  <span>{backup.files.toLocaleString()} files</span>
+                </div>
+              </div>
+            </div>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                  {isLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <MoreHorizontal className="h-4 w-4" />
+                  )}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={handleDownload}>
+                  <Download className="h-4 w-4 mr-2" />
+                  Download
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => openModal(setShowRestoreDialog)}
+                  disabled={backup.locked}
+                >
+                  <RotateCcw className="h-4 w-4 mr-2" />
+                  Restore
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => openModal(setShowDeleteDialog)}
+                  className="text-destructive"
+                  disabled={backup.locked}
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </CardContent>
+
+        {/* Delete Dialog */}
+        <Dialog
+          open={showDeleteDialog}
+          onOpenChange={(open) => {
+            setShowDeleteDialog(open)
+            if (!open) {
+              // Ensure proper cleanup when dialog closes
+              document.body.style.pointerEvents = ''
+            }
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Delete Backup</DialogTitle>
+              <DialogDescription>
+                Are you sure you want to delete the backup "{displayName}"? This
+                action cannot be undone.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => setShowDeleteDialog(false)}
+              >
+                Cancel
+              </Button>
+              <Button variant="destructive" onClick={handleDelete}>
+                Delete
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Restore Dialog */}
+        <Dialog
+          open={showRestoreDialog}
+          onOpenChange={(open) => {
+            setShowRestoreDialog(open)
+            if (!open) {
+              // Ensure proper cleanup when dialog closes
+              document.body.style.pointerEvents = ''
+            }
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Restore Backup</DialogTitle>
+              <DialogDescription>
+                Are you sure you want to restore from backup "{displayName}"?
+                This will overwrite your current server data.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => setShowRestoreDialog(false)}
+              >
+                Cancel
+              </Button>
+              <Button onClick={handleRestore}>Restore</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </Card>
+    )
+  }
+
+  return (
+    <>
+      <TableRow>
+        <TableCell>
+          <div className="flex items-center gap-2">
+            <span className="font-medium">{displayName}</span>
+            {backup.locked && (
+              <Lock className="h-3 w-3 text-muted-foreground" />
+            )}
+          </div>
+        </TableCell>
+        <TableCell>{formattedDate}</TableCell>
+        <TableCell>{formattedSize}</TableCell>
+        <TableCell>{backup.files.toLocaleString()}</TableCell>
+        <TableCell>
+          <Badge
+            variant={
+              backup.locked
+                ? 'destructive'
+                : backup.status === 'completed'
+                ? 'default'
+                : 'secondary'
+            }
+          >
+            {backup.locked ? 'Locked' : backup.status}
+          </Badge>
+        </TableCell>
+        <TableCell>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                {isLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <MoreHorizontal className="h-4 w-4" />
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={handleDownload}>
+                <Download className="h-4 w-4 mr-2" />
+                Download
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => openModal(setShowRestoreDialog)}
+                disabled={backup.locked}
+              >
+                <RotateCcw className="h-4 w-4 mr-2" />
+                Restore
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => openModal(setShowDeleteDialog)}
+                className="text-destructive"
+                disabled={backup.locked}
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </TableCell>
+      </TableRow>
+
+      {/* Delete Dialog */}
+      <Dialog
+        open={showDeleteDialog}
+        onOpenChange={(open) => {
+          setShowDeleteDialog(open)
+          if (!open) {
+            // Ensure proper cleanup when dialog closes
+            document.body.style.pointerEvents = ''
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Backup</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete the backup "{displayName}"? This
+              action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowDeleteDialog(false)}
+            >
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleDelete}>
+              Delete
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Restore Dialog */}
+      <Dialog
+        open={showRestoreDialog}
+        onOpenChange={(open) => {
+          setShowRestoreDialog(open)
+          if (!open) {
+            // Ensure proper cleanup when dialog closes
+            document.body.style.pointerEvents = ''
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Restore Backup</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to restore from backup "{displayName}"? This
+              will overwrite your current server data.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowRestoreDialog(false)}
+            >
+              Cancel
+            </Button>
+            <Button onClick={handleRestore}>Restore</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}

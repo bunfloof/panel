@@ -64,6 +64,11 @@ export function useCurrentNavItems(): NavItem[] {
           permission: 'backup.read',
         },
         {
+          name: 'BorgBackups',
+          path: `/server/${serverId}/borgbackups`,
+          permission: 'backup.read',
+        },
+        {
           name: 'Network',
           path: `/server/${serverId}/network`,
           permission: 'allocation.read',
