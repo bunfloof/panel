@@ -83,6 +83,28 @@ export const downloadBackupWithSignedUrl = async (
 }
 
 /**
+ * Download a backup file for viewing (returns content, not download)
+ * This is used for file preview/viewing functionality
+ */
+export const downloadBackupForViewing = async (
+  serverUuid: string,
+  backupName: string,
+  filePath: string,
+  bearerToken: string
+): Promise<string> => {
+  const url = `${borgConfig.synBorgBaseUrl}/download/${serverUuid}/${backupName}/${filePath}`
+
+  const response = await axios.get(url, {
+    headers: {
+      Authorization: `Bearer ${bearerToken}`,
+    },
+    responseType: 'text', // Get as text for file viewing
+  })
+
+  return response.data
+}
+
+/**
  * Download specific files from backup using signed URL
  */
 export const downloadBackupFiles = async (

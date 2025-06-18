@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useServerStore } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
 import { TableCell, TableRow } from '@/components/ui/table'
@@ -34,6 +35,7 @@ import {
   HardDrive,
   Files,
   Loader2,
+  FolderOpen,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -203,10 +205,23 @@ export function BorgBackupRow({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild>
+                  <Link
+                    href={`/server/${
+                      server?.id
+                    }/borgbackups/browse?backup=${encodeURIComponent(
+                      backup.name
+                    )}`}
+                  >
+                    <FolderOpen className="h-4 w-4 mr-2" />
+                    Browse Files
+                  </Link>
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={handleDownload}>
                   <Download className="h-4 w-4 mr-2" />
                   Download
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onClick={() => openModal(setShowRestoreDialog)}
                   disabled={backup.locked || isOperationRunning}
@@ -214,7 +229,6 @@ export function BorgBackupRow({
                   <RotateCcw className="h-4 w-4 mr-2" />
                   Restore
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onClick={() => openModal(setShowDeleteDialog)}
                   className="text-destructive"
@@ -354,10 +368,23 @@ export function BorgBackupRow({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <DropdownMenuItem asChild>
+                <Link
+                  href={`/server/${
+                    server?.id
+                  }/borgbackups/browse?backup=${encodeURIComponent(
+                    backup.name
+                  )}`}
+                >
+                  <FolderOpen className="h-4 w-4 mr-2" />
+                  Browse Files
+                </Link>
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={handleDownload}>
                 <Download className="h-4 w-4 mr-2" />
                 Download
               </DropdownMenuItem>
+              <DropdownMenuSeparator />
               <DropdownMenuItem
                 onClick={() => openModal(setShowRestoreDialog)}
                 disabled={backup.locked || isOperationRunning}
@@ -365,7 +392,6 @@ export function BorgBackupRow({
                 <RotateCcw className="h-4 w-4 mr-2" />
                 Restore
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
               <DropdownMenuItem
                 onClick={() => openModal(setShowDeleteDialog)}
                 className="text-destructive"

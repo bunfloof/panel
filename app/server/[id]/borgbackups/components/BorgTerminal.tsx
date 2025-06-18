@@ -4,6 +4,8 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useServerStore } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
 import { useSidebarStore } from '@/stores/sidebarStore'
+import { useBorgTerminalStore } from '@/stores/borgTerminalStore'
+import { borgWebSocketManager } from '@/lib/borgWebSocketManager'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Terminal, Minimize2, Maximize2, ArrowDown } from 'lucide-react'
@@ -13,20 +15,28 @@ export default function BorgTerminal() {
   const { data: user } = useUserStore()
   const { isOpen: sidebarOpen, isClient } = useSidebarStore()
 
-  // Console state
-  const [consoleHeight, setConsoleHeight] = useState(300)
-  const [isConsoleVisible, setIsConsoleVisible] = useState(true)
-  const [consoleOutput, setConsoleOutput] = useState<string[]>([])
-  const [isConnected, setIsConnected] = useState(false)
+  // Use persistent terminal store
+  const {
+    consoleHeight,
+    isConsoleVisible,
+    consoleOutput,
+    isConnected,
+    isAtBottom,
+    shouldAutoScroll,
+    setConsoleHeight,
+    setIsConsoleVisible,
+    addConsoleOutput,
+    setIsConnected,
+    setIsAtBottom,
+    setShouldAutoScroll,
+  } = useBorgTerminalStore()
+
+  // Local UI state only (non-persistent)
   const [isResizing, setIsResizing] = useState(false)
-  const [isAtBottom, setIsAtBottom] = useState(true)
-  const [shouldAutoScroll, setShouldAutoScroll] = useState(true)
   const [isMobile, setIsMobile] = useState(false)
 
-  // Refs
+  // Refs for DOM manipulation
   const resizeRef = useRef<HTMLDivElement>(null)
-  const wsRef = useRef<WebSocket | null>(null)
-  const keepaliveRef = useRef<NodeJS.Timeout | null>(null)
   const scrollAreaRef = useRef<HTMLDivElement>(null)
 
   // Detect mobile/desktop for sidebar behavior
@@ -111,107 +121,16 @@ export default function BorgTerminal() {
     }
   }, [])
 
-  // WebSocket connection
+  // WebSocket connection using the manager
   useEffect(() => {
     if (!server?.uuid || !server?.node || !user?.token) return
 
-    const connectWebSocket = () => {
-      try {
-        // Use the node FQDN for the websocket connection with auth token
-        const wsUrl = `wss://${server.sftpDetails.ip}:3041/live/${server.uuid}?token=${user.token}`
-        const ws = new WebSocket(wsUrl)
+    // Connect using the WebSocket manager
+    borgWebSocketManager.connect(server.uuid, server.sftpDetails.ip, user.token)
 
-        ws.onopen = () => {
-          console.log('Borg console WebSocket connected')
-          setIsConnected(true)
-          setConsoleOutput((prev) => {
-            const updated = [
-              ...prev,
-              `[${new Date().toLocaleTimeString()}] Connected to borg console`,
-            ]
-            return updated.length > 1000 ? updated.slice(-1000) : updated
-          })
-
-          // Send initial keepalive and set up interval
-          ws.send('keepalive')
-          keepaliveRef.current = setInterval(() => {
-            if (ws.readyState === WebSocket.OPEN) {
-              ws.send('keepalive')
-            }
-          }, 30000) // Every 30 seconds
-        }
-
-        ws.onmessage = (event) => {
-          const message = event.data
-          setConsoleOutput((prev) => {
-            const updated = [...prev, message]
-            return updated.length > 1000 ? updated.slice(-1000) : updated
-          })
-
-          // Auto-scroll only if should auto scroll
-          if (shouldAutoScroll && scrollAreaRef.current) {
-            setTimeout(() => {
-              if (scrollAreaRef.current) {
-                scrollAreaRef.current.scrollTop =
-                  scrollAreaRef.current.scrollHeight
-              }
-            }, 10)
-          }
-        }
-
-        ws.onclose = () => {
-          console.log('Borg console WebSocket disconnected')
-          setIsConnected(false)
-          setConsoleOutput((prev) => {
-            const updated = [
-              ...prev,
-              `[${new Date().toLocaleTimeString()}] Disconnected from borg console`,
-            ]
-            return updated.length > 1000 ? updated.slice(-1000) : updated
-          })
-
-          if (keepaliveRef.current) {
-            clearInterval(keepaliveRef.current)
-            keepaliveRef.current = null
-          }
-
-          // Reconnect after 3 seconds
-          setTimeout(connectWebSocket, 3000)
-        }
-
-        ws.onerror = (error) => {
-          console.error('Borg console WebSocket error:', error)
-          setConsoleOutput((prev) => {
-            const updated = [
-              ...prev,
-              `[${new Date().toLocaleTimeString()}] WebSocket error occurred`,
-            ]
-            return updated.length > 1000 ? updated.slice(-1000) : updated
-          })
-        }
-
-        wsRef.current = ws
-      } catch (error) {
-        console.error('Failed to connect to borg console WebSocket:', error)
-        setConsoleOutput((prev) => {
-          const updated = [
-            ...prev,
-            `[${new Date().toLocaleTimeString()}] Failed to connect to borg console`,
-          ]
-          return updated.length > 1000 ? updated.slice(-1000) : updated
-        })
-      }
-    }
-
-    connectWebSocket()
-
+    // No cleanup needed - WebSocket manager handles persistence
     return () => {
-      if (wsRef.current) {
-        wsRef.current.close()
-      }
-      if (keepaliveRef.current) {
-        clearInterval(keepaliveRef.current)
-      }
+      // Don't disconnect on component unmount since we want persistence
     }
   }, [server?.uuid, server?.node, user?.token])
 
@@ -291,6 +210,7 @@ export default function BorgTerminal() {
               className="absolute inset-0 p-4 overflow-auto font-mono text-sm"
               ref={scrollAreaRef}
               onScroll={handleScroll}
+              data-borg-console-scroll
             >
               <div className="space-y-1 min-h-full">
                 {consoleOutput.length === 0 ? (
