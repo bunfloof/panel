@@ -1,62 +1,99 @@
 import axios from 'axios'
 import { borgConfig } from '@/config/borg'
 
-/**
- * Download a backup or specific file from a backup
- * Returns the response directly for file download handling
- */
-export const downloadBackup = async (
-  serverUuid: string,
-  backupName: string,
-  filePath: string = '',
-  bearerToken: string
-): Promise<any> => {
-  const url = filePath
-    ? `${borgConfig.synBorgBaseUrl}/download/${serverUuid}/${backupName}/${filePath}`
-    : `${borgConfig.synBorgBaseUrl}/download/${serverUuid}/${backupName}`
+interface SignedUrlResponse {
+  success: boolean
+  data?: {
+    download_url: string
+    expires_at: string
+    expires_in_seconds: number
+  }
+  error?: string
+}
 
-  const response = await axios.get(url, {
-    headers: {
-      Authorization: `Bearer ${bearerToken}`,
-    },
-    responseType: 'blob', // Important for file downloads
-  })
-
-  return response
+interface GenerateSignedUrlOptions {
+  paths?: string[]
+  expiresInHours?: number
 }
 
 /**
- * Helper function to trigger a download in the browser
+ * Generate a signed download URL for a backup
+ * This allows direct browser downloads without authentication headers
  */
-export const downloadBackupToFile = async (
+export const generateSignedUrl = async (
   serverUuid: string,
   backupName: string,
-  filePath: string = '',
   bearerToken: string,
-  filename?: string
-): Promise<void> => {
-  const response = await downloadBackup(
-    serverUuid,
-    backupName,
-    filePath,
-    bearerToken
+  options: GenerateSignedUrlOptions = {}
+): Promise<SignedUrlResponse> => {
+  const url = `${borgConfig.synBorgBaseUrl}/download/${serverUuid}/${backupName}/signed-url`
+
+  const response = await axios.post(
+    url,
+    {
+      paths: options.paths || [],
+      expires_in_hours: options.expiresInHours || 24,
+    },
+    {
+      headers: {
+        Authorization: `Bearer ${bearerToken}`,
+        'Content-Type': 'application/json',
+      },
+    }
   )
 
-  // Create a blob URL and trigger download
-  const blob = new Blob([response.data])
-  const url = window.URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
+  return response.data
+}
 
-  // Use provided filename or extract from path/backup name
-  const downloadFilename =
-    filename ||
-    (filePath ? filePath.split('/').pop() : `${backupName}.tar.gz`) ||
-    'backup.tar.gz'
+/**
+ * Download backup using signed URL - provides instant browser download
+ * This is the recommended method for downloading backups
+ */
+export const downloadBackupWithSignedUrl = async (
+  serverUuid: string,
+  backupName: string,
+  bearerToken: string,
+  options: GenerateSignedUrlOptions = {}
+): Promise<void> => {
+  try {
+    // Generate signed URL
+    const signedUrlResponse = await generateSignedUrl(
+      serverUuid,
+      backupName,
+      bearerToken,
+      options
+    )
 
-  link.download = downloadFilename
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  window.URL.revokeObjectURL(url)
+    if (!signedUrlResponse.success || !signedUrlResponse.data) {
+      throw new Error(
+        signedUrlResponse.error || 'Failed to generate signed URL'
+      )
+    }
+
+    // Direct browser download - instant feedback!
+    window.location.href = signedUrlResponse.data.download_url
+  } catch (error: any) {
+    console.error('Error generating signed download URL:', error)
+    throw new Error(
+      error.response?.data?.error ||
+        error.message ||
+        'Failed to download backup'
+    )
+  }
+}
+
+/**
+ * Download specific files from backup using signed URL
+ */
+export const downloadBackupFiles = async (
+  serverUuid: string,
+  backupName: string,
+  filePaths: string[],
+  bearerToken: string,
+  expiresInHours: number = 24
+): Promise<void> => {
+  return downloadBackupWithSignedUrl(serverUuid, backupName, bearerToken, {
+    paths: filePaths,
+    expiresInHours,
+  })
 }

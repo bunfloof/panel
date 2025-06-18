@@ -12,7 +12,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
-import { PlusIcon, Loader2, RefreshCw } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { PlusIcon, Loader2, RefreshCw, Activity, Clock } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   getBackups,
@@ -67,6 +68,7 @@ export function BorgBackupTable() {
 
   const backups = backupsResponse?.data?.backups || []
   const repository = backupsResponse?.data?.repository
+  const operationData = backupsResponse?.data
 
   const handleCreateBackup = async () => {
     if (!token || !server?.uuid) return
@@ -173,12 +175,46 @@ export function BorgBackupTable() {
             <RefreshCw className="h-4 w-4 mr-2" />
             Refresh
           </Button>
-          <Button onClick={() => setShowCreateDialog(true)}>
+          <Button
+            onClick={() => setShowCreateDialog(true)}
+            disabled={
+              operationData?.is_backup_running ||
+              operationData?.is_restore_running ||
+              false
+            }
+          >
             <PlusIcon className="h-4 w-4 mr-2" />
             Create Backup
           </Button>
         </div>
       </div>
+
+      {/* Operation Status Banner */}
+      {(operationData?.is_backup_running ||
+        operationData?.is_restore_running) && (
+        <Alert className="mb-6">
+          <Activity className="h-4 w-4" />
+          <AlertDescription>
+            {operationData?.active_operation_type === 'backup' && (
+              <span className="flex items-center gap-2">
+                <Clock className="h-3 w-3" />
+                Backup operation is currently running...
+              </span>
+            )}
+            {operationData?.active_operation_type === 'restore' && (
+              <span className="flex items-center gap-2">
+                <Clock className="h-3 w-3" />
+                Restore operation is currently running...
+              </span>
+            )}
+            {repository?.locked && (
+              <span className="text-sm text-muted-foreground ml-4">
+                Repository is locked during operation
+              </span>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* Desktop Table */}
       <div className="hidden lg:block bg-card">
@@ -202,6 +238,11 @@ export function BorgBackupTable() {
                     backup={backup}
                     onDeleted={refreshBackups}
                     onRestored={refreshBackups}
+                    isOperationRunning={
+                      operationData?.is_backup_running ||
+                      operationData?.is_restore_running ||
+                      false
+                    }
                   />
                 ))}
               </TableBody>
@@ -219,6 +260,11 @@ export function BorgBackupTable() {
             onDeleted={refreshBackups}
             onRestored={refreshBackups}
             isMobile
+            isOperationRunning={
+              operationData?.is_backup_running ||
+              operationData?.is_restore_running ||
+              false
+            }
           />
         ))}
       </div>

@@ -8,4 +8,8 @@ export { deleteBackup } from './deleteBackup'
 export { createBackup } from './createBackup'
 export { getProgress } from './getProgress'
 export { browseBackup } from './browseBackup'
-export { downloadBackup, downloadBackupToFile } from './downloadBackup'
+export {
+  downloadBackupWithSignedUrl,
+  downloadBackupFiles,
+  generateSignedUrl,
+} from './downloadBackup'

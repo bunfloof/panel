@@ -7,6 +7,7 @@ import { TableCell, TableRow } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
+import { Progress } from '@/components/ui/progress'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,7 +40,7 @@ import {
   BorgBackup,
   restoreBackup,
   deleteBackup,
-  downloadBackupToFile,
+  downloadBackupWithSignedUrl,
 } from '@/api/borg'
 import { formatBytes, formatDate } from './utils'
 
@@ -48,6 +49,7 @@ interface BorgBackupRowProps {
   onDeleted: () => void
   onRestored: () => void
   isMobile?: boolean
+  isOperationRunning?: boolean
 }
 
 export function BorgBackupRow({
@@ -55,6 +57,7 @@ export function BorgBackupRow({
   onDeleted,
   onRestored,
   isMobile = false,
+  isOperationRunning = false,
 }: BorgBackupRowProps) {
   const { server } = useServerStore()
   const { data: user } = useUserStore()
@@ -125,8 +128,8 @@ export function BorgBackupRow({
     if (!user?.token || !server?.uuid) return
 
     try {
-      toast.info('Starting download...')
-      await downloadBackupToFile(server.uuid, backup.name, '', user.token)
+      toast.info('Generating download link...')
+      await downloadBackupWithSignedUrl(server.uuid, backup.name, user.token)
       toast.success('Download started')
     } catch (error: any) {
       console.error('Error downloading backup:', error)
@@ -172,6 +175,20 @@ export function BorgBackupRow({
                   <Files className="h-3 w-3" />
                   <span>{backup.files.toLocaleString()} files</span>
                 </div>
+                {backup.progress !== undefined && (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span>Progress</span>
+                      <span>{backup.progress.toFixed(1)}%</span>
+                    </div>
+                    <Progress value={backup.progress} className="h-1" />
+                  </div>
+                )}
+                {backup.message && (
+                  <div className="text-xs text-muted-foreground">
+                    {backup.message}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -192,7 +209,7 @@ export function BorgBackupRow({
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => openModal(setShowRestoreDialog)}
-                  disabled={backup.locked}
+                  disabled={backup.locked || isOperationRunning}
                 >
                   <RotateCcw className="h-4 w-4 mr-2" />
                   Restore
@@ -201,7 +218,7 @@ export function BorgBackupRow({
                 <DropdownMenuItem
                   onClick={() => openModal(setShowDeleteDialog)}
                   className="text-destructive"
-                  disabled={backup.locked}
+                  disabled={backup.locked || isOperationRunning}
                 >
                   <Trash2 className="h-4 w-4 mr-2" />
                   Delete
@@ -293,17 +310,37 @@ export function BorgBackupRow({
         <TableCell>{formattedSize}</TableCell>
         <TableCell>{backup.files.toLocaleString()}</TableCell>
         <TableCell>
-          <Badge
-            variant={
-              backup.locked
-                ? 'destructive'
-                : backup.status === 'completed'
-                ? 'default'
-                : 'secondary'
-            }
-          >
-            {backup.locked ? 'Locked' : backup.status}
-          </Badge>
+          <div className="space-y-1">
+            <Badge
+              variant={
+                backup.locked
+                  ? 'destructive'
+                  : backup.status === 'completed'
+                  ? 'default'
+                  : backup.status === 'running' || backup.status === 'restoring'
+                  ? 'secondary'
+                  : 'outline'
+              }
+            >
+              {backup.locked ? 'Locked' : backup.status}
+            </Badge>
+            {backup.progress !== undefined && (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>{backup.progress.toFixed(1)}%</span>
+                </div>
+                <Progress value={backup.progress} className="h-1" />
+              </div>
+            )}
+            {backup.message && (
+              <div
+                className="text-xs text-muted-foreground truncate"
+                title={backup.message}
+              >
+                {backup.message}
+              </div>
+            )}
+          </div>
         </TableCell>
         <TableCell>
           <DropdownMenu>
@@ -323,7 +360,7 @@ export function BorgBackupRow({
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => openModal(setShowRestoreDialog)}
-                disabled={backup.locked}
+                disabled={backup.locked || isOperationRunning}
               >
                 <RotateCcw className="h-4 w-4 mr-2" />
                 Restore
@@ -332,7 +369,7 @@ export function BorgBackupRow({
               <DropdownMenuItem
                 onClick={() => openModal(setShowDeleteDialog)}
                 className="text-destructive"
-                disabled={backup.locked}
+                disabled={backup.locked || isOperationRunning}
               >
                 <Trash2 className="h-4 w-4 mr-2" />
                 Delete

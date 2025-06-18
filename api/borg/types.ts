@@ -13,6 +13,8 @@ export interface BorgBackup {
   files: number
   locked: boolean
   status: string
+  progress?: number
+  message?: string
 }
 
 export interface BorgRepository {
@@ -26,6 +28,10 @@ export interface BorgRepository {
 export interface BorgBackupData {
   backups: BorgBackup[]
   repository: BorgRepository
+  is_backup_running: boolean
+  is_restore_running: boolean
+  active_operation_type: string | null
+  cache_used: boolean
 }
 
 export type BorgBackupListResponse = BorgResponse<BorgBackupData>
