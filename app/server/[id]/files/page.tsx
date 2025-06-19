@@ -179,7 +179,7 @@ export default function FilesPage() {
 
   // Extract directory from URL query parameters and update state
   useEffect(() => {
-    const dirParam = searchParams.get('dir')
+    const dirParam = searchParams?.get('dir')
     if (dirParam) {
       // Clean and set the directory path
       setDirectory(cleanDirectoryPath(dirParam))
@@ -195,7 +195,7 @@ export default function FilesPage() {
     isLoading,
     isValidating,
   } = useSWR(`${serverId}::${directory}`, directoryFetcher, {
-    revalidateOnFocus: false,
+    revalidateOnFocus: true,
     revalidateOnReconnect: false,
     revalidateIfStale: true,
     dedupingInterval: 5000,

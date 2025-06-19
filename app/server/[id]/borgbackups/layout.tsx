@@ -1,5 +1,7 @@
 'use client'
 
+import BorgTerminal from './components/BorgTerminal'
+
 interface BorgBackupsLayoutProps {
   children: React.ReactNode
 }
@@ -11,6 +13,9 @@ export default function BorgBackupsLayout({
     <div className="relative">
       {/* Main content area */}
       <div className="">{children}</div>
+
+      {/* Borg Terminal */}
+      <BorgTerminal />
     </div>
   )
 }

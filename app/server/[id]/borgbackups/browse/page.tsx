@@ -60,14 +60,14 @@ const sortFiles = (
 // Custom fetcher for backup browsing
 const backupBrowserFetcher = async (key: string) => {
   // Parse the JSON key
-  const { serverId, backupName, path, token } = JSON.parse(key)
+  const { serverUuid, backupName, path, token } = JSON.parse(key)
 
   // Validate token before making API call
   if (!token || token.trim() === '') {
     throw new Error('Authentication token is missing or empty')
   }
 
-  const data = await browseBackup(serverId, backupName, path || '', token)
+  const data = await browseBackup(serverUuid, backupName, path || '', token)
   return data.data
 }
 
@@ -75,7 +75,8 @@ export default function BackupBrowserPage() {
   const { server } = useServerStore()
   const { data: user } = useUserStore()
   const searchParams = useSearchParams()
-  const serverId = server?.uuid as string
+  const serverUuid = server?.uuid as string
+  const serverId = server?.id as string
 
   const [error, setError] = useState<string | null>(null)
   const [sortBy, setSortBy] = useState<string>('name')
@@ -95,9 +96,9 @@ export default function BackupBrowserPage() {
     isLoading,
     isValidating,
   } = useSWR(
-    backupName && user?.token && user.token.trim() !== '' && serverId
+    backupName && user?.token && user.token.trim() !== '' && serverUuid
       ? JSON.stringify({
-          serverId,
+          serverUuid,
           backupName,
           path: currentPath,
           token: user.token,
@@ -126,16 +127,16 @@ export default function BackupBrowserPage() {
   // Function to retry loading after an error
   const handleRetry = useCallback(() => {
     setError(null)
-    if (backupName && user?.token && user.token.trim() !== '' && serverId) {
+    if (backupName && user?.token && user.token.trim() !== '' && serverUuid) {
       const key = JSON.stringify({
-        serverId,
+        serverUuid,
         backupName,
         path: currentPath,
         token: user.token,
       })
       mutate(key)
     }
-  }, [serverId, backupName, currentPath, user?.token])
+  }, [serverUuid, backupName, currentPath, user?.token])
 
   // Handle "select all" functionality
   const handleSelectAll = (checked: boolean) => {
@@ -165,12 +166,12 @@ export default function BackupBrowserPage() {
 
   // Handle downloading entire current directory
   const handleDownloadDirectory = async () => {
-    if (!user?.token || !user.token.trim() || !serverId || !backupName) return
+    if (!user?.token || !user.token.trim() || !serverUuid || !backupName) return
 
     try {
       toast.info('Generating download link...')
       const paths = currentPath ? [currentPath] : []
-      await downloadBackupFiles(serverId, backupName, paths, user.token)
+      await downloadBackupFiles(serverUuid, backupName, paths, user.token)
       toast.success('Download started')
     } catch (error: any) {
       console.error('Error downloading directory:', error)
@@ -272,8 +273,14 @@ export default function BackupBrowserPage() {
               </p>
             ) : (
               <div className="border rounded-md overflow-hidden">
+                <div className="rounded bg-amber-50 p-3">
+                  <p className="text-amber-800 text-sm text-center">
+                    Browsing backup {backupName} in{' '}
+                    <strong>read only mode</strong>.
+                  </p>
+                </div>
                 {browseData.entries.length > 1250 && (
-                  <div className="rounded bg-amber-50 mb-4 p-3">
+                  <div className="rounded bg-amber-50 p-3">
                     <p className="text-amber-800 text-sm text-center">
                       This directory is too large to display in the browser,
                       limiting the output to the first 1250 files.
@@ -337,7 +344,7 @@ export default function BackupBrowserPage() {
                       key={entry.path}
                       entry={entry}
                       backupName={backupName}
-                      serverId={serverId}
+                      serverUuid={serverUuid}
                     />
                   ))}
                 </div>

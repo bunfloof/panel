@@ -4,7 +4,7 @@ import { BorgBackupTable } from './components/BorgBackupTable'
 
 export default function BorgBackupsPage() {
   return (
-    <div className="space-y-6">
+    <div className="container mx-auto p-4">
       <BorgBackupTable />
     </div>
   )

@@ -47,7 +47,7 @@ import { downloadBackupFiles, selectiveRestore } from '@/api/borg'
 interface Props {
   entry: BorgBrowseEntry
   backupName: string
-  serverId: string
+  serverUuid: string
 }
 
 // Helper to format file sizes
@@ -196,7 +196,7 @@ Clickable.displayName = 'Clickable'
 export default function BackupBrowserRow({
   entry,
   backupName,
-  serverId,
+  serverUuid,
 }: Props) {
   const { data: user } = useUserStore()
   const [isDownloading, setIsDownloading] = useState(false)
@@ -211,7 +211,7 @@ export default function BackupBrowserRow({
     setIsDownloading(true)
     try {
       toast.info('Generating download link...')
-      await downloadBackupFiles(serverId, backupName, [entry.path], user.token)
+      await downloadBackupFiles(serverUuid, backupName, [entry.path], user.token)
       toast.success('Download started')
     } catch (error: any) {
       console.error('Error downloading file:', error)
@@ -224,7 +224,7 @@ export default function BackupBrowserRow({
   const handleNavigation = () => {
     if (entry.is_directory) {
       // Navigate to subdirectory
-      const path = `/server/${serverId}/borgbackups/browse?backup=${encodeURIComponent(
+      const path = `./browse?backup=${encodeURIComponent(
         backupName
       )}&path=${encodeURIComponent(entry.path)}`
       router.push(path)
@@ -234,7 +234,7 @@ export default function BackupBrowserRow({
   const handleView = () => {
     if (!entry.is_directory && canViewFile(entry.name)) {
       // Navigate to file viewer
-      const path = `/server/${serverId}/borgbackups/browse/view?backup=${encodeURIComponent(
+      const path = `./browse/view?backup=${encodeURIComponent(
         backupName
       )}&file=${encodeURIComponent(entry.path)}`
       router.push(path)
@@ -249,7 +249,7 @@ export default function BackupBrowserRow({
 
     try {
       const response = await selectiveRestore(
-        serverId,
+        serverUuid,
         backupName,
         {
           paths: [entry.path],

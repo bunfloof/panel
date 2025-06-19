@@ -49,6 +49,7 @@ export default function BackupBrowserBreadcrumbs({
 
   return (
     <div className="flex flex-grow-0 items-center text-sm overflow-x-auto">
+      <div className="w-12" />
       <Breadcrumb>
         <BreadcrumbList className="gap-0.5 sm:gap-0.5 text-sm">
           <BreadcrumbItem className="gap-0.5 sm:gap-0.5">

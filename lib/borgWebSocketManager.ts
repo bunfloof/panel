@@ -1,11 +1,19 @@
 import { useBorgTerminalStore } from '@/stores/borgTerminalStore'
 
+// Module-level connection tracking (similar to websocketStore.ts pattern)
+let activeConnection = false
+let shouldReconnect = true
+let reconnectTimeout: NodeJS.Timeout | null = null
+let currentServerInfo: {
+  serverUuid: string
+  serverIp: string
+  userToken: string
+} | null = null
+
 class BorgWebSocketManager {
   private static instance: BorgWebSocketManager
   private ws: WebSocket | null = null
   private keepAliveInterval: NodeJS.Timeout | null = null
-  private currentConnectionKey: string | null = null
-  private reconnectTimeout: NodeJS.Timeout | null = null
 
   static getInstance(): BorgWebSocketManager {
     if (!BorgWebSocketManager.instance) {
@@ -17,23 +25,35 @@ class BorgWebSocketManager {
   connect(serverUuid: string, serverIp: string, userToken: string) {
     const connectionKey = `${serverUuid}-${userToken}`
 
-    // If already connected to the same server, do nothing
-    if (
-      this.ws?.readyState === WebSocket.OPEN &&
-      this.currentConnectionKey === connectionKey
-    ) {
-      console.log('🔗 Already connected to borg console for this server')
-      useBorgTerminalStore.getState().setIsConnected(true)
+    console.log('[BORG] Connect called with server:', serverUuid)
+
+    // Prevent duplicate connections
+    if (activeConnection) {
+      console.log('[BORG] Skipping connection - already active')
+      // If already connected to the same server, just update connection state
+      if (
+        this.ws?.readyState === WebSocket.OPEN &&
+        currentServerInfo?.serverUuid === serverUuid
+      ) {
+        useBorgTerminalStore.getState().setConnectionState('connected')
+      }
       return
     }
 
-    // Disconnect from previous server if different
-    if (this.currentConnectionKey !== connectionKey) {
-      console.log('🔄 Switching borg console connection to new server')
-      this.disconnect()
+    activeConnection = true
+    shouldReconnect = true
+
+    // Store server info for reconnection
+    currentServerInfo = { serverUuid, serverIp, userToken }
+
+    // Close any existing connection
+    if (this.ws) {
+      console.log('[BORG] Closing existing socket connection')
+      this.ws.close()
+      this.ws = null
+      useBorgTerminalStore.getState().setConnectionState('disconnected')
     }
 
-    this.currentConnectionKey = connectionKey
     this.createConnection(serverUuid, serverIp, userToken)
   }
 
@@ -43,18 +63,23 @@ class BorgWebSocketManager {
     userToken: string
   ) {
     try {
-      console.log('🚀 Creating new borg console WebSocket connection')
+      console.log('[BORG] Creating new borg console WebSocket connection')
 
-      const wsUrl = `wss://${serverIp}:3041/live/${serverUuid}?token=${userToken}`
+      if (!shouldReconnect) {
+        console.log('[BORG] Connection cancelled - reconnect disabled')
+        activeConnection = false
+        return
+      }
+
+      // Set connecting state immediately
+      useBorgTerminalStore.getState().setConnectionState('connecting')
+
+      const wsUrl = `wss://${serverIp}:3041/live-limited/${serverUuid}?token=${userToken}`
       this.ws = new WebSocket(wsUrl)
 
       this.ws.onopen = () => {
-        console.log('✅ Borg console WebSocket connected')
-        const store = useBorgTerminalStore.getState()
-        store.setIsConnected(true)
-        store.addConsoleOutput(
-          `[${new Date().toLocaleTimeString()}] Connected to borg console`
-        )
+        console.log('[BORG] WebSocket connected')
+        useBorgTerminalStore.getState().setConnectionState('connected')
 
         // Send initial keepalive and set up interval
         this.ws?.send('keepalive')
@@ -67,71 +92,94 @@ class BorgWebSocketManager {
 
       this.ws.onmessage = (event) => {
         const message = event.data
-        const store = useBorgTerminalStore.getState()
-        store.addConsoleOutput(message)
 
-        // Auto-scroll if enabled
-        if (store.shouldAutoScroll) {
-          // Trigger auto-scroll after a short delay to ensure DOM is updated
-          setTimeout(() => {
-            const scrollArea = document.querySelector(
-              '[data-borg-console-scroll]'
-            ) as HTMLDivElement
-            if (scrollArea) {
-              scrollArea.scrollTop = scrollArea.scrollHeight
-            }
-          }, 10)
+        // Filter out system messages - don't add them to console output
+        const systemMessages = [
+          'Connected to borg console',
+          'Disconnected from borg console',
+          'WebSocket error occurred',
+          'Failed to connect to borg console',
+        ]
+
+        const isSystemMessage = systemMessages.some((sysMsg) =>
+          message.includes(sysMsg)
+        )
+
+        if (!isSystemMessage) {
+          const store = useBorgTerminalStore.getState()
+          store.addConsoleOutput(message)
+
+          // Auto-scroll if enabled
+          if (store.shouldAutoScroll) {
+            setTimeout(() => {
+              const scrollArea = document.querySelector(
+                '[data-borg-console-scroll]'
+              ) as HTMLDivElement
+              if (scrollArea) {
+                scrollArea.scrollTop = scrollArea.scrollHeight
+              }
+            }, 10)
+          }
         }
       }
 
-      this.ws.onclose = () => {
-        console.log('❌ Borg console WebSocket disconnected')
-        const store = useBorgTerminalStore.getState()
-        store.setIsConnected(false)
-        store.addConsoleOutput(
-          `[${new Date().toLocaleTimeString()}] Disconnected from borg console`
+      this.ws.onclose = (event) => {
+        console.log(
+          '[BORG] Socket closed - code:',
+          event.code,
+          'reason:',
+          event.reason
         )
+        useBorgTerminalStore.getState().setConnectionState('disconnected')
+        activeConnection = false
 
         if (this.keepAliveInterval) {
           clearInterval(this.keepAliveInterval)
           this.keepAliveInterval = null
         }
 
-        // Auto-reconnect after 3 seconds
-        this.reconnectTimeout = setTimeout(() => {
-          if (this.currentConnectionKey) {
-            const [serverUuid, userToken] = this.currentConnectionKey.split('-')
-            // We need to store serverIp separately or get it from elsewhere
-            // For now, let's not auto-reconnect to avoid issues
-            console.log('🔄 Auto-reconnect scheduled (but not implemented yet)')
-          }
-        }, 3000)
+        // Clear any existing reconnect timeout
+        if (reconnectTimeout) {
+          clearTimeout(reconnectTimeout)
+          reconnectTimeout = null
+        }
+
+        // Only reconnect if not explicitly disconnected and shouldReconnect is true
+        if (shouldReconnect && event.code !== 1000) {
+          console.log('[BORG] Scheduling reconnect in 5 seconds')
+          reconnectTimeout = setTimeout(() => {
+            if (shouldReconnect && currentServerInfo) {
+              console.log('[BORG] Attempting reconnect')
+              this.connect(
+                currentServerInfo.serverUuid,
+                currentServerInfo.serverIp,
+                currentServerInfo.userToken
+              )
+            }
+            reconnectTimeout = null
+          }, 5000)
+        }
       }
 
       this.ws.onerror = (error) => {
-        console.error('❌ Borg console WebSocket error:', error)
-        useBorgTerminalStore
-          .getState()
-          .addConsoleOutput(
-            `[${new Date().toLocaleTimeString()}] WebSocket error occurred`
-          )
+        console.error('[BORG] WebSocket error:', error)
+        activeConnection = false
+        // Don't add error messages to console output
       }
     } catch (error) {
-      console.error('❌ Failed to create borg console WebSocket:', error)
-      useBorgTerminalStore
-        .getState()
-        .addConsoleOutput(
-          `[${new Date().toLocaleTimeString()}] Failed to connect to borg console`
-        )
+      console.error('[BORG] Failed to create WebSocket:', error)
+      useBorgTerminalStore.getState().setConnectionState('disconnected')
+      activeConnection = false
     }
   }
 
   disconnect() {
-    console.log('🔌 Disconnecting borg console WebSocket')
+    console.log('[BORG] Disconnecting WebSocket')
+    shouldReconnect = false
 
-    if (this.reconnectTimeout) {
-      clearTimeout(this.reconnectTimeout)
-      this.reconnectTimeout = null
+    if (reconnectTimeout) {
+      clearTimeout(reconnectTimeout)
+      reconnectTimeout = null
     }
 
     if (this.keepAliveInterval) {
@@ -140,12 +188,14 @@ class BorgWebSocketManager {
     }
 
     if (this.ws) {
-      this.ws.close()
+      this.ws.close(1000) // Normal closure
       this.ws = null
     }
 
-    this.currentConnectionKey = null
-    useBorgTerminalStore.getState().setIsConnected(false)
+    // Clear connection state
+    activeConnection = false
+    currentServerInfo = null
+    useBorgTerminalStore.getState().setConnectionState('disconnected')
   }
 
   isConnected(): boolean {
@@ -153,7 +203,9 @@ class BorgWebSocketManager {
   }
 
   getCurrentConnectionKey(): string | null {
-    return this.currentConnectionKey
+    return currentServerInfo
+      ? `${currentServerInfo.serverUuid}-${currentServerInfo.userToken}`
+      : null
   }
 }
 

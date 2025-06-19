@@ -31,8 +31,8 @@ export default function FileEditPage() {
   const serverId = server?.uuid as string
 
   // Determine if we're editing or creating a new file
-  const isNewFile = !searchParams.get('dir')
-  const filePath = searchParams.get('dir') || '/'
+  const isNewFile = !searchParams?.get('dir')
+  const filePath = searchParams?.get('dir') || '/'
 
   const [error, setError] = useState<string | null>(null)
   const [content, setContent] = useState('')
@@ -46,6 +46,18 @@ export default function FileEditPage() {
 
   const { setDirectory } = useFilesStore()
 
+  // Set directory for both new and existing files
+  useEffect(() => {
+    if (isNewFile) {
+      // For new files, set directory to root
+      setDirectory('/')
+    } else {
+      // For existing files, set directory to the file's directory
+      const path = filePath
+      setDirectory(dirname(path))
+    }
+  }, [isNewFile, filePath, setDirectory])
+
   // Load file content directly when editing
   useEffect(() => {
     if (isNewFile) return
@@ -54,7 +66,6 @@ export default function FileEditPage() {
     setError(null)
 
     const path = filePath
-    setDirectory(dirname(path))
 
     getFileContents(serverId, path)
       .then((fileContent) => {
@@ -68,7 +79,7 @@ export default function FileEditPage() {
         })
       })
       .finally(() => setLoading(false))
-  }, [isNewFile, filePath, serverId, setDirectory])
+  }, [isNewFile, filePath, serverId])
 
   // Save file using the original Pterodactyl implementation pattern
   const save = async (name?: string) => {
@@ -84,7 +95,7 @@ export default function FileEditPage() {
       const currentContent = await editorContentRef.current()
 
       // Use the path from parameters or create a new one
-      const saveFilePath = name || searchParams.get('dir') || '/'
+      const saveFilePath = name || searchParams?.get('dir') || '/'
 
       // Save the file content
       await saveFileContents(serverId, saveFilePath, currentContent)
@@ -130,7 +141,7 @@ export default function FileEditPage() {
         {filePath && filePath.endsWith('.pteroignore') && (
           <div className="mb-4 p-4 border-l-4 border-blue-500 bg-blue-50 rounded">
             <p className="text-sm text-gray-700">
-              You’re editing a{' '}
+              You're editing a{' '}
               <code className="bg-gray-100 px-1 py-0.5 rounded">
                 .pteroignore
               </code>{' '}

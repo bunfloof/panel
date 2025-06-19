@@ -1,13 +1,11 @@
 'use client'
 
 import { Suspense } from 'react'
-import { usePathname } from 'next/navigation'
 import ServerSubNavigation from '../../components/ServerSubNavigation'
 import { ConflictStateRenderer } from '@/components/ConflictStateRenderer'
 import { Spinner } from '@/components/ui/spinner'
 import { useServerStateManager } from './ServerStateManager'
 import WebSocketStatus from '@/components/WebSocketStatus'
-import BorgTerminal from './borgbackups/components/BorgTerminal'
 
 // Loading component to show while fetching server data
 function ServerLoading() {
@@ -29,10 +27,6 @@ export default function ServerLayout({ children }: ServerLayoutProps) {
   // Get all server state from our custom hook
   const { server, loading, error, inConflictState, isConsoleTab } =
     useServerStateManager()
-
-  // Get current pathname to conditionally show BorgTerminal
-  const pathname = usePathname()
-  const isBorgBackupsPage = pathname?.includes('/borgbackups')
 
   return (
     <ServerSubNavigation serverId={server?.id || ''}>
@@ -68,9 +62,6 @@ export default function ServerLayout({ children }: ServerLayoutProps) {
           server &&
           children}
       </Suspense>
-
-      {/* Borg Terminal - only show on borgbackups pages */}
-      {isBorgBackupsPage && <BorgTerminal />}
     </ServerSubNavigation>
   )
 }

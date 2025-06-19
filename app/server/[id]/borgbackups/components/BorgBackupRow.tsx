@@ -43,6 +43,8 @@ import {
   restoreBackup,
   deleteBackup,
   downloadBackupWithSignedUrl,
+  lockBackup,
+  unlockBackup,
 } from '@/api/borg'
 import { formatBytes, formatDate } from './utils'
 
@@ -139,6 +141,48 @@ export function BorgBackupRow({
     }
   }
 
+  const handleLock = async () => {
+    if (!user?.token || !server?.uuid) return
+
+    setIsLoading(true)
+    try {
+      const response = await lockBackup(server.uuid, backup.name, user.token)
+
+      if (response.success) {
+        toast.success('Backup locked successfully')
+        onRestored() // Trigger refresh to update the locked status
+      } else {
+        toast.error(response.error || 'Failed to lock backup')
+      }
+    } catch (error: any) {
+      console.error('Error locking backup:', error)
+      toast.error(error.message || 'Failed to lock backup')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleUnlock = async () => {
+    if (!user?.token || !server?.uuid) return
+
+    setIsLoading(true)
+    try {
+      const response = await unlockBackup(server.uuid, backup.name, user.token)
+
+      if (response.success) {
+        toast.success('Backup unlocked successfully')
+        onRestored() // Trigger refresh to update the locked status
+      } else {
+        toast.error(response.error || 'Failed to unlock backup')
+      }
+    } catch (error: any) {
+      console.error('Error unlocking backup:', error)
+      toast.error(error.message || 'Failed to unlock backup')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
   // Format the backup name for display
   const displayName = backup.name.split('::')[1] || backup.name
   const formattedDate = formatDate(backup.timestamp)
@@ -151,16 +195,22 @@ export function BorgBackupRow({
           <div className="flex items-start justify-between">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-2">
-                <h3 className="font-medium truncate">{displayName}</h3>
+                <h3 className="font-medium truncate" title={displayName}>
+                  {displayName}
+                </h3>
+                {backup.locked && <Lock className="h-4 w-4 text-yellow-500" />}
                 <Badge
-                  variant={backup.locked ? 'destructive' : 'default'}
+                  variant={
+                    backup.status === 'completed'
+                      ? 'default'
+                      : backup.status === 'running' ||
+                        backup.status === 'restoring'
+                      ? 'secondary'
+                      : 'outline'
+                  }
                   className="text-xs"
                 >
-                  {backup.locked ? (
-                    <Lock className="h-3 w-3" />
-                  ) : (
-                    <LockOpen className="h-3 w-3" />
-                  )}
+                  {backup.status}
                 </Badge>
               </div>
 
@@ -207,9 +257,7 @@ export function BorgBackupRow({
               <DropdownMenuContent align="end">
                 <DropdownMenuItem asChild>
                   <Link
-                    href={`/server/${
-                      server?.id
-                    }/borgbackups/browse?backup=${encodeURIComponent(
+                    href={`./borgbackups/browse?backup=${encodeURIComponent(
                       backup.name
                     )}`}
                   >
@@ -222,9 +270,26 @@ export function BorgBackupRow({
                   Download
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
+                {backup.locked ? (
+                  <DropdownMenuItem
+                    onClick={handleUnlock}
+                    disabled={isOperationRunning}
+                  >
+                    <LockOpen className="h-4 w-4 mr-2" />
+                    Unlock
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem
+                    onClick={handleLock}
+                    disabled={isOperationRunning}
+                  >
+                    <Lock className="h-4 w-4 mr-2" />
+                    Lock
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem
                   onClick={() => openModal(setShowRestoreDialog)}
-                  disabled={backup.locked || isOperationRunning}
+                  disabled={isOperationRunning}
                 >
                   <RotateCcw className="h-4 w-4 mr-2" />
                   Restore
@@ -246,10 +311,12 @@ export function BorgBackupRow({
         <Dialog
           open={showDeleteDialog}
           onOpenChange={(open) => {
-            setShowDeleteDialog(open)
-            if (!open) {
-              // Ensure proper cleanup when dialog closes
-              document.body.style.pointerEvents = ''
+            if (!isLoading) {
+              setShowDeleteDialog(open)
+              if (!open) {
+                // Ensure proper cleanup when dialog closes
+                document.body.style.pointerEvents = ''
+              }
             }
           }}
         >
@@ -265,11 +332,23 @@ export function BorgBackupRow({
               <Button
                 variant="outline"
                 onClick={() => setShowDeleteDialog(false)}
+                disabled={isLoading}
               >
                 Cancel
               </Button>
-              <Button variant="destructive" onClick={handleDelete}>
-                Delete
+              <Button
+                variant="destructive"
+                onClick={handleDelete}
+                disabled={isLoading}
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  'Delete'
+                )}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -279,10 +358,12 @@ export function BorgBackupRow({
         <Dialog
           open={showRestoreDialog}
           onOpenChange={(open) => {
-            setShowRestoreDialog(open)
-            if (!open) {
-              // Ensure proper cleanup when dialog closes
-              document.body.style.pointerEvents = ''
+            if (!isLoading) {
+              setShowRestoreDialog(open)
+              if (!open) {
+                // Ensure proper cleanup when dialog closes
+                document.body.style.pointerEvents = ''
+              }
             }
           }}
         >
@@ -298,10 +379,20 @@ export function BorgBackupRow({
               <Button
                 variant="outline"
                 onClick={() => setShowRestoreDialog(false)}
+                disabled={isLoading}
               >
                 Cancel
               </Button>
-              <Button onClick={handleRestore}>Restore</Button>
+              <Button onClick={handleRestore} disabled={isLoading}>
+                {isLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Restoring...
+                  </>
+                ) : (
+                  'Restore'
+                )}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -312,11 +403,13 @@ export function BorgBackupRow({
   return (
     <>
       <TableRow>
-        <TableCell>
+        <TableCell className="min-w-0 max-w-[250px]">
           <div className="flex items-center gap-2">
-            <span className="font-medium">{displayName}</span>
+            <div className="font-medium truncate" title={displayName}>
+              {displayName}
+            </div>
             {backup.locked && (
-              <Lock className="h-3 w-3 text-muted-foreground" />
+              <Lock className="h-4 w-4 text-yellow-500 shrink-0" />
             )}
           </div>
         </TableCell>
@@ -327,33 +420,15 @@ export function BorgBackupRow({
           <div className="space-y-1">
             <Badge
               variant={
-                backup.locked
-                  ? 'destructive'
-                  : backup.status === 'completed'
+                backup.status === 'completed'
                   ? 'default'
                   : backup.status === 'running' || backup.status === 'restoring'
                   ? 'secondary'
                   : 'outline'
               }
             >
-              {backup.locked ? 'Locked' : backup.status}
+              {backup.status}
             </Badge>
-            {backup.progress !== undefined && (
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>{backup.progress.toFixed(1)}%</span>
-                </div>
-                <Progress value={backup.progress} className="h-1" />
-              </div>
-            )}
-            {backup.message && (
-              <div
-                className="text-xs text-muted-foreground truncate"
-                title={backup.message}
-              >
-                {backup.message}
-              </div>
-            )}
           </div>
         </TableCell>
         <TableCell>
@@ -385,9 +460,26 @@ export function BorgBackupRow({
                 Download
               </DropdownMenuItem>
               <DropdownMenuSeparator />
+              {backup.locked ? (
+                <DropdownMenuItem
+                  onClick={handleUnlock}
+                  disabled={isOperationRunning}
+                >
+                  <LockOpen className="h-4 w-4 mr-2" />
+                  Unlock
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem
+                  onClick={handleLock}
+                  disabled={isOperationRunning}
+                >
+                  <Lock className="h-4 w-4 mr-2" />
+                  Lock
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem
                 onClick={() => openModal(setShowRestoreDialog)}
-                disabled={backup.locked || isOperationRunning}
+                disabled={isOperationRunning}
               >
                 <RotateCcw className="h-4 w-4 mr-2" />
                 Restore
@@ -409,10 +501,12 @@ export function BorgBackupRow({
       <Dialog
         open={showDeleteDialog}
         onOpenChange={(open) => {
-          setShowDeleteDialog(open)
-          if (!open) {
-            // Ensure proper cleanup when dialog closes
-            document.body.style.pointerEvents = ''
+          if (!isLoading) {
+            setShowDeleteDialog(open)
+            if (!open) {
+              // Ensure proper cleanup when dialog closes
+              document.body.style.pointerEvents = ''
+            }
           }
         }}
       >
@@ -428,11 +522,23 @@ export function BorgBackupRow({
             <Button
               variant="outline"
               onClick={() => setShowDeleteDialog(false)}
+              disabled={isLoading}
             >
               Cancel
             </Button>
-            <Button variant="destructive" onClick={handleDelete}>
-              Delete
+            <Button
+              variant="destructive"
+              onClick={handleDelete}
+              disabled={isLoading}
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                'Delete'
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -442,10 +548,12 @@ export function BorgBackupRow({
       <Dialog
         open={showRestoreDialog}
         onOpenChange={(open) => {
-          setShowRestoreDialog(open)
-          if (!open) {
-            // Ensure proper cleanup when dialog closes
-            document.body.style.pointerEvents = ''
+          if (!isLoading) {
+            setShowRestoreDialog(open)
+            if (!open) {
+              // Ensure proper cleanup when dialog closes
+              document.body.style.pointerEvents = ''
+            }
           }
         }}
       >
@@ -461,10 +569,20 @@ export function BorgBackupRow({
             <Button
               variant="outline"
               onClick={() => setShowRestoreDialog(false)}
+              disabled={isLoading}
             >
               Cancel
             </Button>
-            <Button onClick={handleRestore}>Restore</Button>
+            <Button onClick={handleRestore} disabled={isLoading}>
+              {isLoading ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Restoring...
+                </>
+              ) : (
+                'Restore'
+              )}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

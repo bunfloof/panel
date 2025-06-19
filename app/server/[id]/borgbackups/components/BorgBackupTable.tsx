@@ -13,7 +13,14 @@ import {
 } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { PlusIcon, Loader2, RefreshCw, Activity, Clock } from 'lucide-react'
+import {
+  PlusIcon,
+  Loader2,
+  RefreshCw,
+  Activity,
+  Clock,
+  Settings,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import {
   getBackups,
@@ -23,10 +30,11 @@ import {
 } from '@/api/borg'
 import { BorgBackupRow } from './BorgBackupRow'
 import { CreateBorgBackupDialog } from './CreateBorgBackupDialog'
+import { AdvancedSettingsDialog } from './AdvancedSettingsDialog'
 
 // SWR fetcher function
 const borgBackupsFetcher = async (key: string) => {
-  const [token, serverUuid] = key.split('::')
+  const [, token, serverUuid] = key.split('::') // Skip the "backups" prefix
   const response = await getBackups(serverUuid, token)
   if (response.success) {
     // Sort backups by timestamp, latest first
@@ -43,15 +51,21 @@ export function BorgBackupTable() {
   const { server } = useServerStore()
   const { data: user } = useUserStore()
   const [showCreateDialog, setShowCreateDialog] = useState(false)
+  const [showAdvancedSettings, setShowAdvancedSettings] = useState(false)
+
+  // Hardcoded backup limit
+  const backupLimit = 50
 
   const token = user?.token
-  const cacheKey = token && server?.uuid ? `${token}::${server.uuid}` : null
+  const cacheKey =
+    token && server?.uuid ? `backups::${token}::${server.uuid}` : null
 
   // Use SWR for data fetching
   const {
     data: backupsResponse,
     error,
     isLoading,
+    isValidating,
     mutate: refreshBackups,
   } = useSWR(cacheKey, borgBackupsFetcher, {
     revalidateOnFocus: false,
@@ -60,6 +74,7 @@ export function BorgBackupTable() {
     dedupingInterval: 5000,
     focusThrottleInterval: 10000,
     refreshInterval: 10000, // Refresh every 10 seconds
+    keepPreviousData: true, // Keep previous data while revalidating
     onError: (err) => {
       console.error('Failed to load borg backups:', err)
       toast.error('Failed to fetch borg backups')
@@ -70,12 +85,12 @@ export function BorgBackupTable() {
   const repository = backupsResponse?.data?.repository
   const operationData = backupsResponse?.data
 
-  const handleCreateBackup = async () => {
+  const handleCreateBackup = async (customName?: string) => {
     if (!token || !server?.uuid) return
 
     try {
       setShowCreateDialog(false)
-      const response = await createBackup(server.uuid, token)
+      const response = await createBackup(server.uuid, token, customName)
 
       if (response.success) {
         toast.success('Backup creation started successfully')
@@ -92,7 +107,7 @@ export function BorgBackupTable() {
 
   const handleRefresh = () => {
     refreshBackups()
-    toast.success('Refreshing backup list...')
+    // Don't show toast immediately - let SWR handle the loading state
   }
 
   if (error) {
@@ -100,8 +115,16 @@ export function BorgBackupTable() {
       <div className="flex items-center justify-center py-8">
         <div className="text-center">
           <p className="text-red-600 mb-4">Failed to load borg backups</p>
-          <Button onClick={() => refreshBackups()} variant="outline">
-            <RefreshCw className="h-4 w-4 mr-2" />
+          <Button
+            onClick={() => refreshBackups()}
+            variant="outline"
+            disabled={isValidating}
+          >
+            {isValidating ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4 mr-2" />
+            )}
             Retry
           </Button>
         </div>
@@ -128,8 +151,24 @@ export function BorgBackupTable() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={handleRefresh}>
-              <RefreshCw className="h-4 w-4 mr-2" />
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => setShowAdvancedSettings(true)}
+              title="Advanced Settings"
+            >
+              <Settings className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handleRefresh}
+              disabled={isValidating}
+            >
+              {isValidating ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <RefreshCw className="h-4 w-4 mr-2" />
+              )}
               Refresh
             </Button>
             <Button onClick={() => setShowCreateDialog(true)}>
@@ -156,6 +195,12 @@ export function BorgBackupTable() {
           onOpenChange={setShowCreateDialog}
           onConfirm={handleCreateBackup}
         />
+
+        <AdvancedSettingsDialog
+          open={showAdvancedSettings}
+          onOpenChange={setShowAdvancedSettings}
+          onRefresh={refreshBackups}
+        />
       </>
     )
   }
@@ -166,13 +211,28 @@ export function BorgBackupTable() {
         <div>
           <h2 className="text-2xl font-bold">Borg Backups</h2>
           <p className="text-muted-foreground">
-            Manage borg backups for your server ({backups.length} backup
-            {backups.length !== 1 ? 's' : ''})
+            Manage borg backups for your server
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={handleRefresh}>
-            <RefreshCw className="h-4 w-4 mr-2" />
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => setShowAdvancedSettings(true)}
+            title="Advanced Settings"
+          >
+            <Settings className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="outline"
+            onClick={handleRefresh}
+            disabled={isValidating}
+          >
+            {isValidating ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4 mr-2" />
+            )}
             Refresh
           </Button>
           <Button
@@ -199,17 +259,22 @@ export function BorgBackupTable() {
               <span className="flex items-center gap-2">
                 <Clock className="h-3 w-3" />
                 Backup operation is currently running...
+                {repository?.locked && (
+                  <span className="text-sm text-muted-foreground ml-4">
+                    - Repository is locked during operation
+                  </span>
+                )}
               </span>
             )}
             {operationData?.active_operation_type === 'restore' && (
               <span className="flex items-center gap-2">
                 <Clock className="h-3 w-3" />
                 Restore operation is currently running...
-              </span>
-            )}
-            {repository?.locked && (
-              <span className="text-sm text-muted-foreground ml-4">
-                Repository is locked during operation
+                {repository?.locked && (
+                  <span className="text-sm text-muted-foreground ml-4">
+                    - Repository is locked during operation
+                  </span>
+                )}
               </span>
             )}
           </AlertDescription>
@@ -223,12 +288,14 @@ export function BorgBackupTable() {
             <Table className="min-w-full">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="min-w-0">Backup Name</TableHead>
+                  <TableHead className="min-w-0 max-w-[250px]">
+                    Backup Name
+                  </TableHead>
                   <TableHead className="w-40">Created</TableHead>
                   <TableHead className="w-24">Size</TableHead>
-                  <TableHead className="w-20">Files</TableHead>
+                  <TableHead className="w-32">Files</TableHead>
                   <TableHead className="w-20">Status</TableHead>
-                  <TableHead className="w-32">Actions</TableHead>
+                  <TableHead className="w-20">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -269,10 +336,40 @@ export function BorgBackupTable() {
         ))}
       </div>
 
+      {/* Backup Count and Create Button Footer */}
+      <div className="mt-6 sm:flex items-center justify-end">
+        {backupLimit > 0 && backups.length > 0 && (
+          <p className="text-sm text-muted-foreground mb-4 sm:mr-6 sm:mb-0">
+            {backups.length} of {backupLimit} backups have been created for this
+            server.
+          </p>
+        )}
+        {backupLimit > 0 && backupLimit > backups.length && (
+          <Button
+            onClick={() => setShowCreateDialog(true)}
+            disabled={
+              operationData?.is_backup_running ||
+              operationData?.is_restore_running ||
+              false
+            }
+            className="w-full sm:w-auto"
+          >
+            <PlusIcon className="h-4 w-4 mr-2" />
+            Create Backup
+          </Button>
+        )}
+      </div>
+
       <CreateBorgBackupDialog
         open={showCreateDialog}
         onOpenChange={setShowCreateDialog}
         onConfirm={handleCreateBackup}
+      />
+
+      <AdvancedSettingsDialog
+        open={showAdvancedSettings}
+        onOpenChange={setShowAdvancedSettings}
+        onRefresh={refreshBackups}
       />
     </>
   )

@@ -8,7 +8,25 @@ import { useBorgTerminalStore } from '@/stores/borgTerminalStore'
 import { borgWebSocketManager } from '@/lib/borgWebSocketManager'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Terminal, Minimize2, Maximize2, ArrowDown } from 'lucide-react'
+import {
+  Terminal,
+  Minimize2,
+  Maximize2,
+  ArrowDown,
+  Loader2,
+} from 'lucide-react'
+import useSWR from 'swr'
+import { getStatus, BorgStatusResponse } from '@/api/borg'
+
+// SWR fetcher function for status
+const borgStatusFetcher = async (key: string) => {
+  const [, token, serverUuid] = key.split('::') // Skip the "status" prefix
+  const response = await getStatus(serverUuid, token)
+  if (response.success) {
+    return response
+  }
+  throw new Error(response.error || 'Failed to fetch borg status')
+}
 
 export default function BorgTerminal() {
   const { server } = useServerStore()
@@ -21,6 +39,7 @@ export default function BorgTerminal() {
     isConsoleVisible,
     consoleOutput,
     isConnected,
+    connectionState,
     isAtBottom,
     shouldAutoScroll,
     setConsoleHeight,
@@ -38,6 +57,24 @@ export default function BorgTerminal() {
   // Refs for DOM manipulation
   const resizeRef = useRef<HTMLDivElement>(null)
   const scrollAreaRef = useRef<HTMLDivElement>(null)
+
+  // Status fetching with SWR
+  const token = user?.token
+  const statusCacheKey =
+    token && server?.uuid ? `status::${token}::${server.uuid}` : null
+
+  const { data: statusResponse } = useSWR(statusCacheKey, borgStatusFetcher, {
+    refreshInterval: 10000, // Refresh every 10 seconds
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+    errorRetryCount: 3,
+    errorRetryInterval: 5000,
+    onError: (err) => {
+      console.error('Failed to fetch borg status:', err)
+    },
+  })
+
+  const statusData = statusResponse?.data
 
   // Detect mobile/desktop for sidebar behavior
   useEffect(() => {
@@ -59,24 +96,40 @@ export default function BorgTerminal() {
     e.preventDefault()
 
     const startY = e.clientY
-    const startHeight = consoleHeight
+    const startHeight = isConsoleVisible ? consoleHeight : 0
+    const wasInitiallyClosed = !isConsoleVisible
 
     const handleMouseMove = (e: MouseEvent) => {
-      const newHeight = startHeight - (e.clientY - startY)
+      const deltaY = e.clientY - startY
+      const newHeight = startHeight - deltaY
 
-      // Auto-close if dragged below threshold
-      if (newHeight < 100) {
-        setIsConsoleVisible(false)
-        setConsoleHeight(300) // Reset to default height for next open
-        document.removeEventListener('mousemove', handleMouseMove)
-        document.removeEventListener('mouseup', handleMouseUp)
-        setIsResizing(false)
-        return
+      if (wasInitiallyClosed) {
+        // If starting from closed state, only open if dragging up significantly
+        if (deltaY < -50) {
+          // Dragged up at least 50px
+          setIsConsoleVisible(true)
+          const openHeight = Math.max(
+            150,
+            Math.min(600, Math.abs(deltaY) + 100)
+          )
+          setConsoleHeight(openHeight)
+        }
+      } else {
+        // If starting from open state, handle normal resize and close behavior
+        // Auto-close if dragged below threshold
+        if (newHeight < 100) {
+          setIsConsoleVisible(false)
+          setConsoleHeight(300) // Reset to default height for next open
+          document.removeEventListener('mousemove', handleMouseMove)
+          document.removeEventListener('mouseup', handleMouseUp)
+          setIsResizing(false)
+          return
+        }
+
+        // Otherwise constrain between min and max
+        const constrainedHeight = Math.max(150, Math.min(600, newHeight))
+        setConsoleHeight(constrainedHeight)
       }
-
-      // Otherwise constrain between min and max
-      const constrainedHeight = Math.max(150, Math.min(600, newHeight))
-      setConsoleHeight(constrainedHeight)
     }
 
     const handleMouseUp = () => {
@@ -121,6 +174,23 @@ export default function BorgTerminal() {
     }
   }, [])
 
+  // Auto-scroll to bottom when console output changes or component mounts
+  useEffect(() => {
+    if (shouldAutoScroll && isConsoleVisible) {
+      scrollToBottom()
+    }
+  }, [consoleOutput, shouldAutoScroll, isConsoleVisible, scrollToBottom])
+
+  // Auto-scroll to bottom when console is first opened
+  useEffect(() => {
+    if (isConsoleVisible) {
+      // Small delay to ensure DOM is ready
+      setTimeout(() => {
+        scrollToBottom()
+      }, 100)
+    }
+  }, [isConsoleVisible, scrollToBottom])
+
   // WebSocket connection using the manager
   useEffect(() => {
     if (!server?.uuid || !server?.node || !user?.token) return
@@ -141,6 +211,38 @@ export default function BorgTerminal() {
     }
     setIsConsoleVisible(!isConsoleVisible)
   }
+
+  // Get connection dot color based on connection state
+  const getConnectionDotColor = () => {
+    switch (connectionState) {
+      case 'connecting':
+        return 'bg-yellow-500'
+      case 'connected':
+        return 'bg-green-500'
+      case 'disconnected':
+      default:
+        return 'bg-red-500'
+    }
+  }
+
+  // Get operation badge info
+  const getOperationBadge = () => {
+    if (statusData?.is_backup_running) {
+      return {
+        text: 'Backing up',
+        showSpinner: true,
+      }
+    }
+    if (statusData?.is_restore_running) {
+      return {
+        text: 'Restoring',
+        showSpinner: true,
+      }
+    }
+    return null
+  }
+
+  const operationBadge = getOperationBadge()
 
   // Buffer lines for better UX - make them visible
   const bufferLines = Array(1).fill(' ') // Use space instead of empty string
@@ -166,16 +268,33 @@ export default function BorgTerminal() {
         }}
       >
         {/* Console header */}
-        <div className="flex items-center justify-between px-4 py-2 bg-muted/30 border-b border-border flex-shrink-0">
+        <div className="flex items-center justify-between px-4 py-2 bg-card border-b border-border flex-shrink-0">
           <div className="flex items-center gap-2">
             <Terminal className="h-4 w-4" />
             <span className="text-sm font-medium">Borg Console</span>
-            <Badge
-              variant={isConnected ? 'default' : 'destructive'}
-              className="text-xs"
-            >
-              {isConnected ? 'Connected' : 'Disconnected'}
-            </Badge>
+            {/* Connection status dot */}
+            <div
+              className={`w-2 h-2 rounded-full ${getConnectionDotColor()}`}
+              title={
+                connectionState === 'connecting'
+                  ? 'Connecting...'
+                  : connectionState === 'connected'
+                  ? 'Connected'
+                  : 'Disconnected'
+              }
+            />
+            {/* Operation badge */}
+            {operationBadge && (
+              <Badge
+                variant="secondary"
+                className="text-xs flex items-center gap-1"
+              >
+                {operationBadge.showSpinner && (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                )}
+                {operationBadge.text}
+              </Badge>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -194,34 +313,50 @@ export default function BorgTerminal() {
           </div>
         </div>
 
-        {/* Resize handle */}
-        {isConsoleVisible && (
-          <div
-            ref={resizeRef}
-            className="absolute top-0 left-0 right-0 h-1 cursor-row-resize bg-border hover:bg-accent transition-colors"
-            onMouseDown={startResize}
-          />
-        )}
+        {/* Resize handle - always visible */}
+        <div
+          ref={resizeRef}
+          className="absolute top-0 left-0 right-0 h-1 cursor-row-resize bg-border hover:bg-accent transition-colors"
+          onMouseDown={startResize}
+        />
 
         {/* Console content */}
         {isConsoleVisible && (
-          <div className="relative flex-1 overflow-hidden">
+          <div className="relative flex-1 overflow-hidden bg-black">
             <div
-              className="absolute inset-0 p-4 overflow-auto font-mono text-sm"
+              className="absolute inset-0 p-4 overflow-auto font-mono text-sm bg-black"
+              style={{ color: '#22D045' }}
               ref={scrollAreaRef}
               onScroll={handleScroll}
               data-borg-console-scroll
             >
               <div className="space-y-1 min-h-full">
                 {consoleOutput.length === 0 ? (
-                  <div className="text-muted-foreground">
-                    Waiting for borg output...
+                  <div style={{ color: '#22D045' }}>
+                    {connectionState === 'connecting' ? (
+                      'Connecting to borg console...'
+                    ) : connectionState === 'connected' ? (
+                      <pre
+                        style={{ margin: 0, fontFamily: 'monospace' }}
+                      >{`   ___                ___           __                   
+  / _ )_Pterodactyl_ / _ )___ _____/ /____ _____  ___    
+ / _  / _ \\/ __/ _ \`/ _  / _ \`/ __/  '_/ // / _ \\(_-<    
+/____/\\___/_/  \\_, /____/\\_,_/\\__/_/\\_\\\\_,_/ .__/___/    
+              /___/                       /_/   0.0.1   
+
+Copyright © ${new Date().getFullYear()} Dane Everitt & Contributors
+
+Waiting for borg output...`}</pre>
+                    ) : (
+                      'Disconnected from borg console. Attempting to reconnect...'
+                    )}
                   </div>
                 ) : (
                   displayOutput.map((line, index) => (
                     <div
                       key={index}
                       className="whitespace-pre-wrap min-h-[1.25rem]"
+                      style={{ color: '#22D045' }}
                     >
                       {line || '\u00A0'}{' '}
                       {/* Non-breaking space for empty lines */}
@@ -237,8 +372,12 @@ export default function BorgTerminal() {
                 <Button
                   onClick={scrollToBottom}
                   size="sm"
-                  className="h-8 w-8 p-0 rounded-full shadow-lg bg-primary text-primary-foreground hover:bg-primary/90 pointer-events-auto"
-                  variant="default"
+                  className="h-8 w-8 p-0 shadow-lg pointer-events-auto bg-black/60 border border-[#22D045] hover:bg-black/80"
+                  variant="outline"
+                  style={{
+                    color: '#22D045',
+                    borderRadius: '4px',
+                  }}
                 >
                   <ArrowDown className="h-4 w-4" />
                 </Button>

@@ -1,12 +1,16 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+// Connection state enum
+export type ConnectionState = 'connecting' | 'connected' | 'disconnected'
+
 interface BorgTerminalState {
   // Console UI state
   consoleHeight: number
   isConsoleVisible: boolean
   consoleOutput: string[]
   isConnected: boolean
+  connectionState: ConnectionState
   isAtBottom: boolean
   shouldAutoScroll: boolean
 
@@ -16,6 +20,7 @@ interface BorgTerminalState {
   addConsoleOutput: (message: string) => void
   setConsoleOutput: (output: string[]) => void
   setIsConnected: (connected: boolean) => void
+  setConnectionState: (state: ConnectionState) => void
   setIsAtBottom: (atBottom: boolean) => void
   setShouldAutoScroll: (autoScroll: boolean) => void
   clearConsoleOutput: () => void
@@ -29,6 +34,7 @@ export const useBorgTerminalStore = create<BorgTerminalState>()(
       isConsoleVisible: true,
       consoleOutput: [],
       isConnected: false,
+      connectionState: 'disconnected',
       isAtBottom: true,
       shouldAutoScroll: true,
 
@@ -46,6 +52,12 @@ export const useBorgTerminalStore = create<BorgTerminalState>()(
 
       setConsoleOutput: (output) => set({ consoleOutput: output }),
       setIsConnected: (connected) => set({ isConnected: connected }),
+      setConnectionState: (state) => {
+        set({
+          connectionState: state,
+          isConnected: state === 'connected',
+        })
+      },
       setIsAtBottom: (atBottom) => set({ isAtBottom: atBottom }),
       setShouldAutoScroll: (autoScroll) =>
         set({ shouldAutoScroll: autoScroll }),

@@ -181,7 +181,7 @@ export default function CodeMirrorEditor({
     }
   }, [filename, onModeChanged])
 
-  // Initialize the editor
+  // Initialize the editor only once
   useEffect(() => {
     if (!editorRef.current) return
 
@@ -230,9 +230,9 @@ export default function CodeMirrorEditor({
     return () => {
       view.destroy()
     }
-  }, [content, mode, onContentSaved])
+  }, []) // Only initialize once, no dependencies
 
-  // Update editor content when content state changes
+  // Update editor content when content state changes (but only if different)
   useEffect(() => {
     if (!editor) return
 
@@ -252,8 +252,9 @@ export default function CodeMirrorEditor({
   useEffect(() => {
     if (!editor) return
 
+    const currentContent = editor.state.doc.toString()
     const newState = EditorState.create({
-      doc: content,
+      doc: currentContent, // Preserve current editor content
       extensions: [
         lineNumbers(),
         history(),
@@ -279,7 +280,7 @@ export default function CodeMirrorEditor({
     })
 
     editor.setState(newState)
-  }, [editor, mode, content, onContentSaved])
+  }, [editor, mode, onContentSaved])
 
   // Setup content fetching
   useEffect(() => {

@@ -89,3 +89,29 @@ export interface BorgDownloadOptions {
   backupName: string
   filePath?: string
 }
+
+// Lock/Unlock operation types
+export interface BorgLockOperation {
+  operation_type: 'lock_backup' | 'unlock_backup'
+}
+
+export type BorgLockResponse = BorgResponse<BorgLockOperation>
+
+// Status types
+export interface BorgStatusRepository {
+  exists: boolean
+  locked: boolean
+  active_operation: boolean
+  lock_files: string[]
+  estimated_size: string
+}
+
+export interface BorgStatusData {
+  repository: BorgStatusRepository
+  is_backup_running: boolean
+  is_restore_running: boolean
+  active_operation_type: string | null
+  cache_used: boolean
+}
+
+export type BorgStatusResponse = BorgResponse<BorgStatusData>

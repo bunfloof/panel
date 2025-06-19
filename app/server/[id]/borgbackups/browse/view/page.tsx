@@ -16,15 +16,16 @@ import BackupFileViewer from './components/BackupFileViewer'
 
 // Fetcher function for SWR
 const fileContentFetcher = async (key: string) => {
-  const { serverId, backupName, filePath, token } = JSON.parse(key)
-  return await downloadBackupForViewing(serverId, backupName, filePath, token)
+  const { serverUuid, backupName, filePath, token } = JSON.parse(key)
+  return await downloadBackupForViewing(serverUuid, backupName, filePath, token)
 }
 
 export default function BackupFileViewPage() {
   const { server } = useServerStore()
   const { data: user } = useUserStore()
   const searchParams = useSearchParams()
-  const serverId = server?.uuid as string
+  const serverUuid = server?.uuid as string
+  const serverId = server?.id as string
 
   const [isDownloading, setIsDownloading] = useState(false)
 
@@ -46,7 +47,7 @@ export default function BackupFileViewPage() {
       user?.token &&
       user.token.trim() !== '' &&
       serverId
-      ? JSON.stringify({ serverId, backupName, filePath, token: user.token })
+      ? JSON.stringify({ serverUuid, backupName, filePath, token: user.token })
       : null,
     fileContentFetcher,
     {
@@ -60,7 +61,7 @@ export default function BackupFileViewPage() {
 
   // Handle downloading the file
   const handleDownload = async () => {
-    if (!user?.token || !serverId || !backupName || !filePath || isDownloading)
+    if (!user?.token || !serverUuid || !backupName || !filePath || isDownloading)
       return
 
     setIsDownloading(true)
@@ -68,7 +69,7 @@ export default function BackupFileViewPage() {
       toast.info('Generating download link...')
 
       const signedUrlResponse = await generateSignedUrl(
-        serverId,
+        serverUuid,
         backupName,
         user.token,
         { paths: [filePath], expiresInHours: 24 }
