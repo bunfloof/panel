@@ -10,6 +10,10 @@ let currentServerInfo: {
   userToken: string
 } | null = null
 
+// Callback system for backup operation events
+type BackupOperationCallback = () => void
+let backupOperationCallbacks: Set<BackupOperationCallback> = new Set()
+
 class BorgWebSocketManager {
   private static instance: BorgWebSocketManager
   private ws: WebSocket | null = null
@@ -109,6 +113,9 @@ class BorgWebSocketManager {
           const store = useBorgTerminalStore.getState()
           store.addConsoleOutput(message)
 
+          // Parse backup operation messages and trigger callbacks
+          this.parseBackupOperationMessage(message)
+
           // Auto-scroll if enabled
           if (store.shouldAutoScroll) {
             setTimeout(() => {
@@ -206,6 +213,79 @@ class BorgWebSocketManager {
     return currentServerInfo
       ? `${currentServerInfo.serverUuid}-${currentServerInfo.userToken}`
       : null
+  }
+
+  // Callback registration for backup operations
+  addBackupOperationCallback(callback: BackupOperationCallback) {
+    console.log(
+      '[BORG] Registering backup operation callback, total callbacks:',
+      backupOperationCallbacks.size + 1
+    )
+    backupOperationCallbacks.add(callback)
+  }
+
+  removeBackupOperationCallback(callback: BackupOperationCallback) {
+    console.log(
+      '[BORG] Removing backup operation callback, remaining callbacks:',
+      backupOperationCallbacks.size - 1
+    )
+    backupOperationCallbacks.delete(callback)
+  }
+
+  private notifyBackupOperationCallbacks() {
+    console.log(
+      '[BORG] Notifying backup operation callbacks, count:',
+      backupOperationCallbacks.size
+    )
+    backupOperationCallbacks.forEach((callback) => {
+      try {
+        console.log('[BORG] Executing backup operation callback')
+        callback()
+      } catch (error) {
+        console.error('[BORG] Error in backup operation callback:', error)
+      }
+    })
+  }
+
+  private parseBackupOperationMessage(message: string) {
+    // Check for backup operation start/completion/failure messages
+    const operationPatterns = [
+      // Started patterns
+      /\[Bun The Furry\] Backup operation started for/,
+      /\[Bun The Furry\] Restore operation started for/,
+      /\[Bun The Furry\] Selective restore operation started for/,
+      // Completed patterns
+      /\[Bun The Furry\] Backup operation completed for/,
+      /\[Bun The Furry\] Backup operation failed for/,
+      /\[Bun The Furry\] Restore operation completed for/,
+      /\[Bun The Furry\] Restore operation failed for/,
+      /\[Bun The Furry\] Selective restore operation completed for/,
+      /\[Bun The Furry\] Selective restore operation failed for/,
+    ]
+
+    // Debug: check if message starts with [Bun The Furry]
+    if (message.includes('[Bun The Furry]')) {
+      console.log('[BORG] Detected Bun The Furry message:', message)
+    }
+
+    if (operationPatterns.some((pattern) => pattern.test(message))) {
+      // Determine if this is a start or completion message
+      const isStartMessage = message.includes(' started for')
+      const isCompletionMessage =
+        message.includes(' completed for') || message.includes(' failed for')
+
+      if (isStartMessage) {
+        console.log(
+          '[BORG] Backup operation started, triggering refresh callbacks'
+        )
+      } else if (isCompletionMessage) {
+        console.log(
+          '[BORG] Backup operation completed/failed, triggering refresh callbacks'
+        )
+      }
+
+      this.notifyBackupOperationCallbacks()
+    }
   }
 }
 

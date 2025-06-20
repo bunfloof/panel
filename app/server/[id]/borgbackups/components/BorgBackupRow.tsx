@@ -4,11 +4,13 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useServerStore } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
+import { useWebSocketStore } from '@/stores/websocketStore'
 import { TableCell, TableRow } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,6 +38,8 @@ import {
   Files,
   Loader2,
   FolderOpen,
+  Square,
+  AlertTriangle,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -63,8 +67,9 @@ export function BorgBackupRow({
   isMobile = false,
   isOperationRunning = false,
 }: BorgBackupRowProps) {
-  const { server } = useServerStore()
+  const { server, status } = useServerStore()
   const { data: user } = useUserStore()
+  const { sendPowerAction } = useWebSocketStore()
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [showRestoreDialog, setShowRestoreDialog] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
@@ -181,6 +186,11 @@ export function BorgBackupRow({
     } finally {
       setIsLoading(false)
     }
+  }
+
+  const handleStopServer = () => {
+    sendPowerAction('stop')
+    toast.info('Server stop command sent')
   }
 
   // Format the backup name for display
@@ -375,6 +385,32 @@ export function BorgBackupRow({
                 This will overwrite your current server data.
               </DialogDescription>
             </DialogHeader>
+            {status && status !== 'offline' && (
+              <Alert>
+                <AlertTriangle className="h-4 w-4" />
+                <AlertDescription>
+                  Your server is currently {status}. While you can still
+                  restore, it's recommended to stop the server first to prevent
+                  data corruption.
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    className="mt-2 ml-0"
+                    onClick={handleStopServer}
+                    disabled={
+                      status === 'stopping' || server?.isNodeUnderMaintenance
+                    }
+                  >
+                    <Square className="h-4 w-4 mr-2" />
+                    Stop Server
+                  </Button>
+                  <p className="mt-2">
+                    And please do not turn on your server until the restore is
+                    complete.
+                  </p>
+                </AlertDescription>
+              </Alert>
+            )}
             <DialogFooter>
               <Button
                 variant="outline"
@@ -565,6 +601,32 @@ export function BorgBackupRow({
               will overwrite your current server data.
             </DialogDescription>
           </DialogHeader>
+          {status && status !== 'offline' && (
+            <Alert>
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription>
+                Your server is currently {status}. While you can still restore,
+                it's recommended to stop the server first to prevent data
+                corruption.
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  className="mt-2 ml-0"
+                  onClick={handleStopServer}
+                  disabled={
+                    status === 'stopping' || server?.isNodeUnderMaintenance
+                  }
+                >
+                  <Square className="h-4 w-4 mr-2" />
+                  Stop Server
+                </Button>
+                <p className="mt-2">
+                  And please do not turn on your server until the restore is
+                  complete.
+                </p>
+              </AlertDescription>
+            </Alert>
+          )}
           <DialogFooter>
             <Button
               variant="outline"

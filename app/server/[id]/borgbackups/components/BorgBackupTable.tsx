@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useServerStore } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
 import useSWR, { mutate } from 'swr'
@@ -31,6 +31,7 @@ import {
 import { BorgBackupRow } from './BorgBackupRow'
 import { CreateBorgBackupDialog } from './CreateBorgBackupDialog'
 import { AdvancedSettingsDialog } from './AdvancedSettingsDialog'
+import { borgWebSocketManager } from '@/lib/borgWebSocketManager'
 
 // SWR fetcher function
 const borgBackupsFetcher = async (key: string) => {
@@ -71,13 +72,19 @@ export function BorgBackupTable() {
     revalidateOnFocus: false,
     revalidateOnReconnect: false,
     revalidateIfStale: true,
-    dedupingInterval: 5000,
+    dedupingInterval: 1000, // Reduced to allow more frequent updates
     focusThrottleInterval: 10000,
-    refreshInterval: 10000, // Refresh every 10 seconds
-    keepPreviousData: true, // Keep previous data while revalidating
+    refreshInterval: 0, // No automatic refresh - rely on websocket
+    keepPreviousData: false, // Don't keep previous data to see updates immediately
     onError: (err) => {
       console.error('Failed to load borg backups:', err)
       toast.error('Failed to fetch borg backups')
+    },
+    onSuccess: (data) => {
+      console.log(
+        '[BORG] SWR data updated, backup count:',
+        data?.data?.backups?.length || 0
+      )
     },
   })
 
@@ -109,6 +116,56 @@ export function BorgBackupTable() {
     refreshBackups()
     // Don't show toast immediately - let SWR handle the loading state
   }
+
+  // Register websocket callback for backup operation completion
+  useEffect(() => {
+    const handleBackupOperationComplete = () => {
+      console.log('[BORG] Backup operation completed, refreshing backup list')
+      console.log('[BORG] Cache key:', cacheKey)
+      console.log('[BORG] Current backups length:', backups.length)
+
+      // Multiple refresh attempts with increasing delays
+      // Immediate attempt
+      refreshBackups()
+      mutate(cacheKey)
+
+      // First delayed attempt (2 seconds)
+      setTimeout(() => {
+        console.log(
+          '[BORG] Executing first delayed refresh after backup completion'
+        )
+        refreshBackups()
+        mutate(cacheKey)
+      }, 2000)
+
+      // Second delayed attempt (5 seconds)
+      setTimeout(() => {
+        console.log(
+          '[BORG] Executing second delayed refresh after backup completion'
+        )
+        refreshBackups()
+        mutate(cacheKey)
+      }, 5000)
+    }
+
+    console.log(
+      '[BORG] Setting up backup operation callback in BorgBackupTable'
+    )
+    // Register the callback
+    borgWebSocketManager.addBackupOperationCallback(
+      handleBackupOperationComplete
+    )
+
+    // Cleanup on unmount
+    return () => {
+      console.log(
+        '[BORG] Cleaning up backup operation callback in BorgBackupTable'
+      )
+      borgWebSocketManager.removeBackupOperationCallback(
+        handleBackupOperationComplete
+      )
+    }
+  }, [refreshBackups])
 
   if (error) {
     return (

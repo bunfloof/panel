@@ -15,7 +15,7 @@ import {
   ArrowDown,
   Loader2,
 } from 'lucide-react'
-import useSWR from 'swr'
+import useSWR, { mutate } from 'swr'
 import { getStatus, BorgStatusResponse } from '@/api/borg'
 
 // SWR fetcher function for status
@@ -63,16 +63,28 @@ export default function BorgTerminal() {
   const statusCacheKey =
     token && server?.uuid ? `status::${token}::${server.uuid}` : null
 
-  const { data: statusResponse } = useSWR(statusCacheKey, borgStatusFetcher, {
-    refreshInterval: 10000, // Refresh every 10 seconds
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
-    errorRetryCount: 3,
-    errorRetryInterval: 5000,
-    onError: (err) => {
-      console.error('Failed to fetch borg status:', err)
-    },
-  })
+  const { data: statusResponse, mutate: refreshStatus } = useSWR(
+    statusCacheKey,
+    borgStatusFetcher,
+    {
+      refreshInterval: 0, // No automatic refresh - rely on websocket
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      errorRetryCount: 3,
+      errorRetryInterval: 5000,
+      dedupingInterval: 1000, // Reduced to allow more frequent updates
+      keepPreviousData: false, // Don't keep previous data to see updates immediately
+      onError: (err) => {
+        console.error('Failed to fetch borg status:', err)
+      },
+      onSuccess: (data) => {
+        console.log('[BORG TERMINAL] Status updated, operations running:', {
+          backup: data?.data?.is_backup_running,
+          restore: data?.data?.is_restore_running,
+        })
+      },
+    }
+  )
 
   const statusData = statusResponse?.data
 
@@ -203,6 +215,38 @@ export default function BorgTerminal() {
       // Don't disconnect on component unmount since we want persistence
     }
   }, [server?.uuid, server?.node, user?.token])
+
+  // Register websocket callback for status updates when operations complete
+  useEffect(() => {
+    const handleStatusUpdate = () => {
+      console.log('[BORG TERMINAL] Operation completed, refreshing status')
+      // Multiple refresh attempts with delays
+      refreshStatus()
+      mutate(statusCacheKey)
+
+      // First delayed attempt
+      setTimeout(() => {
+        console.log('[BORG TERMINAL] First delayed status refresh')
+        refreshStatus()
+        mutate(statusCacheKey)
+      }, 2000)
+
+      // Second delayed attempt
+      setTimeout(() => {
+        console.log('[BORG TERMINAL] Second delayed status refresh')
+        refreshStatus()
+        mutate(statusCacheKey)
+      }, 5000)
+    }
+
+    console.log('[BORG TERMINAL] Setting up status update callback')
+    borgWebSocketManager.addBackupOperationCallback(handleStatusUpdate)
+
+    return () => {
+      console.log('[BORG TERMINAL] Cleaning up status update callback')
+      borgWebSocketManager.removeBackupOperationCallback(handleStatusUpdate)
+    }
+  }, [refreshStatus, statusCacheKey])
 
   const toggleConsole = () => {
     if (!isConsoleVisible) {
@@ -352,16 +396,25 @@ Waiting for borg output...`}</pre>
                     )}
                   </div>
                 ) : (
-                  displayOutput.map((line, index) => (
-                    <div
-                      key={index}
-                      className="whitespace-pre-wrap min-h-[1.25rem]"
-                      style={{ color: '#22D045' }}
-                    >
-                      {line || '\u00A0'}{' '}
-                      {/* Non-breaking space for empty lines */}
-                    </div>
-                  ))
+                  displayOutput.map((line, index) => {
+                    // Check if line starts with [Bun The Furry] for special styling
+                    const isBunTheFurryMessage =
+                      line.startsWith('[Bun The Furry]')
+                    const lineColor = isBunTheFurryMessage
+                      ? '#00F7F7'
+                      : '#22D045'
+
+                    return (
+                      <div
+                        key={index}
+                        className="whitespace-pre-wrap min-h-[1.25rem]"
+                        style={{ color: lineColor }}
+                      >
+                        {line || '\u00A0'}{' '}
+                        {/* Non-breaking space for empty lines */}
+                      </div>
+                    )
+                  })
                 )}
               </div>
             </div>
