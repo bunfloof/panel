@@ -87,15 +87,18 @@ const theme = {
 
 const terminalProps: ITerminalOptions = {
   disableStdin: true,
-  cursorStyle: 'underline',
+  cursorStyle: 'block',
+  cursorBlink: false,
   allowTransparency: true,
   fontSize: 12,
   fontFamily:
     'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-  rows: 30,
   theme: theme,
   scrollback: 1000,
-  smoothScrollDuration: 0, // Disable smooth scrolling for better mobile performance
+  smoothScrollDuration: 0,
+  // Additional read-only settings
+  convertEol: true,
+  screenReaderMode: false,
 }
 
 function ConsoleClientInner() {
@@ -134,7 +137,7 @@ function ConsoleClientInner() {
   const terminal = useMemo(() => {
     if (typeof window !== 'undefined') {
       const { Terminal } = require('xterm')
-      return new Terminal(terminalProps)
+      return new Terminal({ ...terminalProps, rows: 30 } as any)
     }
     return null
   }, [])
@@ -311,62 +314,86 @@ function ConsoleClientInner() {
         terminal.open(terminalRef.current)
         fit.fit()
 
-        // Add keyboard event handlers like Pterodactyl
-        terminal.attachCustomKeyEventHandler((e: KeyboardEvent) => {
-          if ((e.ctrlKey || e.metaKey) && e.key === 'c') {
-            document.execCommand('copy')
-            return false
-          } else if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
-            e.preventDefault()
-            // You can add search functionality here if needed
-            return false
-          }
-          return true
+        // Disable all keyboard input - terminal is read-only on both desktop and mobile
+        terminal.attachCustomKeyEventHandler(() => {
+          // Block all keyboard input to the terminal (input goes through command box instead)
+          return false
         })
 
-        // Enhanced mobile touch handling
-        const viewportElement =
-          terminalRef.current.querySelector('.xterm-viewport')
-        if (viewportElement) {
-          // Prevent default touch behaviors that interfere with scrolling
-          viewportElement.addEventListener(
-            'touchstart',
-            (e: TouchEvent) => {
-              touchStartY.current = e.touches[0].clientY
-            },
-            { passive: true }
+        // Detect if this is a mobile/touch device
+        const isMobile =
+          'ontouchstart' in window || navigator.maxTouchPoints > 0
+
+        if (isMobile) {
+          // Mobile: Make terminal completely non-interactive
+          const terminalCanvas = terminalRef.current?.querySelector('canvas')
+          if (terminalCanvas) {
+            terminalCanvas.setAttribute('tabindex', '-1')
+            terminalCanvas.style.pointerEvents = 'none'
+          }
+
+          // Disable focus on terminal elements for mobile
+          const terminalElements = terminalRef.current?.querySelectorAll(
+            '.xterm-screen, .xterm-helper-textarea'
           )
+          terminalElements?.forEach((element) => {
+            ;(element as HTMLElement).setAttribute('tabindex', '-1')
+            ;(element as HTMLElement).style.pointerEvents = 'none'
+          })
+        } else {
+          // Desktop: Allow text selection but disable input
+          const terminalCanvas = terminalRef.current?.querySelector('canvas')
+          if (terminalCanvas) {
+            terminalCanvas.setAttribute('tabindex', '-1')
+            // Don't disable pointer events on canvas for desktop - allow text selection
+          }
 
-          viewportElement.addEventListener(
-            'touchmove',
-            (e: TouchEvent) => {
-              if (touchStartY.current === null) return
+          // Allow interaction with text content on desktop
+          const helperTextarea = terminalRef.current?.querySelector(
+            '.xterm-helper-textarea'
+          )
+          if (helperTextarea) {
+            ;(helperTextarea as HTMLElement).setAttribute('tabindex', '-1')
+            ;(helperTextarea as HTMLElement).style.pointerEvents = 'none'
+          }
+        }
 
-              const touchEndY = e.touches[0].clientY
-              const deltaY = touchStartY.current - touchEndY
-
-              // Only prevent default if we're at the scroll boundaries
-              const scrollTop = viewportElement.scrollTop
-              const scrollHeight = viewportElement.scrollHeight
-              const clientHeight = viewportElement.clientHeight
-
-              if (
-                (deltaY > 0 && scrollTop + clientHeight >= scrollHeight) ||
-                (deltaY < 0 && scrollTop <= 0)
-              ) {
+        // Mobile-only touch handling - disable text selection completely on mobile
+        if (isMobile) {
+          const viewportElement =
+            terminalRef.current?.querySelector('.xterm-viewport')
+          if (viewportElement) {
+            // Disable text selection on all touch events for mobile
+            viewportElement.addEventListener(
+              'touchstart',
+              (e: Event) => {
+                const touchEvent = e as TouchEvent
+                touchStartY.current = touchEvent.touches[0].clientY
+                // Prevent text selection from starting
                 e.preventDefault()
-              }
-            },
-            { passive: false }
-          )
+              },
+              { passive: false }
+            )
 
-          viewportElement.addEventListener(
-            'touchend',
-            () => {
-              touchStartY.current = null
-            },
-            { passive: true }
-          )
+            viewportElement.addEventListener(
+              'touchmove',
+              (e: Event) => {
+                // Always prevent default to avoid text selection
+                e.preventDefault()
+              },
+              { passive: false }
+            )
+
+            viewportElement.addEventListener(
+              'touchend',
+              (e: Event) => {
+                touchStartY.current = null
+                // Prevent text selection from completing
+                e.preventDefault()
+              },
+              { passive: false }
+            )
+          }
         }
 
         // Store the terminal instance
@@ -545,12 +572,29 @@ function ConsoleClientInner() {
             overflow-x: hidden !important;
             -webkit-overflow-scrolling: touch !important;
             overscroll-behavior: contain;
-            /* Prevent momentum scrolling issues */
             scroll-behavior: auto !important;
+            touch-action: pan-y;
           }
 
           :global(.xterm-screen) {
             -webkit-tap-highlight-color: transparent;
+            touch-action: pan-y;
+          }
+
+          :global(.xterm-helper-textarea) {
+            opacity: 0 !important;
+            pointer-events: none !important;
+          }
+
+          /* Mobile: Disable canvas interaction, Desktop: Allow for text selection */
+          @media (hover: none) and (pointer: coarse) {
+            :global(.xterm canvas) {
+              pointer-events: none !important;
+            }
+
+            :global(.xterm-screen) {
+              pointer-events: none !important;
+            }
           }
 
           /* Prevent scroll chaining to parent elements */
@@ -571,10 +615,67 @@ function ConsoleClientInner() {
             background: rgba(255, 255, 255, 0.2);
           }
 
-          /* Ensure terminal text is selectable on mobile */
+          /* Desktop: Allow text selection, Mobile: Disable it */
+
+          /* Default desktop behavior - text selection enabled */
           :global(.xterm-rows) {
-            -webkit-user-select: text !important;
-            user-select: text !important;
+            -webkit-user-select: text;
+            -moz-user-select: text;
+            -ms-user-select: text;
+            user-select: text;
+            pointer-events: auto;
+          }
+
+          :global(.xterm) {
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+          }
+
+          /* Mobile/Touch devices: Disable text selection completely */
+          @media (hover: none) and (pointer: coarse) {
+            :global(.xterm) {
+              -webkit-user-select: none !important;
+              -moz-user-select: none !important;
+              -ms-user-select: none !important;
+              user-select: none !important;
+              -webkit-touch-callout: none !important;
+            }
+
+            :global(.xterm-rows) {
+              -webkit-user-select: none !important;
+              -moz-user-select: none !important;
+              -ms-user-select: none !important;
+              user-select: none !important;
+              -webkit-touch-callout: none !important;
+              pointer-events: none !important;
+            }
+          }
+
+          /* Always allow scrolling on the viewport */
+          :global(.xterm-viewport) {
+            pointer-events: auto !important;
+          }
+
+          /* Completely hide the terminal cursor */
+          :global(.xterm-cursor-layer) {
+            display: none !important;
+          }
+
+          :global(.xterm-cursor) {
+            display: none !important;
+            opacity: 0 !important;
+          }
+
+          :global(.xterm-cursor-block) {
+            display: none !important;
+          }
+
+          :global(.xterm-cursor-underline) {
+            display: none !important;
+          }
+
+          :global(.xterm-cursor-bar) {
+            display: none !important;
           }
         `}</style>
       </div>

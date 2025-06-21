@@ -35,17 +35,15 @@ export default function ConsolePage() {
   return (
     <div className="p-6 bg container mx-auto transition-all">
       <div className="grid grid-cols-10 gap-6">
-        {/* Server Status Card */}
         <ServerStatusCard />
-
-        {/* Power Controls and Console */}
-
         <div className="flex flex-col col-span-10 space-y-2">
           <PowerControls
             status={status}
             isNodeUnderMaintenance={isNodeUnderMaintenance}
           />
-          <ConsoleClient />
+          <div className="-mx-6 sm:-mx-0">
+            <ConsoleClient />
+          </div>
         </div>
 
         {/* Performance Charts */}
