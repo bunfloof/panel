@@ -1,10 +1,17 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, Suspense } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  Suspense,
+  useCallback,
+} from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { ChevronRightIcon } from 'lucide-react'
+import { ChevronRightIcon, ArrowDown } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
 import 'xterm/css/xterm.css'
 import { useServerStore } from '@/stores/serverStore'
@@ -13,54 +20,6 @@ import { useRouter } from 'next/navigation'
 import type { Terminal, ITerminalOptions, ITerminalAddon } from 'xterm'
 import type { FitAddon } from 'xterm-addon-fit'
 import { debounce } from 'lodash'
-
-// ScrollDownHelperAddon implementation
-class ScrollDownHelperAddon implements ITerminalAddon {
-  private terminal: Terminal | null = null
-  private isAtBottom: boolean = true
-  private scrollListener: (() => void) | null = null
-  private dataListener: (() => void) | null = null
-
-  activate(terminal: Terminal): void {
-    this.terminal = terminal
-
-    // Track if we're at the bottom of the terminal
-    this.scrollListener = () => {
-      if (!this.terminal) return
-
-      const buffer = this.terminal.buffer.active
-      const scrollbackSize = buffer.baseY + buffer.cursorY
-      const viewportY = buffer.viewportY
-
-      this.isAtBottom = viewportY >= scrollbackSize - this.terminal.rows
-    }
-
-    // Auto-scroll on new data if we were at the bottom
-    this.dataListener = () => {
-      if (this.isAtBottom && this.terminal) {
-        this.terminal.scrollToBottom()
-      }
-    }
-
-    // Listen to scroll events
-    this.terminal.onScroll(this.scrollListener)
-
-    // Listen to data events (when new content is written)
-    this.terminal.onData(this.dataListener)
-    this.terminal.onLineFeed(this.dataListener)
-  }
-
-  dispose(): void {
-    // Clean up listeners
-    if (this.scrollListener) {
-      this.scrollListener = null
-    }
-    if (this.dataListener) {
-      this.dataListener = null
-    }
-    this.terminal = null
-  }
-}
 
 // Match Pterodactyl's terminal configuration
 const theme = {
@@ -130,6 +89,29 @@ function ConsoleClientInner() {
     status: null,
   })
   const touchStartY = useRef<number | null>(null)
+  const touchStartX = useRef<number | null>(null)
+
+  // Scroll tracking state
+  const [isAtBottom, setIsAtBottom] = useState(true)
+  const [shouldAutoScroll, setShouldAutoScroll] = useState(true)
+  const isAtBottomRef = useRef(true)
+  const shouldAutoScrollRef = useRef(true)
+  const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  // Update refs when state changes
+  useEffect(() => {
+    isAtBottomRef.current = isAtBottom
+    shouldAutoScrollRef.current = shouldAutoScroll
+  }, [isAtBottom, shouldAutoScroll])
+
+  // Cleanup timeouts on unmount
+  useEffect(() => {
+    return () => {
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current)
+      }
+    }
+  }, [])
 
   const serverId = server?.uuid as string
 
@@ -146,12 +128,52 @@ function ConsoleClientInner() {
   const scrollToBottom = () => {
     if (terminalInstance.current) {
       terminalInstance.current.scrollToBottom()
+      setIsAtBottom(true)
+      setShouldAutoScroll(true)
     }
   }
+
+  // Function to check if terminal is at bottom
+  const checkIfAtBottom = useCallback(() => {
+    if (!terminalInstance.current) return true
+
+    const terminal = terminalInstance.current
+    const buffer = terminal.buffer.active
+    const scrollbackSize = buffer.baseY + buffer.cursorY
+    const viewportY = buffer.viewportY
+
+    // Consider "at bottom" if within a few lines of the actual bottom
+    const threshold = 3
+    return viewportY >= scrollbackSize - terminal.rows - threshold
+  }, [])
+
+  // Handle scroll events
+  const handleScroll = useCallback(() => {
+    // Clear any existing timeout
+    if (scrollTimeoutRef.current) {
+      clearTimeout(scrollTimeoutRef.current)
+    }
+
+    // Debounce the scroll position check
+    scrollTimeoutRef.current = setTimeout(() => {
+      const atBottom = checkIfAtBottom()
+      setIsAtBottom(atBottom)
+
+      // If user scrolled up manually, disable auto-scroll
+      if (!atBottom) {
+        setShouldAutoScroll(false)
+      } else {
+        // Re-enable auto-scroll when user scrolled back to bottom
+        setShouldAutoScroll(true)
+      }
+    }, 100)
+  }, [checkIfAtBottom])
 
   // Wrapped sendCommand to always scroll to bottom after sending
   const sendCommand = () => {
     originalSendCommand()
+    // Re-enable auto-scroll when user sends a command (they want to see output)
+    setShouldAutoScroll(true)
     // Use setTimeout to ensure this runs after the command output starts rendering
     setTimeout(() => scrollToBottom(), 50)
   }
@@ -301,18 +323,46 @@ function ConsoleClientInner() {
         const fit = new FitAddon()
         const searchAddon = new SearchAddon()
         const webLinksAddon = new WebLinksAddon()
-        const scrollDownHelperAddon = new ScrollDownHelperAddon()
 
         fitAddon.current = fit
 
         terminal.loadAddon(fit)
         terminal.loadAddon(searchAddon)
         terminal.loadAddon(webLinksAddon)
-        terminal.loadAddon(scrollDownHelperAddon)
 
         // Open terminal in the container
         terminal.open(terminalRef.current)
         fit.fit()
+
+        // Add scroll event listener to xterm viewport
+        const viewportElement =
+          terminalRef.current?.querySelector('.xterm-viewport')
+        if (viewportElement) {
+          viewportElement.addEventListener('scroll', handleScroll)
+        }
+
+        // Also listen to terminal scroll events
+        terminal.onScroll(() => {
+          handleScroll()
+        })
+
+        // Listen for new data to potentially auto-scroll
+        terminal.onData(() => {
+          // Only auto-scroll if shouldAutoScroll is enabled
+          if (shouldAutoScrollRef.current) {
+            setTimeout(() => {
+              // Double check shouldAutoScroll is still enabled
+              if (shouldAutoScrollRef.current) {
+                scrollToBottom()
+              }
+            }, 50)
+          }
+        })
+
+        // Initial scroll position check
+        setTimeout(() => {
+          handleScroll()
+        }, 100)
 
         // Disable all keyboard input - terminal is read-only on both desktop and mobile
         terminal.attachCustomKeyEventHandler(() => {
@@ -358,19 +408,22 @@ function ConsoleClientInner() {
           }
         }
 
-        // Mobile-only touch handling - disable text selection completely on mobile
+        // Mobile-only touch handling - disable text selection but allow scrolling
         if (isMobile) {
           const viewportElement =
             terminalRef.current?.querySelector('.xterm-viewport')
           if (viewportElement) {
-            // Disable text selection on all touch events for mobile
+            // Only prevent text selection on multi-touch or when not scrolling
             viewportElement.addEventListener(
               'touchstart',
               (e: Event) => {
                 const touchEvent = e as TouchEvent
                 touchStartY.current = touchEvent.touches[0].clientY
-                // Prevent text selection from starting
-                e.preventDefault()
+                touchStartX.current = touchEvent.touches[0].clientX
+                // Only prevent if multiple touches (likely text selection attempt)
+                if (touchEvent.touches.length > 1) {
+                  e.preventDefault()
+                }
               },
               { passive: false }
             )
@@ -378,8 +431,28 @@ function ConsoleClientInner() {
             viewportElement.addEventListener(
               'touchmove',
               (e: Event) => {
-                // Always prevent default to avoid text selection
-                e.preventDefault()
+                const touchEvent = e as TouchEvent
+                // Only prevent default for multi-touch or horizontal scrolling
+                if (touchEvent.touches.length > 1) {
+                  e.preventDefault()
+                  return
+                }
+
+                // Allow vertical scrolling but prevent horizontal
+                if (
+                  touchStartY.current !== null &&
+                  touchStartX.current !== null
+                ) {
+                  const currentY = touchEvent.touches[0].clientY
+                  const currentX = touchEvent.touches[0].clientX
+                  const deltaY = Math.abs(currentY - touchStartY.current)
+                  const deltaX = Math.abs(currentX - touchStartX.current)
+
+                  // If movement is more horizontal than vertical, prevent it
+                  if (deltaX > deltaY) {
+                    e.preventDefault()
+                  }
+                }
               },
               { passive: false }
             )
@@ -388,10 +461,10 @@ function ConsoleClientInner() {
               'touchend',
               (e: Event) => {
                 touchStartY.current = null
-                // Prevent text selection from completing
-                e.preventDefault()
+                touchStartX.current = null
+                // Don't prevent default on touchend to allow scroll momentum
               },
-              { passive: false }
+              { passive: true }
             )
           }
         }
@@ -409,13 +482,25 @@ function ConsoleClientInner() {
 
     return () => {
       if (terminalInstance.current) {
+        // Clean up scroll event listener
+        const viewportElement =
+          terminalRef.current?.querySelector('.xterm-viewport')
+        if (viewportElement) {
+          viewportElement.removeEventListener('scroll', handleScroll)
+        }
+
+        // Clean up scroll timeout
+        if (scrollTimeoutRef.current) {
+          clearTimeout(scrollTimeoutRef.current)
+        }
+
         terminalInstance.current.dispose()
         terminalInstance.current = null
         setTerminal(null)
         setTerminalReady(false)
       }
     }
-  }, [terminal, isConnected, setTerminal, setTerminalReady])
+  }, [terminal, isConnected, setTerminal, setTerminalReady, handleScroll])
 
   // Input handlers
   const handleCommandKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -460,11 +545,25 @@ function ConsoleClientInner() {
           {/* Terminal container */}
           <div
             ref={containerRef}
-            className="pterodactyl-container rounded-t-lg"
+            className="pl-2 pt-2 pterodactyl-container rounded-t-lg"
           >
             <div className="h-full">
               <div ref={terminalRef} id="pterodactyl-terminal" />
             </div>
+
+            {/* Floating scroll to bottom button */}
+            {!isAtBottom && isConnected && (
+              <div className="absolute bottom-4 right-4 z-10">
+                <Button
+                  onClick={scrollToBottom}
+                  size="sm"
+                  className="h-8 w-8 p-0 shadow-lg bg-gray-800/90 border border-gray-600 hover:bg-gray-700/90 text-gray-300 hover:text-white"
+                  variant="outline"
+                >
+                  <ArrowDown className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
           </div>
 
           {/* Command input */}
@@ -472,7 +571,7 @@ function ConsoleClientInner() {
             <input
               type="text"
               placeholder="Type a command..."
-              className="pterodactyl-command-input"
+              className="pterodactyl-command-input text-md"
               disabled={!isConnected || isNodeUnderMaintenance}
               value={command}
               onChange={(e) => setCommand(e.target.value)}
@@ -512,7 +611,6 @@ function ConsoleClientInner() {
             padding: 0.5rem 2.75rem 0.5rem 1rem;
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
               'Liberation Mono', 'Courier New', monospace;
-            font-size: 0.875rem;
             width: 100%;
             border: none;
             border-radius: 0 0 0.5rem 0.5rem;
@@ -555,12 +653,12 @@ function ConsoleClientInner() {
             }
           }
 
-          /* Mobile-specific adjustments */
-          @media (max-width: 640px) {
-            .pterodactyl-container {
-              height: 24rem;
-            }
-          }
+          // /* Mobile-specific adjustments */
+          // @media (max-width: 640px) {
+          //   .pterodactyl-container {
+          //     height: 24rem;
+          //   }
+          // }
 
           /* Critical xterm.js mobile fixes */
           :global(.xterm) {
@@ -571,7 +669,7 @@ function ConsoleClientInner() {
             overflow-y: scroll !important;
             overflow-x: hidden !important;
             -webkit-overflow-scrolling: touch !important;
-            overscroll-behavior: contain;
+            overscroll-behavior: auto;
             scroll-behavior: auto !important;
             touch-action: pan-y;
           }
@@ -607,12 +705,12 @@ function ConsoleClientInner() {
           }
 
           :global(.xterm-viewport::-webkit-scrollbar-thumb) {
-            background: rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.3);
             border-radius: 5px;
           }
 
           :global(.xterm-viewport::-webkit-scrollbar-thumb:hover) {
-            background: rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.4);
           }
 
           /* Desktop: Allow text selection, Mobile: Disable it */

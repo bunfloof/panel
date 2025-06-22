@@ -28,7 +28,9 @@ export default function MinecraftPropertyRow({
   const [loading, setLoading] = useState(false)
   const [fileExists, setFileExists] = useState(false)
   const [propertyExists, setPropertyExists] = useState(false)
+  const [isFocused, setIsFocused] = useState(false)
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   // Check if server.properties exists
   const { data: directoryData } = useSWR(
@@ -78,6 +80,18 @@ export default function MinecraftPropertyRow({
       }
     }
   }, [fileContent, property])
+
+  // Restore focus after saving if the input was focused before
+  useEffect(() => {
+    if (!loading && isFocused && inputRef.current) {
+      // Use setTimeout to ensure focus happens after React rendering is complete
+      setTimeout(() => {
+        if (inputRef.current) {
+          inputRef.current.focus()
+        }
+      }, 0)
+    }
+  }, [loading, isFocused])
 
   // Cleanup timeout on unmount
   useEffect(() => {
@@ -152,6 +166,14 @@ export default function MinecraftPropertyRow({
     }
   }
 
+  const handleFocus = () => {
+    setIsFocused(true)
+  }
+
+  const handleBlur = () => {
+    setIsFocused(false)
+  }
+
   // Don't render if server.properties doesn't exist OR if the property doesn't exist in the file
   if (!fileExists || !propertyExists) {
     return null
@@ -165,8 +187,11 @@ export default function MinecraftPropertyRow({
       <td className="px-4 relative">
         <div className="flex items-center gap-2">
           <Input
+            ref={inputRef}
             value={value}
             onChange={(e) => handleValueChange(e.target.value)}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
             disabled={loading}
             className="flex-1 pr-8"
             placeholder={placeholder}

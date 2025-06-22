@@ -7,6 +7,7 @@ import SubdomainRow from './components/SubdomainRow'
 import IPPortRow from './components/IPPortRow'
 import MinecraftPropertyRow from './components/MinecraftPropertyRow'
 import ServerJarRow from './components/ServerJarRow'
+import BorgBackupScheduleRow from './components/BorgBackupScheduleRow'
 
 export default function OverviewPage() {
   const { server } = useServerStore()
@@ -55,9 +56,7 @@ export default function OverviewPage() {
                     <th className="p-4 text-left font-medium text-muted-foreground">
                       Memory
                     </th>
-                    <td className="px-4 text-sm">
-                      {server.limits.memory} MB
-                    </td>
+                    <td className="px-4 text-sm">{server.limits.memory} MB</td>
                   </tr>
                 </>
               )}
@@ -74,6 +73,9 @@ export default function OverviewPage() {
 
               {/* Server JAR - Minecraft only */}
               {isMinecraft && <ServerJarRow />}
+
+              {/* Automatic Backups */}
+              <BorgBackupScheduleRow />
             </tbody>
           </table>
         </div>

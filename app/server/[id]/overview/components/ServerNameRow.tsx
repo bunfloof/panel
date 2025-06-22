@@ -12,7 +12,9 @@ export default function ServerNameRow() {
   const { server, setServer } = useServerStore()
   const [name, setName] = useState(server?.name || '')
   const [loading, setLoading] = useState(false)
+  const [isFocused, setIsFocused] = useState(false)
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   // Initialize name when server data becomes available
   useEffect(() => {
@@ -20,6 +22,18 @@ export default function ServerNameRow() {
       setName(server.name)
     }
   }, [server?.name])
+
+  // Restore focus after saving if the input was focused before
+  useEffect(() => {
+    if (!loading && isFocused && inputRef.current) {
+      // Use setTimeout to ensure focus happens after React rendering is complete
+      setTimeout(() => {
+        if (inputRef.current) {
+          inputRef.current.focus()
+        }
+      }, 0)
+    }
+  }, [loading, isFocused])
 
   // Cleanup timeout on unmount
   useEffect(() => {
@@ -68,6 +82,14 @@ export default function ServerNameRow() {
     }
   }
 
+  const handleFocus = () => {
+    setIsFocused(true)
+  }
+
+  const handleBlur = () => {
+    setIsFocused(false)
+  }
+
   return (
     <tr className="border-b odd:bg-muted/20">
       <th className="p-4 text-left font-medium text-muted-foreground w-1/4">
@@ -76,8 +98,11 @@ export default function ServerNameRow() {
       <td className="px-4 relative">
         <div className="flex items-center gap-2">
           <Input
+            ref={inputRef}
             value={name}
             onChange={(e) => handleNameChange(e.target.value)}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
             disabled={loading}
             className="flex-1 pr-8"
             placeholder={name ? undefined : 'Enter server name'}
