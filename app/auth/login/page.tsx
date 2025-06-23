@@ -53,7 +53,7 @@ export default function LoginPage() {
   } = useRecaptcha()
 
   // Get the 'from' parameter from URL if it exists
-  const fromUrl = searchParams.get('from')
+  const fromUrl = searchParams?.get('from')
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setValues({

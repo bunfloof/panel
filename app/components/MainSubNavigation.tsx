@@ -53,7 +53,7 @@ export default function MainSubNavigation({
   const pathname = usePathname()
 
   // Check if current path should exclude MainSubNavigation
-  const shouldExclude = EXCLUDED_PATHS.some((path) => pathname.startsWith(path))
+  const shouldExclude = EXCLUDED_PATHS.some((path) => pathname?.startsWith(path))
 
   // Hide MainSubNavigation on excluded paths
   if (shouldExclude) {

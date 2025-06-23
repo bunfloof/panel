@@ -7,7 +7,7 @@ import { PlusIcon } from 'lucide-react'
 export function AddSubuserButton() {
   const params = useParams()
   const router = useRouter()
-  const serverId = params.id as string
+  const serverId = params?.id as string
 
   return (
     <Button

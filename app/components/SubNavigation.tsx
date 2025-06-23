@@ -62,7 +62,7 @@ export default function SubNavigation({
 
   // Function to check if a path is active, considering the basePath
   const isActive = (path: string) => {
-    return pathname.endsWith(path) || pathname.includes(`${path}/`)
+    return pathname?.endsWith(path) || pathname?.includes(`${path}/`)
   }
 
   // Filter nav items based on permissions
@@ -88,9 +88,9 @@ export default function SubNavigation({
     // Find the matching nav item based on the current path
     const matchingNavItem = navItems.find((item) => {
       if (item.exact) {
-        return pathname.endsWith(item.path)
+        return pathname?.endsWith(item.path)
       } else {
-        return pathname.includes(item.path)
+        return pathname?.includes(item.path)
       }
     })
 
@@ -159,7 +159,7 @@ export default function SubNavigation({
                   rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
                   className={`relative flex-shrink-0 inline-flex items-center py-3 px-3 no-underline whitespace-nowrap group ${
                     item.exact
-                      ? pathname.endsWith(item.path)
+                      ? pathname?.endsWith(item.path)
                         ? 'text-gray-900 pointer-events-none'
                         : 'text-gray-600'
                       : isActive(item.path)

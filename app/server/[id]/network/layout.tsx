@@ -21,7 +21,7 @@ export default function NetworkLayout({
 }) {
   const pathname = usePathname()
   const params = useParams()
-  const serverId = params.id as string
+  const serverId = params?.id as string
 
   const menuItems = [
     { name: 'Ports', path: `/server/${serverId}/network` },

@@ -77,7 +77,7 @@ export function CreateBorgBackupDialog({
         <DialogHeader>
           <DialogTitle>Create Borg Backup</DialogTitle>
           <DialogDescription>
-            This will create a new borg backup for server "{server?.name}". The
+            This will create a new borg backup for server “{server?.name}”. The
             backup process will run in the background and you can monitor its
             progress in the console below.
           </DialogDescription>

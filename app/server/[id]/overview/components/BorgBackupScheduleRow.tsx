@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useServerStore } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
 import { Button } from '@/components/ui/button'
@@ -32,11 +32,7 @@ export default function BorgBackupScheduleRow() {
   const [humanReadableCron, setHumanReadableCron] = useState('')
   const [showScheduleModal, setShowScheduleModal] = useState(false)
 
-  useEffect(() => {
-    loadSchedule()
-  }, [server?.uuid, user?.token])
-
-  const loadSchedule = async () => {
+  const loadSchedule = useCallback(async () => {
     if (!server?.uuid || !user?.token) return
 
     setIsLoading(true)
@@ -61,13 +57,17 @@ export default function BorgBackupScheduleRow() {
         setSchedule(null)
         setHumanReadableCron('')
       }
-    } catch (error) {
+    } catch {
       setSchedule(null)
       setHumanReadableCron('')
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [server?.uuid, user?.token])
+
+  useEffect(() => {
+    loadSchedule()
+  }, [loadSchedule])
 
   const handleScheduleUpdated = () => {
     loadSchedule()
@@ -75,7 +75,7 @@ export default function BorgBackupScheduleRow() {
 
   const getStatusText = () => {
     if (!schedule) {
-      return 'No automatic backup schedule configured'
+      return 'Please setup a backup schedule to reduce the risk of data loss.'
     }
 
     if (!schedule.is_active) {
@@ -104,7 +104,6 @@ export default function BorgBackupScheduleRow() {
       <tr className="border-b odd:bg-muted/20">
         <th className="p-4 text-left font-medium text-muted-foreground">
           <div className="flex items-center gap-2">
-            <Clock className="w-4 h-4" />
             Automatic Backups
           </div>
         </th>

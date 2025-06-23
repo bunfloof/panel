@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useServerStore } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
 import { Button } from '@/components/ui/button'
@@ -38,11 +38,7 @@ export function BorgBackupScheduleStatus({
   const [isLoading, setIsLoading] = useState(true)
   const [humanReadableCron, setHumanReadableCron] = useState('')
 
-  useEffect(() => {
-    loadSchedule()
-  }, [server?.uuid, user?.token, refreshTrigger])
-
-  const loadSchedule = async () => {
+  const loadSchedule = useCallback(async () => {
     if (!server?.uuid || !user?.token) return
 
     setIsLoading(true)
@@ -67,13 +63,17 @@ export function BorgBackupScheduleStatus({
         setSchedule(null)
         setHumanReadableCron('')
       }
-    } catch (error) {
+    } catch {
       setSchedule(null)
       setHumanReadableCron('')
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [server?.uuid, user?.token])
+
+  useEffect(() => {
+    loadSchedule()
+  }, [server?.uuid, user?.token, refreshTrigger, loadSchedule])
 
   if (isLoading) {
     return (

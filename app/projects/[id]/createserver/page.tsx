@@ -49,7 +49,7 @@ interface SubuserSelection {
 export default function CreateServerPage() {
   const params = useParams()
   const router = useRouter()
-  const projectId = params.id as string
+  const projectId = params?.id as string
   const { data: user } = useUserStore()
   const abortControllerRef = useRef<AbortController | null>(null)
 

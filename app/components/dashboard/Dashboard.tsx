@@ -89,7 +89,7 @@ const fetcher = async (url: string) => {
 export default function Dashboard() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const pageParam = searchParams.get('page')
+  const pageParam = searchParams?.get('page')
   const defaultPage = Number(pageParam) || 1
 
   const [searchQuery, setSearchQuery] = useState('')

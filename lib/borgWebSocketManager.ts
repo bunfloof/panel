@@ -12,7 +12,7 @@ let currentServerInfo: {
 
 // Callback system for backup operation events
 type BackupOperationCallback = () => void
-let backupOperationCallbacks: Set<BackupOperationCallback> = new Set()
+const backupOperationCallbacks: Set<BackupOperationCallback> = new Set()
 
 class BorgWebSocketManager {
   private static instance: BorgWebSocketManager
@@ -27,8 +27,6 @@ class BorgWebSocketManager {
   }
 
   connect(serverUuid: string, serverIp: string, userToken: string) {
-    const connectionKey = `${serverUuid}-${userToken}`
-
     console.log('[BORG] Connect called with server:', serverUuid)
 
     // Prevent duplicate connections

@@ -41,13 +41,13 @@ export default function InstallModpackPage() {
   const params = useParams()
   const searchParams = useSearchParams()
   const router = useRouter()
-  const serverId = params.id as string
+  const serverId = params?.id as string
   const { data: user } = useUserStore()
   const { server } = useServerStore()
 
   // URL parameters
-  const urlProjectId = searchParams.get('project_id')
-  const urlVersionId = searchParams.get('version_id')
+  const urlProjectId = searchParams?.get('project_id')
+  const urlVersionId = searchParams?.get('version_id')
 
   // Form state
   const [projectId, setProjectId] = useState(urlProjectId || '')

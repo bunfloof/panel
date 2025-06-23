@@ -37,7 +37,7 @@ export default function FileManagerBreadcrumbs({
   // For file editor: extract the file name from the URL query parameter
   useEffect(() => {
     if (withinFileEditor && !isNewFile) {
-      const path = searchParams.get('dir') || '/'
+      const path = searchParams?.get('dir') || '/'
 
       // Extract file name from the path
       const name = basename(path)
@@ -52,8 +52,8 @@ export default function FileManagerBreadcrumbs({
     let path: string
 
     // If in file editor, use the directory portion of the file path
-    if (withinFileEditor && !isNewFile && searchParams.get('dir')) {
-      const filePath = searchParams.get('dir') || '/'
+    if (withinFileEditor && !isNewFile && searchParams?.get('dir')) {
+      const filePath = searchParams?.get('dir') || '/'
       path = dirname(filePath)
 
       // Handle root directory case

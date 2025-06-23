@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useServerStore } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
 import useSWR, { mutate } from 'swr'
@@ -22,12 +22,7 @@ import {
   Settings,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import {
-  getBackups,
-  createBackup,
-  BorgBackupListResponse,
-  BorgRepository,
-} from '@/api/borg'
+import { getBackups, createBackup } from '@/api/borg'
 import { BorgBackupRow } from './BorgBackupRow'
 import { CreateBorgBackupDialog } from './CreateBorgBackupDialog'
 import { AdvancedSettingsDialog } from './AdvancedSettingsDialog'
@@ -106,9 +101,11 @@ export function BorgBackupTable() {
       } else {
         toast.error(response.error || 'Failed to create backup')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error creating backup:', error)
-      toast.error(error.message || 'Failed to create backup')
+      const errorMessage =
+        error instanceof Error ? error.message : 'Failed to create backup'
+      toast.error(errorMessage)
     }
   }
 
@@ -118,36 +115,36 @@ export function BorgBackupTable() {
   }
 
   // Register websocket callback for backup operation completion
-  useEffect(() => {
-    const handleBackupOperationComplete = () => {
-      console.log('[BORG] Backup operation completed, refreshing backup list')
-      console.log('[BORG] Cache key:', cacheKey)
-      console.log('[BORG] Current backups length:', backups.length)
+  const handleBackupOperationComplete = useCallback(() => {
+    console.log('[BORG] Backup operation completed, refreshing backup list')
+    console.log('[BORG] Cache key:', cacheKey)
+    console.log('[BORG] Current backups length:', backups.length)
 
-      // Multiple refresh attempts with increasing delays
-      // Immediate attempt
+    // Multiple refresh attempts with increasing delays
+    // Immediate attempt
+    refreshBackups()
+    mutate(cacheKey)
+
+    // First delayed attempt (2 seconds)
+    setTimeout(() => {
+      console.log(
+        '[BORG] Executing first delayed refresh after backup completion'
+      )
       refreshBackups()
       mutate(cacheKey)
+    }, 2000)
 
-      // First delayed attempt (2 seconds)
-      setTimeout(() => {
-        console.log(
-          '[BORG] Executing first delayed refresh after backup completion'
-        )
-        refreshBackups()
-        mutate(cacheKey)
-      }, 2000)
+    // Second delayed attempt (5 seconds)
+    setTimeout(() => {
+      console.log(
+        '[BORG] Executing second delayed refresh after backup completion'
+      )
+      refreshBackups()
+      mutate(cacheKey)
+    }, 5000)
+  }, [cacheKey, backups.length, refreshBackups])
 
-      // Second delayed attempt (5 seconds)
-      setTimeout(() => {
-        console.log(
-          '[BORG] Executing second delayed refresh after backup completion'
-        )
-        refreshBackups()
-        mutate(cacheKey)
-      }, 5000)
-    }
-
+  useEffect(() => {
     console.log(
       '[BORG] Setting up backup operation callback in BorgBackupTable'
     )
@@ -165,7 +162,7 @@ export function BorgBackupTable() {
         handleBackupOperationComplete
       )
     }
-  }, [refreshBackups])
+  }, [handleBackupOperationComplete])
 
   if (error) {
     return (
@@ -238,7 +235,7 @@ export function BorgBackupTable() {
         <div className="bg-card border rounded-lg p-8 text-center">
           <h3 className="text-lg font-semibold mb-2">No borg backups found</h3>
           <p className="text-muted-foreground mb-4">
-            You haven't created any borg backups for this server yet. Borg
+            You haven’t created any borg backups for this server yet. Borg
             backups provide efficient, secure, and incremental backup storage.
           </p>
           <Button onClick={() => setShowCreateDialog(true)}>
@@ -376,7 +373,7 @@ export function BorgBackupTable() {
       </div>
 
       {/* Mobile Cards */}
-      <div className="lg:hidden space-y-4 bg-card">
+      <div className="lg:hidden space-y-4 py-0">
         {backups.map((backup) => (
           <BorgBackupRow
             key={backup.name}

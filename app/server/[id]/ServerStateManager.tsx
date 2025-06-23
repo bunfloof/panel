@@ -19,10 +19,10 @@ export function useServerStateManager() {
   // Get params and current path
   const params = useParams()
   const pathname = usePathname()
-  const serverId = params.id as string
+  const serverId = params?.id as string
 
   // Check if current tab is console
-  const isConsoleTab = pathname.endsWith('/console')
+  const isConsoleTab = pathname?.endsWith('/console')
 
   // Get store hooks
   const {
@@ -84,7 +84,7 @@ export function useServerStateManager() {
       // Get the current states each time
       const currentConnected = useServerStore.getState().isConnected
       const currentConflictState = useServerStore.getState().inConflictState
-      const currentIsConsole = pathname.endsWith('/console')
+      const currentIsConsole = pathname?.endsWith('/console')
       const currentShouldSkipPolling = currentIsConsole && currentConnected
 
       // Stop polling if no longer in conflict or should skip (console + connected)

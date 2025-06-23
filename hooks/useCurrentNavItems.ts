@@ -11,8 +11,8 @@ export function useCurrentNavItems(): NavItem[] {
 
   return useMemo(() => {
     // For server pages, show server-specific navigation
-    if (pathname.startsWith('/server/')) {
-      const serverIdMatch = pathname.match(/\/server\/([^/]+)/)
+    if (pathname?.startsWith('/server/')) {
+      const serverIdMatch = pathname?.match(/\/server\/([^/]+)/)
       const serverId = serverIdMatch ? serverIdMatch[1] : ''
 
       // Construct the admin URL to bypass basePath

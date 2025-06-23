@@ -84,9 +84,9 @@ const transformActivityLog = (data: ActivityLogResponse): ActivityLog => ({
 
 function ActivityPageContent() {
   const searchParams = useSearchParams()
-  const eventFilter = searchParams.get('event')
-  const ipFilter = searchParams.get('ip')
-  const pageParam = searchParams.get('page')
+  const eventFilter = searchParams?.get('event')
+  const ipFilter = searchParams?.get('ip')
+  const pageParam = searchParams?.get('page')
 
   const [activities, setActivities] = useState<ActivityLog[]>([])
   const [pagination, setPagination] = useState({

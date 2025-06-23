@@ -70,9 +70,13 @@ export function AdvancedSettingsDialog({
       } else {
         toast.error(response.error || 'Failed to break repository lock')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error breaking repository lock:', error)
-      toast.error(error.message || 'Failed to break repository lock')
+      const errorMessage =
+        error instanceof Error
+          ? error.message
+          : 'Failed to break repository lock'
+      toast.error(errorMessage)
     } finally {
       setIsLoading(false)
     }
@@ -137,7 +141,7 @@ export function AdvancedSettingsDialog({
                   </p>
                   <p className="text-muted-foreground">
                     This will forcefully break the repository lock. Only use
-                    this if you're certain no backup operations are running and
+                    this if you’re certain no backup operations are running and
                     the lock is stale.
                   </p>
                 </div>
@@ -146,7 +150,7 @@ export function AdvancedSettingsDialog({
 
             <div className="space-y-2">
               <Label htmlFor="confirmation">
-                Type "I understand" to confirm this operation:
+                Type “I understand” to confirm this operation:
               </Label>
               <Input
                 id="confirmation"

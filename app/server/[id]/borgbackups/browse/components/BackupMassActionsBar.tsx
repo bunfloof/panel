@@ -71,9 +71,13 @@ export default function BackupMassActionsBar({
       } else {
         toast.error(response.error || 'Failed to start selective restore')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Failed to restore selected items:', error)
-      toast.error(error.message || 'Failed to start selective restore')
+      const errorMessage =
+        error instanceof Error
+          ? error.message
+          : 'Failed to start selective restore'
+      toast.error(errorMessage)
     } finally {
       setLoading(false)
     }

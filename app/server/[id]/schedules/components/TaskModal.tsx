@@ -217,7 +217,7 @@ export function TaskModal({
                       <SelectContent>
                         <SelectItem value="command">Send Command</SelectItem>
                         <SelectItem value="power">Send Power Action</SelectItem>
-                        <SelectItem value="backup">Create Backup</SelectItem>
+                        {/* <SelectItem value="backup">Create Backup</SelectItem> */}
                       </SelectContent>
                     </Select>
                     <FormMessage />

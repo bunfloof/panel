@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useServerStore } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
@@ -61,7 +61,13 @@ export default function BackupFileViewPage() {
 
   // Handle downloading the file
   const handleDownload = async () => {
-    if (!user?.token || !serverUuid || !backupName || !filePath || isDownloading)
+    if (
+      !user?.token ||
+      !serverUuid ||
+      !backupName ||
+      !filePath ||
+      isDownloading
+    )
       return
 
     setIsDownloading(true)
@@ -84,9 +90,11 @@ export default function BackupFileViewPage() {
       // Direct browser download
       window.location.href = signedUrlResponse.data.download_url
       toast.success('Download started')
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error downloading file:', error)
-      toast.error(error.message || 'Failed to download file')
+      const errorMessage =
+        error instanceof Error ? error.message : 'Failed to download file'
+      toast.error(errorMessage)
     } finally {
       setIsDownloading(false)
     }
@@ -182,11 +190,7 @@ export default function BackupFileViewPage() {
             <Spinner size="lg" />
           </div>
         ) : (
-          <BackupFileViewer
-            content={fileContent || ''}
-            fileName={fileName}
-            filePath={filePath || ''}
-          />
+          <BackupFileViewer content={fileContent || ''} fileName={fileName} />
         )}
       </div>
     </div>

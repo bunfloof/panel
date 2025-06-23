@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button'
 export function ResetPasswordClient({ token }: { token: string }) {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const email = searchParams.get('email') || ''
+  const email = searchParams?.get('email') || ''
 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [values, setValues] = useState({

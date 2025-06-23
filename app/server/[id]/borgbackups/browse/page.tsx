@@ -173,9 +173,11 @@ export default function BackupBrowserPage() {
       const paths = currentPath ? [currentPath] : []
       await downloadBackupFiles(serverUuid, backupName, paths, user.token)
       toast.success('Download started')
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error downloading directory:', error)
-      toast.error(error.message || 'Failed to download directory')
+      const errorMessage =
+        error instanceof Error ? error.message : 'Failed to download directory'
+      toast.error(errorMessage)
     }
   }
 

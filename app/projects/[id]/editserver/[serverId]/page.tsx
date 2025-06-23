@@ -59,8 +59,8 @@ interface ServerResources {
 export default function EditServerPage() {
   const params = useParams()
   const router = useRouter()
-  const projectId = params.id as string
-  const serverId = params.serverId as string
+  const projectId = params?.id as string
+  const serverId = params?.serverId as string
   const { data: user } = useUserStore()
   const abortControllerRef = useRef<AbortController | null>(null)
 

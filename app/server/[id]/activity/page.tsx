@@ -88,7 +88,7 @@ export default function ActivityPage() {
   const { server } = useServerStore()
   const serverId = server?.uuid as string
   const searchParams = useSearchParams()
-  const eventFilter = searchParams.get('event')
+  const eventFilter = searchParams?.get('event')
 
   const [activities, setActivities] = useState<ActivityLog[]>([])
   const [pagination, setPagination] = useState({

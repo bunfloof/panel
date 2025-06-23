@@ -9,7 +9,6 @@ import {
   useCallback,
 } from 'react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { ChevronRightIcon, ArrowDown } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
@@ -17,7 +16,7 @@ import 'xterm/css/xterm.css'
 import { useServerStore } from '@/stores/serverStore'
 import { useConsoleStore } from '@/stores/consoleStore'
 import { useRouter } from 'next/navigation'
-import type { Terminal, ITerminalOptions, ITerminalAddon } from 'xterm'
+import type { Terminal, ITerminalOptions } from 'xterm'
 import type { FitAddon } from 'xterm-addon-fit'
 import { debounce } from 'lodash'
 
@@ -118,8 +117,10 @@ function ConsoleClientInner() {
   // Create terminal instance with useMemo to prevent recreation
   const terminal = useMemo(() => {
     if (typeof window !== 'undefined') {
+      // Use require for compatibility with existing xterm setup
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { Terminal } = require('xterm')
-      return new Terminal({ ...terminalProps, rows: 30 } as any)
+      return new Terminal({ ...terminalProps, rows: 30 } as ITerminalOptions)
     }
     return null
   }, [])
@@ -300,9 +301,11 @@ function ConsoleClientInner() {
 
   // Initialize terminal
   useEffect(() => {
+    const terminalElement = terminalRef.current
+
     if (
       !terminal ||
-      !terminalRef.current ||
+      !terminalElement ||
       !isConnected ||
       terminalInstance.current
     )
@@ -331,12 +334,12 @@ function ConsoleClientInner() {
         terminal.loadAddon(webLinksAddon)
 
         // Open terminal in the container
-        terminal.open(terminalRef.current)
+        terminal.open(terminalElement)
         fit.fit()
 
         // Add scroll event listener to xterm viewport
         const viewportElement =
-          terminalRef.current?.querySelector('.xterm-viewport')
+          terminalElement?.querySelector('.xterm-viewport')
         if (viewportElement) {
           viewportElement.addEventListener('scroll', handleScroll)
         }
@@ -376,14 +379,14 @@ function ConsoleClientInner() {
 
         if (isMobile) {
           // Mobile: Make terminal completely non-interactive
-          const terminalCanvas = terminalRef.current?.querySelector('canvas')
+          const terminalCanvas = terminalElement?.querySelector('canvas')
           if (terminalCanvas) {
             terminalCanvas.setAttribute('tabindex', '-1')
             terminalCanvas.style.pointerEvents = 'none'
           }
 
           // Disable focus on terminal elements for mobile
-          const terminalElements = terminalRef.current?.querySelectorAll(
+          const terminalElements = terminalElement?.querySelectorAll(
             '.xterm-screen, .xterm-helper-textarea'
           )
           terminalElements?.forEach((element) => {
@@ -392,14 +395,14 @@ function ConsoleClientInner() {
           })
         } else {
           // Desktop: Allow text selection but disable input
-          const terminalCanvas = terminalRef.current?.querySelector('canvas')
+          const terminalCanvas = terminalElement?.querySelector('canvas')
           if (terminalCanvas) {
             terminalCanvas.setAttribute('tabindex', '-1')
             // Don't disable pointer events on canvas for desktop - allow text selection
           }
 
           // Allow interaction with text content on desktop
-          const helperTextarea = terminalRef.current?.querySelector(
+          const helperTextarea = terminalElement?.querySelector(
             '.xterm-helper-textarea'
           )
           if (helperTextarea) {
@@ -411,7 +414,7 @@ function ConsoleClientInner() {
         // Mobile-only touch handling - disable text selection but allow scrolling
         if (isMobile) {
           const viewportElement =
-            terminalRef.current?.querySelector('.xterm-viewport')
+            terminalElement?.querySelector('.xterm-viewport')
           if (viewportElement) {
             // Only prevent text selection on multi-touch or when not scrolling
             viewportElement.addEventListener(
@@ -459,7 +462,7 @@ function ConsoleClientInner() {
 
             viewportElement.addEventListener(
               'touchend',
-              (e: Event) => {
+              () => {
                 touchStartY.current = null
                 touchStartX.current = null
                 // Don't prevent default on touchend to allow scroll momentum
@@ -484,7 +487,7 @@ function ConsoleClientInner() {
       if (terminalInstance.current) {
         // Clean up scroll event listener
         const viewportElement =
-          terminalRef.current?.querySelector('.xterm-viewport')
+          terminalElement?.querySelector('.xterm-viewport')
         if (viewportElement) {
           viewportElement.removeEventListener('scroll', handleScroll)
         }

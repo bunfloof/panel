@@ -275,7 +275,7 @@ export default function ModProjectLayout({
             <Link
               href={`/server/${serverId}/mods/curseforge/${projectId}/files`}
               className={`border-b-2 py-4 text-sm font-medium transition-colors ${
-                pathname.startsWith(
+                pathname?.startsWith(
                   `/server/${serverId}/mods/curseforge/${projectId}/files`
                 )
                   ? 'border-primary text-primary'
@@ -287,7 +287,7 @@ export default function ModProjectLayout({
             <Link
               href={`/server/${serverId}/mods/curseforge/${projectId}/gallery`}
               className={`border-b-2 py-4 text-sm font-medium transition-colors ${
-                pathname.startsWith(
+                pathname?.startsWith(
                   `/server/${serverId}/mods/curseforge/${projectId}/gallery`
                 )
                   ? 'border-primary text-primary'

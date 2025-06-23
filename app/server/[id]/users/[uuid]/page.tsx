@@ -88,8 +88,8 @@ export default function EditUserPage() {
   const [serverDetails, setServerDetails] =
     useState<ServerDetailsResponse | null>(null)
 
-  const serverId = params.id as string
-  const userId = params.uuid as string
+  const serverId = params?.id as string
+  const userId = params?.uuid as string
   const isNewUser = userId === 'new'
 
   // Check for both isAdmin and rootAdmin for backward compatibility

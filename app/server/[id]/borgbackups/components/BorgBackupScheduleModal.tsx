@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useServerStore } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
 import { toast } from 'sonner'
@@ -98,14 +98,7 @@ export function BorgBackupScheduleModal({
     },
   })
 
-  // Load existing schedule when modal opens
-  useEffect(() => {
-    if (open && server?.uuid && user?.token) {
-      loadExistingSchedule()
-    }
-  }, [open, server?.uuid, user?.token])
-
-  const loadExistingSchedule = async () => {
+  const loadExistingSchedule = useCallback(async () => {
     if (!server?.uuid || !user?.token) return
 
     setIsLoading(true)
@@ -141,7 +134,7 @@ export function BorgBackupScheduleModal({
         setLastRunAt(null)
         setNextRunAt(null)
       }
-    } catch (error) {
+    } catch {
       // No existing schedule is not an error
       setHasExistingSchedule(false)
       setLastRunAt(null)
@@ -149,7 +142,14 @@ export function BorgBackupScheduleModal({
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [server?.uuid, user?.token, form])
+
+  // Load existing schedule when modal opens
+  useEffect(() => {
+    if (open && server?.uuid && user?.token) {
+      loadExistingSchedule()
+    }
+  }, [open, server?.uuid, user?.token, loadExistingSchedule])
 
   // Apply a cron preset
   const applyPreset = (preset: string) => {
@@ -262,9 +262,13 @@ export function BorgBackupScheduleModal({
       } else {
         toast.error('Failed to save backup schedule')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(error)
-      toast.error(error.message || 'Failed to save backup schedule')
+      const errorMessage =
+        error instanceof Error
+          ? error.message
+          : 'Failed to save backup schedule'
+      toast.error(errorMessage)
     } finally {
       setIsSubmitting(false)
     }
@@ -283,9 +287,13 @@ export function BorgBackupScheduleModal({
       } else {
         toast.error('Failed to delete backup schedule')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(error)
-      toast.error(error.message || 'Failed to delete backup schedule')
+      const errorMessage =
+        error instanceof Error
+          ? error.message
+          : 'Failed to delete backup schedule'
+      toast.error(errorMessage)
     } finally {
       setIsDeleting(false)
     }

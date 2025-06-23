@@ -85,6 +85,7 @@ const getFileIcon = (fileName: string, isDirectory: boolean) => {
     case 'gif':
     case 'bmp':
     case 'svg':
+      // eslint-disable-next-line jsx-a11y/alt-text
       return <Image className="h-5 w-5" />
     case 'txt':
     case 'md':
@@ -211,11 +212,18 @@ export default function BackupBrowserRow({
     setIsDownloading(true)
     try {
       toast.info('Generating download link...')
-      await downloadBackupFiles(serverUuid, backupName, [entry.path], user.token)
+      await downloadBackupFiles(
+        serverUuid,
+        backupName,
+        [entry.path],
+        user.token
+      )
       toast.success('Download started')
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error downloading file:', error)
-      toast.error(error.message || 'Failed to download file')
+      const errorMessage =
+        error instanceof Error ? error.message : 'Failed to download file'
+      toast.error(errorMessage)
     } finally {
       setIsDownloading(false)
     }
@@ -267,9 +275,11 @@ export default function BackupBrowserRow({
       } else {
         toast.error(response.error || 'Failed to start restore')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Failed to restore item:', error)
-      toast.error(error.message || 'Failed to start restore')
+      const errorMessage =
+        error instanceof Error ? error.message : 'Failed to start restore'
+      toast.error(errorMessage)
     } finally {
       setIsRestoring(false)
     }

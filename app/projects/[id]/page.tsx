@@ -67,7 +67,7 @@ const projectServersFetcher = async (
 
 export default function ProjectPage() {
   const params = useParams()
-  const projectId = params.id as string
+  const projectId = params?.id as string
 
   const [refreshing, setRefreshing] = useState(false)
   const [editMode, setEditMode] = useState(false)

@@ -98,7 +98,7 @@ const Clickable = memo(
     if (file.isFile) {
       return (
         <Link
-          href={`/server/${params.id}/files/edit?dir=${path}`}
+          href={`/server/${params?.id}/files/edit?dir=${path}`}
           className="flex flex-1 w-0 items-center px-2 py-2 overflow-hidden"
         >
           {children}
@@ -131,7 +131,7 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
   const router = useRouter()
   const params = useParams<{ id: string }>()
   const { directory, setDirectory } = useFilesStore()
-  const serverId = params.id
+  const serverId = params?.id
 
   // Check if this is a parent directory entry (indicated by '..' name)
   const isParentDir = file.name === '..'
@@ -191,6 +191,8 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
 
   // Operations - no need to manually close context menu, just perform actions
   const doCopy = async () => {
+    if (!serverId) return
+
     try {
       await copyFile(serverId, join(directory, file.name))
 
@@ -204,6 +206,8 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
   }
 
   const doDownload = async () => {
+    if (!serverId) return
+
     try {
       const url = await getFileDownloadUrl(serverId, join(directory, file.name))
 
@@ -220,6 +224,8 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
   }
 
   const doArchive = async () => {
+    if (!serverId) return
+
     try {
       await compressFiles(serverId, directory, [file.name])
 
@@ -233,6 +239,8 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
   }
 
   const doUnarchive = async () => {
+    if (!serverId) return
+
     try {
       await decompressFiles(serverId, directory, file.name)
 
@@ -247,6 +255,8 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
 
   const doDeletion = async () => {
     setShowDeleteConfirmation(false)
+
+    if (!serverId) return
 
     try {
       await deleteFiles(serverId, directory, [file.name])

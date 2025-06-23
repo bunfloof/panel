@@ -14,13 +14,13 @@ import { useServerStore } from '@/stores/serverStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
 
 export default function BackupsPage() {
-  const { id } = useParams()
+  const params = useParams()
   const { server, setStatus } = useServerStore()
   const [page, setPage] = useState(1)
   const [serverData, setServerData] = useState<Server | null>(null)
 
   // Get server ID from context with fallback to params
-  const serverId = server?.uuid || (id as string)
+  const serverId = server?.uuid || (params?.id as string)
 
   // Fetch the full server data to get feature limits
   useEffect(() => {

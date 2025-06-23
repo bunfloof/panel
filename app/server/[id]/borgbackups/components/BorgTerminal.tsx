@@ -16,7 +16,7 @@ import {
   Loader2,
 } from 'lucide-react'
 import useSWR, { mutate } from 'swr'
-import { getStatus, BorgStatusResponse } from '@/api/borg'
+import { getStatus } from '@/api/borg'
 
 // SWR fetcher function for status
 const borgStatusFetcher = async (key: string) => {
@@ -38,14 +38,11 @@ export default function BorgTerminal() {
     consoleHeight,
     isConsoleVisible,
     consoleOutput,
-    isConnected,
     connectionState,
     isAtBottom,
     shouldAutoScroll,
     setConsoleHeight,
     setIsConsoleVisible,
-    addConsoleOutput,
-    setIsConnected,
     setIsAtBottom,
     setShouldAutoScroll,
   } = useBorgTerminalStore()
@@ -175,7 +172,7 @@ export default function BorgTerminal() {
       // Re-enable auto-scroll when user scrolled back to bottom
       setShouldAutoScroll(true)
     }
-  }, [checkIfAtBottom])
+  }, [checkIfAtBottom, setIsAtBottom, setShouldAutoScroll])
 
   // Scroll to bottom function
   const scrollToBottom = useCallback(() => {
@@ -184,7 +181,7 @@ export default function BorgTerminal() {
       setShouldAutoScroll(true)
       setIsAtBottom(true)
     }
-  }, [])
+  }, [setShouldAutoScroll, setIsAtBottom])
 
   // Auto-scroll to bottom when console output changes or component mounts
   useEffect(() => {
@@ -205,7 +202,13 @@ export default function BorgTerminal() {
 
   // WebSocket connection using the manager
   useEffect(() => {
-    if (!server?.uuid || !server?.node || !user?.token) return
+    if (
+      !server?.uuid ||
+      !server?.node ||
+      !user?.token ||
+      !server?.sftpDetails?.ip
+    )
+      return
 
     // Connect using the WebSocket manager
     borgWebSocketManager.connect(server.uuid, server.sftpDetails.ip, user.token)
@@ -214,7 +217,7 @@ export default function BorgTerminal() {
     return () => {
       // Don't disconnect on component unmount since we want persistence
     }
-  }, [server?.uuid, server?.node, user?.token])
+  }, [server?.uuid, server?.node, server?.sftpDetails?.ip, user?.token])
 
   // Register websocket callback for status updates when operations complete
   useEffect(() => {

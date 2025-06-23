@@ -181,7 +181,7 @@ export default function CodeMirrorEditor({
     }
   }, [filename, onModeChanged])
 
-  // Initialize the editor only once
+  // Initialize the editor once with minimal static configuration
   useEffect(() => {
     if (!editorRef.current) return
 
@@ -189,6 +189,61 @@ export default function CodeMirrorEditor({
     editorRef.current.style.height = '100%'
     editorRef.current.style.overflow = 'auto'
 
+    // Create static extensions that don't change
+    const staticExtensions = [
+      lineNumbers(),
+      history(),
+      syntaxHighlighting(customHighlightStyle),
+      bracketMatching(),
+      closeBrackets(),
+      keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap]),
+      customTheme,
+      EditorView.updateListener.of((update) => {
+        if (update.docChanged) {
+          setContent(update.state.doc.toString())
+        }
+      }),
+      EditorView.lineWrapping,
+    ]
+
+    const view = new EditorView({
+      state: EditorState.create({
+        doc: content,
+        extensions: staticExtensions,
+      }),
+      parent: editorRef.current,
+    })
+
+    setEditor(view)
+
+    return () => {
+      view.destroy()
+    }
+  }, [content]) // Only depend on initial content
+
+  // Update editor content when content state changes (but only if different)
+  useEffect(() => {
+    if (!editor) return
+
+    const currentContent = editor.state.doc.toString()
+    if (currentContent !== content) {
+      editor.dispatch({
+        changes: {
+          from: 0,
+          to: editor.state.doc.length,
+          insert: content,
+        },
+      })
+    }
+  }, [content, editor])
+
+  // Update editor extensions when mode or callbacks change
+  useEffect(() => {
+    if (!editor) return
+
+    const currentContent = editor.state.doc.toString()
+
+    // Create full extensions including dynamic ones
     const extensions = [
       lineNumbers(),
       history(),
@@ -217,66 +272,9 @@ export default function CodeMirrorEditor({
       EditorView.lineWrapping,
     ]
 
-    const view = new EditorView({
-      state: EditorState.create({
-        doc: content,
-        extensions,
-      }),
-      parent: editorRef.current,
-    })
-
-    setEditor(view)
-
-    return () => {
-      view.destroy()
-    }
-  }, []) // Only initialize once, no dependencies
-
-  // Update editor content when content state changes (but only if different)
-  useEffect(() => {
-    if (!editor) return
-
-    const currentContent = editor.state.doc.toString()
-    if (currentContent !== content) {
-      editor.dispatch({
-        changes: {
-          from: 0,
-          to: editor.state.doc.length,
-          insert: content,
-        },
-      })
-    }
-  }, [content, editor])
-
-  // Update editor mode/language when it changes
-  useEffect(() => {
-    if (!editor) return
-
-    const currentContent = editor.state.doc.toString()
     const newState = EditorState.create({
       doc: currentContent, // Preserve current editor content
-      extensions: [
-        lineNumbers(),
-        history(),
-        syntaxHighlighting(customHighlightStyle),
-        bracketMatching(),
-        closeBrackets(),
-        keymap.of([
-          ...closeBracketsKeymap,
-          ...defaultKeymap,
-          ...historyKeymap,
-          {
-            key: 'Mod-s',
-            run: () => {
-              onContentSaved()
-              return true
-            },
-          },
-        ]),
-        customTheme,
-        getLanguageExtension(mode),
-        EditorView.lineWrapping,
-      ],
+      extensions,
     })
 
     editor.setState(newState)

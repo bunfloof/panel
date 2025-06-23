@@ -228,7 +228,7 @@ export function SubdomainTable() {
             No subdomains configured
           </h3>
           <p className="text-muted-foreground mb-4">
-            You haven't set up any subdomains for this server yet. Subdomains
+            You haven’t set up any subdomains for this server yet. Subdomains
             allow you to access your server through custom domain names.
           </p>
           <Button onClick={() => setShowCreateDialog(true)}>

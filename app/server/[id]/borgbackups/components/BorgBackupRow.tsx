@@ -82,13 +82,6 @@ export function BorgBackupRow({
     }, 50)
   }
 
-  // Modal close handlers with proper cleanup
-  const handleModalClose = (modalSetter: (value: boolean) => void) => {
-    modalSetter(false)
-    // Ensure proper cleanup when modal closes
-    document.body.style.pointerEvents = ''
-  }
-
   const handleRestore = async () => {
     if (!user?.token || !server?.uuid) return
 
@@ -102,9 +95,11 @@ export function BorgBackupRow({
       } else {
         toast.error(response.error || 'Failed to restore backup')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error restoring backup:', error)
-      toast.error(error.message || 'Failed to restore backup')
+      const errorMessage =
+        error instanceof Error ? error.message : 'Failed to restore backup'
+      toast.error(errorMessage)
     } finally {
       setIsLoading(false)
       setShowRestoreDialog(false)
@@ -124,9 +119,11 @@ export function BorgBackupRow({
       } else {
         toast.error(response.error || 'Failed to delete backup')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error deleting backup:', error)
-      toast.error(error.message || 'Failed to delete backup')
+      const errorMessage =
+        error instanceof Error ? error.message : 'Failed to delete backup'
+      toast.error(errorMessage)
     } finally {
       setIsLoading(false)
       setShowDeleteDialog(false)
@@ -140,9 +137,11 @@ export function BorgBackupRow({
       toast.info('Generating download link...')
       await downloadBackupWithSignedUrl(server.uuid, backup.name, user.token)
       toast.success('Download started')
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error downloading backup:', error)
-      toast.error(error.message || 'Failed to download backup')
+      const errorMessage =
+        error instanceof Error ? error.message : 'Failed to download backup'
+      toast.error(errorMessage)
     }
   }
 
@@ -159,9 +158,11 @@ export function BorgBackupRow({
       } else {
         toast.error(response.error || 'Failed to lock backup')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error locking backup:', error)
-      toast.error(error.message || 'Failed to lock backup')
+      const errorMessage =
+        error instanceof Error ? error.message : 'Failed to lock backup'
+      toast.error(errorMessage)
     } finally {
       setIsLoading(false)
     }
@@ -180,9 +181,11 @@ export function BorgBackupRow({
       } else {
         toast.error(response.error || 'Failed to unlock backup')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error unlocking backup:', error)
-      toast.error(error.message || 'Failed to unlock backup')
+      const errorMessage =
+        error instanceof Error ? error.message : 'Failed to unlock backup'
+      toast.error(errorMessage)
     } finally {
       setIsLoading(false)
     }
@@ -200,7 +203,7 @@ export function BorgBackupRow({
 
   if (isMobile) {
     return (
-      <Card>
+      <Card className="py-0 shadow-none">
         <CardContent className="p-4">
           <div className="flex items-start justify-between">
             <div className="flex-1 min-w-0">
@@ -334,7 +337,7 @@ export function BorgBackupRow({
             <DialogHeader>
               <DialogTitle>Delete Backup</DialogTitle>
               <DialogDescription>
-                Are you sure you want to delete the backup "{displayName}"? This
+                Are you sure you want to delete the backup “{displayName}”? This
                 action cannot be undone.
               </DialogDescription>
             </DialogHeader>
@@ -381,7 +384,7 @@ export function BorgBackupRow({
             <DialogHeader>
               <DialogTitle>Restore Backup</DialogTitle>
               <DialogDescription>
-                Are you sure you want to restore from backup "{displayName}"?
+                Are you sure you want to restore from backup “{displayName}”?
                 This will overwrite your current server data.
               </DialogDescription>
             </DialogHeader>
@@ -390,7 +393,7 @@ export function BorgBackupRow({
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>
                   Your server is currently {status}. While you can still
-                  restore, it's recommended to stop the server first to prevent
+                  restore, it’s recommended to stop the server first to prevent
                   data corruption.
                   <Button
                     variant="destructive"
@@ -550,7 +553,7 @@ export function BorgBackupRow({
           <DialogHeader>
             <DialogTitle>Delete Backup</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete the backup "{displayName}"? This
+              Are you sure you want to delete the backup “{displayName}”? This
               action cannot be undone.
             </DialogDescription>
           </DialogHeader>
@@ -597,7 +600,7 @@ export function BorgBackupRow({
           <DialogHeader>
             <DialogTitle>Restore Backup</DialogTitle>
             <DialogDescription>
-              Are you sure you want to restore from backup "{displayName}"? This
+              Are you sure you want to restore from backup “{displayName}”? This
               will overwrite your current server data.
             </DialogDescription>
           </DialogHeader>
@@ -606,7 +609,7 @@ export function BorgBackupRow({
               <AlertTriangle className="h-4 w-4" />
               <AlertDescription>
                 Your server is currently {status}. While you can still restore,
-                it's recommended to stop the server first to prevent data
+                it’s recommended to stop the server first to prevent data
                 corruption.
                 <Button
                   variant="destructive"

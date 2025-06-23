@@ -78,9 +78,9 @@ export function BackupContextMenu({
   onBackupRestored,
   onBackupDeleted,
 }: BackupContextMenuProps) {
-  const { id } = useParams()
+  const params = useParams()
   const { server, setStatus, setServer } = useServerStore()
-  const serverId = server?.uuid || (id as string)
+  const serverId = server?.uuid || (params?.id as string)
 
   const [isLoading, setIsLoading] = useState(false)
   const [dropdownOpen, setDropdownOpen] = useState(false)

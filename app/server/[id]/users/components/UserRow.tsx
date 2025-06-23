@@ -18,7 +18,7 @@ interface UserRowProps {
 export function UserRow({ subuser, currentUser }: UserRowProps) {
   const params = useParams()
   const router = useRouter()
-  const serverId = params.id as string
+  const serverId = params?.id as string
   const [isSelf, setIsSelf] = useState(false)
 
   // Check if this subuser is the currently logged-in user

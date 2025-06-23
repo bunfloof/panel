@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { EditorState } from '@codemirror/state'
 import { EditorView, lineNumbers } from '@codemirror/view'
 import {
@@ -24,7 +24,6 @@ import { rust } from '@codemirror/lang-rust'
 interface Props {
   content: string
   fileName: string
-  filePath: string
 }
 
 // Create a custom read-only theme
@@ -192,13 +191,8 @@ const getLanguageExtension = (mode: string) => {
   }
 }
 
-export default function BackupFileViewer({
-  content,
-  fileName,
-  filePath,
-}: Props) {
+export default function BackupFileViewer({ content, fileName }: Props) {
   const editorRef = useRef<HTMLDivElement>(null)
-  const [editor, setEditor] = useState<EditorView>()
 
   // Determine language mode from filename
   const mode = findModeByFilename(fileName)
@@ -224,8 +218,6 @@ export default function BackupFileViewer({
       }),
       parent: editorRef.current,
     })
-
-    setEditor(view)
 
     return () => {
       view.destroy()

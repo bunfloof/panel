@@ -65,7 +65,7 @@ function AuthGuardContent({ children }: AuthGuardProps) {
 
       // Now check if user is authenticated and on auth page
       if (isAuthPath && currentUser) {
-        const fromParam = searchParams.get('from')
+        const fromParam = searchParams?.get('from')
         const redirectTo = fromParam || '/'
         await router.push(redirectTo)
         return

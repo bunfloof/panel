@@ -60,14 +60,14 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
   const { permissions: serverPermissions } = useServerStore()
 
   // Check if we're on a server page
-  const isServerPage = pathname.startsWith('/server/')
+  const isServerPage = pathname?.startsWith('/server/')
 
   // Function to check if a path is active
   const isActive = (item: NavItem) => {
     if (item.exact) {
-      return pathname.endsWith(item.path)
+      return pathname?.endsWith(item.path)
     } else {
-      return pathname.includes(item.path)
+      return pathname?.includes(item.path)
     }
   }
 
