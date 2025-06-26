@@ -168,7 +168,7 @@ export function BorgBackupTable() {
     return (
       <div className="flex items-center justify-center py-8">
         <div className="text-center">
-          <p className="text-red-600 mb-4">Failed to load borg backups</p>
+          <p className="text-red-600 mb-4">Failed to load borg backups. BorgBackups was released on June 23, 2025 and may not be available in your location yet.</p>
           <Button
             onClick={() => refreshBackups()}
             variant="outline"

@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useServerStore } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
 import { Button } from '@/components/ui/button'
-import { Calendar, Settings, Clock, Loader2 } from 'lucide-react'
+import { Calendar, Settings, Loader2 } from 'lucide-react'
 import cronstrue from 'cronstrue'
 import { getBorgBackupSchedule } from '@/api/v1/borgbackupschedules'
 import { BorgBackupScheduleModal } from '../../borgbackups/components/BorgBackupScheduleModal'
@@ -75,7 +75,7 @@ export default function BorgBackupScheduleRow() {
 
   const getStatusText = () => {
     if (!schedule) {
-      return 'Please setup a backup schedule to reduce the risk of data loss.'
+      return 'Please setup a backup schedule now. You have a total of 50 backup slots.'
     }
 
     if (!schedule.is_active) {

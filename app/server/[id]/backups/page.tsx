@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react'
 import { useParams } from 'next/navigation'
 import { Spinner } from '@/components/ui/spinner'
 import { Button } from '@/components/ui/button'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { AlertTriangle } from 'lucide-react'
 import { BackupRow } from './components/BackupRow'
 import { CreateBackupButton } from './components/CreateBackupButton'
 import { ServerBackupContext, useServerBackups } from '@/api/server/backups'
@@ -117,6 +119,17 @@ export default function BackupsPage() {
     return (
       <div className="container mx-auto p-4">
         <h1 className="text-3xl font-bold mb-4">Backups</h1>
+
+        {/* Deprecation Alert */}
+        <Alert className="mb-6 border-amber-200 bg-amber-50 text-amber-800">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription>
+            <strong>Deprecation Notice:</strong> Traditional backups are now
+            deprecated. Please use BorgBackups instead. Everyone gets 50 free
+            BorgBackup slots regardless of plan! (That’s a lot of backups!)
+          </AlertDescription>
+        </Alert>
+
         {error && (
           <div className="p-4 border rounded-md border-red-500 bg-red-500/10 text-red-500">
             Failed to load backups

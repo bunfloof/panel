@@ -46,6 +46,11 @@ export default function ServerSubNavigation({
       permission: 'file.read',
     },
     {
+      name: 'Jars',
+      path: `/server/${serverId}/jars`,
+      permission: 'file.read',
+    },
+    {
       name: 'Databases',
       path: `/server/${serverId}/databases`,
       permission: 'database.read',

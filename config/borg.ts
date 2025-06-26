@@ -1,3 +1,3 @@
 export const borgConfig = {
-  synBorgBaseUrl: 'https://borg.foxomy.com',
+  synBorgBaseUrl: 'https://borg1.foxomy.com',
 }

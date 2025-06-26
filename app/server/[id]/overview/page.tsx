@@ -7,7 +7,9 @@ import SubdomainRow from './components/SubdomainRow'
 import IPPortRow from './components/IPPortRow'
 import MinecraftPropertyRow from './components/MinecraftPropertyRow'
 import ServerJarRow from './components/ServerJarRow'
+import ServerIconRow from './components/ServerIconRow'
 import BorgBackupScheduleRow from './components/BorgBackupScheduleRow'
+import InfoCards from './components/InfoCards'
 
 export default function OverviewPage() {
   const { server } = useServerStore()
@@ -74,12 +76,18 @@ export default function OverviewPage() {
               {/* Server JAR - Minecraft only */}
               {isMinecraft && <ServerJarRow />}
 
+              {/* Server Icon - Minecraft only */}
+              {isMinecraft && <ServerIconRow />}
+
               {/* Automatic Backups */}
               <BorgBackupScheduleRow />
             </tbody>
           </table>
         </div>
       </div>
+
+      {/* Info Cards */}
+      <InfoCards />
     </div>
   )
 }

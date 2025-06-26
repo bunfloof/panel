@@ -23,8 +23,8 @@ export function ConflictStateRenderer() {
       clearInterval(pollingRef.current)
     }
 
-    // Only set up polling if we're in restoring_backup status
-    if (status === 'restoring_backup') {
+    // Only set up polling if we're in restoring_backup status and server exists
+    if (status === 'restoring_backup' && server?.uuid) {
       console.log(
         '[DEBUG] Setting up auto-polling for backup restoration state'
       )
@@ -77,32 +77,35 @@ export function ConflictStateRenderer() {
                 !!data.attributes.is_node_under_maintenance,
             }
 
-            // Update both server and status to clear the conflict state
-            const serverStore = useServerStore.getState()
-
-            // First update the server object
-            serverStore.setServer(updatedServer)
-
-            // Then force the status to offline (not restoring_backup)
-            // This will trigger a single API call through the status change handler
-            serverStore.setStatus('offline')
-
-            // Re-establish websocket connection
-            const { disconnect, connect } = useWebSocketStore.getState()
-            disconnect()
-
-            setTimeout(() => {
-              console.log(
-                '[DEBUG] Reconnecting WebSocket after auto-detected backup completion'
-              )
-              connect(updatedServer)
-            }, 1000)
-
             // Clear this polling interval since we've fixed the issue
             if (pollingRef.current) {
               clearInterval(pollingRef.current)
               pollingRef.current = null
             }
+
+            // Schedule state updates outside the async context
+            setTimeout(() => {
+              // Update both server and status to clear the conflict state
+              const serverStore = useServerStore.getState()
+
+              // First update the server object
+              serverStore.setServer(updatedServer)
+
+              // Then force the status to offline (not restoring_backup)
+              // This will trigger a single API call through the status change handler
+              serverStore.setStatus('offline')
+
+              // Re-establish websocket connection
+              const { disconnect, connect } = useWebSocketStore.getState()
+              disconnect()
+
+              setTimeout(() => {
+                console.log(
+                  '[DEBUG] Reconnecting WebSocket after auto-detected backup completion'
+                )
+                connect(updatedServer)
+              }, 1000)
+            }, 0)
           }
         } catch (error) {
           console.error('[DEBUG] Error in auto-polling:', error)
@@ -126,33 +129,9 @@ export function ConflictStateRenderer() {
     isInstalling: server?.isInstalling,
   })
 
-  // If server is null, we're still loading - don't show anything yet
-  if (!server) {
-    console.log('[DEBUG] Not showing conflict state renderer - server is null')
-    return null
-  }
-
-  // Check directly for conflict conditions instead of relying on computed state
-  const isInConflict =
-    status === 'restoring_backup' ||
-    server.isInstalling ||
-    server.isTransferring ||
-    server.isNodeUnderMaintenance
-
-  if (!isInConflict) {
-    console.log(
-      '[DEBUG] Not showing conflict state renderer - not in conflict',
-      {
-        status,
-        isInstalling: server.isInstalling,
-      }
-    )
-    return null
-  }
-
-  // Manual refresh handler
+  // Manual refresh handler - defined before conditional logic
   const handleRefresh = async () => {
-    if (isRefreshing) return
+    if (isRefreshing || !server) return
 
     setIsRefreshing(true)
 
@@ -193,32 +172,33 @@ export function ConflictStateRenderer() {
             '[DEBUG] Found discrepancy: API shows installation complete but status is still restoring_backup'
           )
 
-          // Update both server and status to clear the conflict state
-          const serverStore = useServerStore.getState()
-
-          // First update the server object
-          serverStore.setServer(updatedServer)
-
-          // Then force the status to offline (not restoring_backup)
-          // This will trigger a single API call through the status change handler
-          serverStore.setStatus('offline')
-
-          // No need for an explicit fetchServer call - the setStatus handler will do it
-
-          // Re-establish websocket connection
-          const { disconnect, connect } = useWebSocketStore.getState()
-          disconnect()
-
+          // Schedule state updates outside the async context to avoid hooks issues
           setTimeout(() => {
-            console.log(
-              '[DEBUG] Reconnecting WebSocket after backup completion'
-            )
-            connect(updatedServer)
-          }, 1500)
+            // Update both server and status to clear the conflict state
+            const serverStore = useServerStore.getState()
 
-          console.log(
-            '[DEBUG] Forced server status update to clear restore state'
-          )
+            // First update the server object
+            serverStore.setServer(updatedServer)
+
+            // Then force the status to offline (not restoring_backup)
+            // This will trigger a single API call through the status change handler
+            serverStore.setStatus('offline')
+
+            // Re-establish websocket connection
+            const { disconnect, connect } = useWebSocketStore.getState()
+            disconnect()
+
+            setTimeout(() => {
+              console.log(
+                '[DEBUG] Reconnecting WebSocket after backup completion'
+              )
+              connect(updatedServer)
+            }, 1500)
+
+            console.log(
+              '[DEBUG] Forced server status update to clear restore state'
+            )
+          }, 0)
         } else {
           // Normal update using the store method
           await fetchServer(serverId)
@@ -227,16 +207,6 @@ export function ConflictStateRenderer() {
         // Fallback to normal fetch if no attributes
         await fetchServer(serverId)
       }
-
-      // After successful API call:
-      const serverStore = useServerStore.getState()
-      if (serverStore.server) {
-        const updatedServer = {
-          ...serverStore.server,
-          isInstalling: true,
-        }
-        serverStore.setServer(updatedServer)
-      }
     } catch (error) {
       console.error('[DEBUG] Error refreshing server status:', error)
       // Fall back to standard refresh
@@ -244,6 +214,25 @@ export function ConflictStateRenderer() {
     } finally {
       setIsRefreshing(false)
     }
+  }
+
+  // Check directly for conflict conditions instead of relying on computed state
+  const isInConflict =
+    server &&
+    (status === 'restoring_backup' ||
+      server.isInstalling ||
+      server.isTransferring ||
+      server.isNodeUnderMaintenance)
+
+  // If server is null or not in conflict, don't show anything
+  if (!server || !isInConflict) {
+    console.log('[DEBUG] Not showing conflict state renderer', {
+      hasServer: !!server,
+      isInConflict,
+      status,
+      isInstalling: server?.isInstalling,
+    })
+    return null
   }
 
   // Refresh button element - used across all ScreenBlock instances

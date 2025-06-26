@@ -445,7 +445,7 @@ export function BorgBackupScheduleModal({
                       </FormLabel>
                       <FormDescription>
                         Automatically delete the oldest unlocked backups when
-                        storage is full.
+                        slots are full.
                       </FormDescription>
                     </div>
                     <FormControl>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useCallback } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import {
@@ -82,48 +82,60 @@ export default function FileEditPage() {
   }, [isNewFile, filePath, serverId])
 
   // Save file using the original Pterodactyl implementation pattern
-  const save = async (name?: string) => {
-    if (!editorContentRef.current) {
-      return
-    }
-
-    setIsSaving(true)
-    setError(null)
-
-    try {
-      // Get the current content from the editor
-      const currentContent = await editorContentRef.current()
-
-      // Use the path from parameters or create a new one
-      const saveFilePath = name || searchParams?.get('dir') || '/'
-
-      // Save the file content
-      await saveFileContents(serverId, saveFilePath, currentContent)
-
-      // Update the content state with the saved content
-      setContent(currentContent)
-
-      if (name) {
-        // If we saved with a new name, redirect to edit that file
-        router.push(
-          `/server/${serverId}/files/edit?dir=${encodePathSegments(name)}`
-        )
+  const save = useCallback(
+    async (name?: string) => {
+      if (!editorContentRef.current) {
+        return
       }
 
-      // Show success notification using toast instead of alert
-      toast.success('File saved successfully!', {
-        duration: 3000,
-      })
-    } catch (error) {
-      console.error('Failed to save file:', error)
-      setError(httpErrorToHuman(error))
-      toast.error('Failed to save file', {
-        description: httpErrorToHuman(error),
-      })
-    } finally {
-      setIsSaving(false)
+      setIsSaving(true)
+      setError(null)
+
+      try {
+        // Get the current content from the editor
+        const currentContent = await editorContentRef.current()
+
+        // Use the path from parameters or create a new one
+        const saveFilePath = name || searchParams?.get('dir') || '/'
+
+        // Save the file content
+        await saveFileContents(serverId, saveFilePath, currentContent)
+
+        // Update the content state with the saved content
+        setContent(currentContent)
+
+        if (name) {
+          // If we saved with a new name, redirect to edit that file
+          router.push(
+            `/server/${serverId}/files/edit?dir=${encodePathSegments(name)}`
+          )
+        }
+
+        // Show success notification using toast instead of alert
+        toast.success('File saved successfully!', {
+          duration: 3000,
+        })
+      } catch (error) {
+        console.error('Failed to save file:', error)
+        setError(httpErrorToHuman(error))
+        toast.error('Failed to save file', {
+          description: httpErrorToHuman(error),
+        })
+      } finally {
+        setIsSaving(false)
+      }
+    },
+    [serverId, searchParams, router]
+  )
+
+  // Memoize the content saved callback to prevent unnecessary editor re-renders
+  const handleContentSaved = useCallback(() => {
+    if (isNewFile) {
+      setShowSaveAsModal(true)
+    } else {
+      save()
     }
-  }
+  }, [isNewFile, save])
 
   return (
     <div className="container mx-auto">
@@ -177,13 +189,7 @@ export default function FileEditPage() {
             fetchContent={(value) => {
               editorContentRef.current = value
             }}
-            onContentSaved={() => {
-              if (isNewFile) {
-                setShowSaveAsModal(true)
-              } else {
-                save()
-              }
-            }}
+            onContentSaved={handleContentSaved}
           />
         </div>
 

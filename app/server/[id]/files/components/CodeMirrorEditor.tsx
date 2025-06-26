@@ -164,12 +164,6 @@ export default function CodeMirrorEditor({
 }: Props) {
   const editorRef = useRef<HTMLDivElement>(null)
   const [editor, setEditor] = useState<EditorView>()
-  const [content, setContent] = useState(initialContent || '')
-
-  // Update content when initialContent changes
-  useEffect(() => {
-    setContent(initialContent || '')
-  }, [initialContent])
 
   // Detect file type from filename when component mounts or filename changes
   useEffect(() => {
@@ -181,7 +175,7 @@ export default function CodeMirrorEditor({
     }
   }, [filename, onModeChanged])
 
-  // Initialize the editor once with minimal static configuration
+  // Initialize the editor once and only once
   useEffect(() => {
     if (!editorRef.current) return
 
@@ -189,7 +183,7 @@ export default function CodeMirrorEditor({
     editorRef.current.style.height = '100%'
     editorRef.current.style.overflow = 'auto'
 
-    // Create static extensions that don't change
+    // Create minimal static extensions - no dynamic parts here
     const staticExtensions = [
       lineNumbers(),
       history(),
@@ -198,17 +192,12 @@ export default function CodeMirrorEditor({
       closeBrackets(),
       keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap]),
       customTheme,
-      EditorView.updateListener.of((update) => {
-        if (update.docChanged) {
-          setContent(update.state.doc.toString())
-        }
-      }),
       EditorView.lineWrapping,
     ]
 
     const view = new EditorView({
       state: EditorState.create({
-        doc: content,
+        doc: '', // Start empty, will be updated by other effects
         extensions: staticExtensions,
       }),
       parent: editorRef.current,
@@ -219,31 +208,32 @@ export default function CodeMirrorEditor({
     return () => {
       view.destroy()
     }
-  }, [content]) // Only depend on initial content
+  }, []) // Only run once on mount
 
-  // Update editor content when content state changes (but only if different)
+  // Update editor content when initialContent changes (for file loading)
   useEffect(() => {
-    if (!editor) return
+    if (!editor || !initialContent) return
 
     const currentContent = editor.state.doc.toString()
-    if (currentContent !== content) {
+    if (currentContent !== initialContent) {
       editor.dispatch({
         changes: {
           from: 0,
           to: editor.state.doc.length,
-          insert: content,
+          insert: initialContent,
         },
       })
     }
-  }, [content, editor])
+  }, [initialContent, editor])
 
   // Update editor extensions when mode or callbacks change
   useEffect(() => {
     if (!editor) return
 
+    // Get current content to preserve it
     const currentContent = editor.state.doc.toString()
 
-    // Create full extensions including dynamic ones
+    // Create updated extensions with new mode and callbacks
     const extensions = [
       lineNumbers(),
       history(),
@@ -264,16 +254,12 @@ export default function CodeMirrorEditor({
       ]),
       customTheme,
       getLanguageExtension(mode),
-      EditorView.updateListener.of((update) => {
-        if (update.docChanged) {
-          setContent(update.state.doc.toString())
-        }
-      }),
       EditorView.lineWrapping,
     ]
 
+    // Update state with new extensions but preserve content
     const newState = EditorState.create({
-      doc: currentContent, // Preserve current editor content
+      doc: currentContent,
       extensions,
     })
 
