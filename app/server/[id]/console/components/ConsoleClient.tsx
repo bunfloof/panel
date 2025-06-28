@@ -5,7 +5,6 @@ import {
   useMemo,
   useRef,
   useState,
-  Suspense,
   useCallback,
 } from 'react'
 import { Button } from '@/components/ui/button'
@@ -360,8 +359,8 @@ function ConsoleClientInner() {
           )}
 
           {/* Terminal */}
-          <div ref={containerRef} className={styles.container}>
-            <div className={styles.terminal_wrapper}>
+          <div ref={containerRef}>
+            <div>
               <div ref={terminalRef} />
             </div>
 
@@ -370,7 +369,7 @@ function ConsoleClientInner() {
               <Button
                 onClick={scrollToBottom}
                 size="sm"
-                className={`${styles.scroll_button} h-8 w-8 p-0 shadow-lg bg-gray-800/90 border border-gray-600 hover:bg-gray-700/90 text-gray-300 hover:text-white`}
+                className={` h-8 w-8 p-0 shadow-lg bg-gray-800/90 border border-gray-600 hover:bg-gray-700/90 text-gray-300 hover:text-white`}
                 variant="outline"
               >
                 <ArrowDown className="h-4 w-4" />
@@ -379,11 +378,10 @@ function ConsoleClientInner() {
           </div>
 
           {/* Command input */}
-          <div className={styles.command_wrapper}>
+          <div>
             <input
               type="text"
               placeholder="Type a command..."
-              className={styles.command_input}
               disabled={!isConnected || isNodeUnderMaintenance}
               value={command}
               onChange={(e) => setCommand(e.target.value)}
@@ -391,7 +389,7 @@ function ConsoleClientInner() {
               autoCorrect="off"
               autoCapitalize="none"
             />
-            <div className={styles.command_icon}>
+            <div>
               <ChevronRightIcon className="h-4 w-4" />
             </div>
           </div>
