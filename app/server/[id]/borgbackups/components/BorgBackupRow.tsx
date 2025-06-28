@@ -268,17 +268,27 @@ export function BorgBackupRow({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem asChild>
-                  <Link
-                    href={`./borgbackups/browse?backup=${encodeURIComponent(
-                      backup.name
-                    )}`}
-                  >
+                {isOperationRunning ? (
+                  <DropdownMenuItem disabled>
                     <FolderOpen className="h-4 w-4 mr-2" />
                     Browse Files
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleDownload}>
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem asChild>
+                    <Link
+                      href={`./borgbackups/browse?backup=${encodeURIComponent(
+                        backup.name
+                      )}`}
+                    >
+                      <FolderOpen className="h-4 w-4 mr-2" />
+                      Browse Files
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem
+                  onClick={handleDownload}
+                  disabled={isOperationRunning}
+                >
                   <Download className="h-4 w-4 mr-2" />
                   Download
                 </DropdownMenuItem>
@@ -482,19 +492,29 @@ export function BorgBackupRow({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem asChild>
-                <Link
-                  href={`/server/${
-                    server?.id
-                  }/borgbackups/browse?backup=${encodeURIComponent(
-                    backup.name
-                  )}`}
-                >
+              {isOperationRunning ? (
+                <DropdownMenuItem disabled>
                   <FolderOpen className="h-4 w-4 mr-2" />
                   Browse Files
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={handleDownload}>
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem asChild>
+                  <Link
+                    href={`/server/${
+                      server?.id
+                    }/borgbackups/browse?backup=${encodeURIComponent(
+                      backup.name
+                    )}`}
+                  >
+                    <FolderOpen className="h-4 w-4 mr-2" />
+                    Browse Files
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem
+                onClick={handleDownload}
+                disabled={isOperationRunning}
+              >
                 <Download className="h-4 w-4 mr-2" />
                 Download
               </DropdownMenuItem>

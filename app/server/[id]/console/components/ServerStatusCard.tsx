@@ -6,6 +6,7 @@ import { useWebSocketStore } from '@/stores/websocketStore'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { Card } from '@/components/ui/serverstatscard'
 import StatWithChartBackground from './StatWithChartBackground'
+import { toast } from 'sonner'
 
 // Format bytes to human-readable format
 const bytesToString = (bytes: number) => {
@@ -62,7 +63,7 @@ const StatsItem = ({
   children,
   className = '',
 }: {
-  label: string
+  label: string | React.ReactNode
   children: React.ReactNode
   className?: string
 }) => (
@@ -237,12 +238,42 @@ export default function ServerStatusCard() {
 
   const stateDetails = getStateDetails()
 
+  // Get default allocation IP:port
+  const getDefaultIpPort = () => {
+    if (!server?.allocations) return ''
+    const defaultAllocation = server.allocations.find(
+      (allocation: any) => allocation.is_default
+    )
+    if (defaultAllocation) {
+      return `${defaultAllocation.ip}:${defaultAllocation.port}`
+    }
+    return ''
+  }
+
+  const defaultIpPort = getDefaultIpPort()
+
   return (
     <Card className="col-span-10 shadow-none py-0">
       <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6">
         {/* State Column */}
         <StatsItem
-          label="State"
+          label={
+            <div className="flex items-center">
+              State
+              {defaultIpPort && (
+                <span
+                  className="ml-1 text-xs text-muted-foreground hover:text-primary cursor-pointer select-none"
+                  onClick={() => {
+                    navigator.clipboard.writeText(defaultIpPort)
+                    toast.success(`Copied ${defaultIpPort} to clipboard`)
+                  }}
+                  title="Click to copy IP:port"
+                >
+                  ({defaultIpPort})
+                </span>
+              )}
+            </div>
+          }
           className="border-0 border-r border-b xl:border-b-0 border-border"
         >
           <div className="flex items-center overflow-hidden whitespace-nowrap">

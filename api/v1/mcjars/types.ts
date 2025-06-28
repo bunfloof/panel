@@ -89,6 +89,27 @@ export interface VersionBuildInfo {
   created: string | null
 }
 
+export interface BuildByHashResponse {
+  success: boolean
+  build: BuildInfo
+  latest: BuildInfo
+  version: {
+    id: string
+    type: 'RELEASE' | 'SNAPSHOT' | 'BETA' | 'ALPHA'
+    supported: boolean
+    java: number
+    builds: number
+    created: string
+  }
+}
+
+export interface FileHashResponse {
+  server_uuid: string
+  file_path: string
+  sha256_hash: string
+  file_size: number
+}
+
 export type ServerTypeKey =
   | 'PAPER'
   | 'FORGE'

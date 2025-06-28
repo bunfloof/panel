@@ -65,11 +65,11 @@ export const useBorgTerminalStore = create<BorgTerminalState>()(
     }),
     {
       name: 'borg-terminal-storage',
-      // Only persist UI state, not connection state
+      // Only persist UI state, not connection state or console output
       partialize: (state) => ({
         consoleHeight: state.consoleHeight,
         isConsoleVisible: state.isConsoleVisible,
-        consoleOutput: state.consoleOutput,
+        // Don't persist consoleOutput - should start fresh on page reload
         isAtBottom: state.isAtBottom,
         shouldAutoScroll: state.shouldAutoScroll,
         // Don't persist connection state as it should reset on page reload

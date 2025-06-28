@@ -168,7 +168,10 @@ export function BorgBackupTable() {
     return (
       <div className="flex items-center justify-center py-8">
         <div className="text-center">
-          <p className="text-red-600 mb-4">Failed to load borg backups. BorgBackups was released on June 23, 2025 and may not be available in your location yet.</p>
+          <p className="text-red-600 mb-4">
+            Failed to load borg backups. BorgBackups was released on June 23,
+            2025 and may not be available in your location yet.
+          </p>
           <Button
             onClick={() => refreshBackups()}
             variant="outline"
@@ -313,22 +316,16 @@ export function BorgBackupTable() {
               <span className="flex items-center gap-2">
                 <Clock className="h-3 w-3" />
                 Backup operation is currently running...
-                {repository?.locked && (
-                  <span className="text-sm text-muted-foreground ml-4">
-                    - Repository is locked during operation
-                  </span>
-                )}
+                {repository?.locked &&
+                  ' - Repository is locked during operation'}
               </span>
             )}
             {operationData?.active_operation_type === 'restore' && (
               <span className="flex items-center gap-2">
                 <Clock className="h-3 w-3" />
                 Restore operation is currently running...
-                {repository?.locked && (
-                  <span className="text-sm text-muted-foreground ml-4">
-                    - Repository is locked during operation
-                  </span>
-                )}
+                {repository?.locked &&
+                  ' - Repository is locked during operation'}
               </span>
             )}
           </AlertDescription>

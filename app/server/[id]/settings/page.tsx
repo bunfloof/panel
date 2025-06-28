@@ -91,9 +91,17 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div className="text-xs text-muted-foreground p-3 border-l-4 border-primary/70">
-            Your SFTP password is the same as the password you use to access
-            this panel.
+          <div className="flex items-center justify-between text-xs text-muted-foreground p-2 border-l-4 border-primary/70">
+            <span>
+              Your SFTP password is the same as the password you use to access
+              this panel.
+            </span>
+            <a
+              href={`sftp://${user?.username}.${server.id}@${server.sftpDetails.ip}:${server.sftpDetails.port}`}
+              className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 px-3 ml-4"
+            >
+              Launch SFTP
+            </a>
           </div>
         </div>
       </div>
