@@ -19,6 +19,7 @@ import { useRouter } from 'next/navigation'
 import type { Terminal, ITerminalOptions } from 'xterm'
 import type { FitAddon } from 'xterm-addon-fit'
 import { debounce } from 'lodash'
+import styles from './console.module.css'
 
 // Match Pterodactyl's terminal configuration
 const theme = {
@@ -53,14 +54,10 @@ const terminalProps: ITerminalOptions = {
     'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
   theme: theme,
   scrollback: 1000,
-  smoothScrollDuration: 0,
-  // Additional read-only settings
   convertEol: true,
-  screenReaderMode: false,
 }
 
 function ConsoleClientInner() {
-  // Use our stores
   const { server, status, isConnected, fetchServer } = useServerStore()
   const {
     command,
@@ -74,118 +71,82 @@ function ConsoleClientInner() {
 
   const router = useRouter()
 
-  // Terminal refs for direct manipulation
+  // Terminal refs
   const containerRef = useRef<HTMLDivElement>(null)
   const terminalRef = useRef<HTMLDivElement>(null)
   const terminalInstance = useRef<Terminal | null>(null)
   const fitAddon = useRef<FitAddon | null>(null)
   const refreshTimerRef = useRef<NodeJS.Timeout | null>(null)
-  const previousStateRef = useRef<{
-    isInstalling: boolean
-    status: string | null
-  }>({
-    isInstalling: false,
-    status: null,
-  })
-  const touchStartY = useRef<number | null>(null)
-  const touchStartX = useRef<number | null>(null)
 
-  // Scroll tracking state
-  const [isAtBottom, setIsAtBottom] = useState(true)
+  // Scroll tracking
+  const [isAtBottom, setIsAtBottom] = useState(false) // Start as false to test button
   const [shouldAutoScroll, setShouldAutoScroll] = useState(true)
-  const isAtBottomRef = useRef(true)
   const shouldAutoScrollRef = useRef(true)
-  const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null)
 
-  // Update refs when state changes
+  // Update ref when state changes
   useEffect(() => {
-    isAtBottomRef.current = isAtBottom
     shouldAutoScrollRef.current = shouldAutoScroll
-  }, [isAtBottom, shouldAutoScroll])
-
-  // Cleanup timeouts on unmount
-  useEffect(() => {
-    return () => {
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current)
-      }
-    }
-  }, [])
+  }, [shouldAutoScroll])
 
   const serverId = server?.uuid as string
 
-  // Create terminal instance with useMemo to prevent recreation
+  // Create terminal instance
   const terminal = useMemo(() => {
     if (typeof window !== 'undefined') {
-      // Use require for compatibility with existing xterm setup
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { Terminal } = require('xterm')
-      return new Terminal({ ...terminalProps, rows: 30 } as ITerminalOptions)
+      return new Terminal(terminalProps)
     }
     return null
   }, [])
 
-  // Function to scroll terminal to bottom
-  const scrollToBottom = () => {
+  // Scroll to bottom
+  const scrollToBottom = useCallback(() => {
     if (terminalInstance.current) {
       terminalInstance.current.scrollToBottom()
       setIsAtBottom(true)
       setShouldAutoScroll(true)
     }
-  }
-
-  // Function to check if terminal is at bottom
-  const checkIfAtBottom = useCallback(() => {
-    if (!terminalInstance.current) return true
-
-    const terminal = terminalInstance.current
-    const buffer = terminal.buffer.active
-    const scrollbackSize = buffer.baseY + buffer.cursorY
-    const viewportY = buffer.viewportY
-
-    // Consider "at bottom" if within a few lines of the actual bottom
-    const threshold = 3
-    return viewportY >= scrollbackSize - terminal.rows - threshold
   }, [])
 
-  // Handle scroll events
+  // Check if at bottom
+  const checkIfAtBottom = useCallback(() => {
+    if (!terminalInstance.current || !terminalRef.current) return true
+
+    const viewport = terminalRef.current.querySelector('.xterm-viewport')
+    if (!viewport) return true
+
+    // Check if viewport is scrolled to bottom
+    const scrollTop = viewport.scrollTop
+    const scrollHeight = viewport.scrollHeight
+    const clientHeight = viewport.clientHeight
+
+    // Consider at bottom if within 50 pixels (to account for last line)
+    const isAtBottom = scrollTop + clientHeight >= scrollHeight - 50
+
+    return isAtBottom
+  }, [])
+
+  // Handle scroll
   const handleScroll = useCallback(() => {
-    // Clear any existing timeout
-    if (scrollTimeoutRef.current) {
-      clearTimeout(scrollTimeoutRef.current)
-    }
-
-    // Debounce the scroll position check
-    scrollTimeoutRef.current = setTimeout(() => {
-      const atBottom = checkIfAtBottom()
-      setIsAtBottom(atBottom)
-
-      // If user scrolled up manually, disable auto-scroll
-      if (!atBottom) {
-        setShouldAutoScroll(false)
-      } else {
-        // Re-enable auto-scroll when user scrolled back to bottom
-        setShouldAutoScroll(true)
-      }
-    }, 100)
+    const atBottom = checkIfAtBottom()
+    setIsAtBottom(atBottom)
+    setShouldAutoScroll(atBottom)
   }, [checkIfAtBottom])
 
-  // Wrapped sendCommand to always scroll to bottom after sending
-  const sendCommand = () => {
+  // Send command with auto-scroll
+  const sendCommand = useCallback(() => {
     originalSendCommand()
-    // Re-enable auto-scroll when user sends a command (they want to see output)
     setShouldAutoScroll(true)
-    // Use setTimeout to ensure this runs after the command output starts rendering
     setTimeout(() => scrollToBottom(), 50)
-  }
+  }, [originalSendCommand, scrollToBottom])
 
-  // Setup console event handlers
+  // Setup event handlers
   useEffect(() => {
     const cleanup = setupEventHandlers()
     return cleanup
   }, [setupEventHandlers])
 
-  // Handle window resize with debounce
+  // Handle window resize
   useEffect(() => {
     const handleResize = debounce(() => {
       if (terminalInstance.current && fitAddon.current) {
@@ -200,9 +161,8 @@ function ConsoleClientInner() {
     }
   }, [])
 
-  // Auto-refresh when server state changes from installing/restoring to ready
+  // Auto-refresh logic (keeping your existing implementation)
   useEffect(() => {
-    // Clear any existing timer
     if (refreshTimerRef.current) {
       clearInterval(refreshTimerRef.current)
       refreshTimerRef.current = null
@@ -211,82 +171,22 @@ function ConsoleClientInner() {
     const isInstalling = server?.isInstalling || false
     const isRestoringBackup = status === 'restoring_backup'
 
-    // Check if we're in a state that requires monitoring
-    if (isInstalling || isRestoringBackup) {
-      // Store current state for comparison
-      previousStateRef.current = {
-        isInstalling: isInstalling,
-        status: status,
-      }
-
-      console.log(
-        '[DEBUG] Server in installation/restoration state, starting status polling'
-      )
-
-      // If we already have a connection, don't start polling
-      if (isConnected) {
-        console.log(
-          '[DEBUG] WebSocket already connected, skipping polling setup'
-        )
-        return
-      }
-
-      // Poll every 5 seconds to check if installation/restoration is complete
+    if ((isInstalling || isRestoringBackup) && !isConnected) {
       refreshTimerRef.current = setInterval(async () => {
-        // Stop polling if we have a connection now
         if (isConnected) {
-          console.log('[DEBUG] WebSocket now connected, stopping polling')
-          if (refreshTimerRef.current) {
-            clearInterval(refreshTimerRef.current)
-            refreshTimerRef.current = null
-          }
+          clearInterval(refreshTimerRef.current!)
+          refreshTimerRef.current = null
           return
         }
 
-        console.log(
-          '[DEBUG] Polling server status during installation/restoration'
-        )
         const serverInfo = await fetchServer(serverId)
-
-        // Check if state changed from installing/restoring to ready
-        const wasInstalling = previousStateRef.current.isInstalling
-        const wasRestoringBackup =
-          previousStateRef.current.status === 'restoring_backup'
         const isNowInstalling = serverInfo?.isInstalling || false
         const isNowRestoringBackup = status === 'restoring_backup'
 
-        if (
-          (wasInstalling || wasRestoringBackup) &&
-          !isNowInstalling &&
-          !isNowRestoringBackup
-        ) {
-          console.log(
-            '[DEBUG] Server finished installing/restoring, checking connection status'
-          )
-
-          // Clear interval
-          if (refreshTimerRef.current) {
-            clearInterval(refreshTimerRef.current)
-            refreshTimerRef.current = null
-          }
-
-          // Only refresh the page if not connected already
-          if (!isConnected) {
-            console.log(
-              '[DEBUG] No active WebSocket connection, refreshing page'
-            )
-            router.refresh()
-          } else {
-            console.log(
-              '[DEBUG] WebSocket already connected, skipping page refresh'
-            )
-          }
-        }
-
-        // Update previous state
-        previousStateRef.current = {
-          isInstalling: isNowInstalling,
-          status: status,
+        if (!isNowInstalling && !isNowRestoringBackup && !isConnected) {
+          clearInterval(refreshTimerRef.current!)
+          refreshTimerRef.current = null
+          router.refresh()
         }
       }, 5000)
     }
@@ -311,17 +211,12 @@ function ConsoleClientInner() {
     )
       return
 
-    console.log('[DEBUG] Initializing terminal')
-
     const setupTerminal = async () => {
       try {
-        const fitAddonModule = await import('xterm-addon-fit')
-        const searchAddonModule = await import('xterm-addon-search')
-        const webLinksAddonModule = await import('xterm-addon-web-links')
-
-        const { FitAddon } = fitAddonModule
-        const { SearchAddon } = searchAddonModule
-        const { WebLinksAddon } = webLinksAddonModule
+        // Import addons
+        const { FitAddon } = await import('xterm-addon-fit')
+        const { SearchAddon } = await import('xterm-addon-search')
+        const { WebLinksAddon } = await import('xterm-addon-web-links')
 
         const fit = new FitAddon()
         const searchAddon = new SearchAddon()
@@ -329,155 +224,100 @@ function ConsoleClientInner() {
 
         fitAddon.current = fit
 
+        // Load addons
         terminal.loadAddon(fit)
         terminal.loadAddon(searchAddon)
         terminal.loadAddon(webLinksAddon)
 
-        // Open terminal in the container
+        // Open terminal
         terminal.open(terminalElement)
+
+        // Set rows after opening
+        terminal.resize(terminal.cols, 30)
+
         fit.fit()
 
-        // Add scroll event listener to xterm viewport
+        // Handle scroll events
         const viewportElement =
           terminalElement?.querySelector('.xterm-viewport')
         if (viewportElement) {
           viewportElement.addEventListener('scroll', handleScroll)
         }
 
-        // Also listen to terminal scroll events
-        terminal.onScroll(() => {
-          handleScroll()
-        })
+        terminal.onScroll(() => handleScroll())
 
-        // Listen for new data to potentially auto-scroll
-        terminal.onData(() => {
-          // Only auto-scroll if shouldAutoScroll is enabled
+        // Auto-scroll on new data
+        terminal.onLineFeed(() => {
+          // Check if we should auto-scroll
           if (shouldAutoScrollRef.current) {
-            setTimeout(() => {
-              // Double check shouldAutoScroll is still enabled
-              if (shouldAutoScrollRef.current) {
-                scrollToBottom()
-              }
-            }, 50)
+            setTimeout(() => scrollToBottom(), 50)
           }
+          // Always check scroll position after new content
+          setTimeout(() => handleScroll(), 100)
         })
 
-        // Initial scroll position check
-        setTimeout(() => {
-          handleScroll()
-        }, 100)
+        // Also handle general write events
+        terminal.onWriteParsed(() => {
+          setTimeout(() => handleScroll(), 100)
+        })
 
-        // Disable all keyboard input - terminal is read-only on both desktop and mobile
-        terminal.attachCustomKeyEventHandler(() => {
-          // Block all keyboard input to the terminal (input goes through command box instead)
+        // Handle keyboard events (copy/paste support)
+        terminal.attachCustomKeyEventHandler((e: KeyboardEvent) => {
+          // Allow Ctrl+C/Cmd+C for copy
+          if ((e.ctrlKey || e.metaKey) && e.key === 'c') {
+            document.execCommand('copy')
+            return false
+          }
+          // Block all other keyboard input since terminal is read-only
           return false
         })
 
-        // Detect if this is a mobile/touch device
-        const isMobile =
-          'ontouchstart' in window || navigator.maxTouchPoints > 0
-
-        if (isMobile) {
-          // Mobile: Make terminal completely non-interactive
-          const terminalCanvas = terminalElement?.querySelector('canvas')
-          if (terminalCanvas) {
-            terminalCanvas.setAttribute('tabindex', '-1')
-            terminalCanvas.style.pointerEvents = 'none'
-          }
-
-          // Disable focus on terminal elements for mobile
-          const terminalElements = terminalElement?.querySelectorAll(
-            '.xterm-screen, .xterm-helper-textarea'
-          )
-          terminalElements?.forEach((element) => {
-            ;(element as HTMLElement).setAttribute('tabindex', '-1')
-            ;(element as HTMLElement).style.pointerEvents = 'none'
-          })
-        } else {
-          // Desktop: Allow text selection but disable input
-          const terminalCanvas = terminalElement?.querySelector('canvas')
-          if (terminalCanvas) {
-            terminalCanvas.setAttribute('tabindex', '-1')
-            // Don't disable pointer events on canvas for desktop - allow text selection
-          }
-
-          // Allow interaction with text content on desktop
-          const helperTextarea = terminalElement?.querySelector(
-            '.xterm-helper-textarea'
-          )
-          if (helperTextarea) {
-            ;(helperTextarea as HTMLElement).setAttribute('tabindex', '-1')
-            ;(helperTextarea as HTMLElement).style.pointerEvents = 'none'
+        // Prevent xterm from handling right-click to allow browser context menu
+        const preventRightClick = (e: MouseEvent) => {
+          if (e.button === 2) {
+            // Right mouse button
+            e.stopImmediatePropagation()
           }
         }
 
-        // Mobile-only touch handling - disable text selection but allow scrolling
-        if (isMobile) {
-          const viewportElement =
-            terminalElement?.querySelector('.xterm-viewport')
-          if (viewportElement) {
-            // Only prevent text selection on multi-touch or when not scrolling
-            viewportElement.addEventListener(
-              'touchstart',
-              (e: Event) => {
-                const touchEvent = e as TouchEvent
-                touchStartY.current = touchEvent.touches[0].clientY
-                touchStartX.current = touchEvent.touches[0].clientX
-                // Only prevent if multiple touches (likely text selection attempt)
-                if (touchEvent.touches.length > 1) {
-                  e.preventDefault()
-                }
-              },
-              { passive: false }
-            )
-
-            viewportElement.addEventListener(
-              'touchmove',
-              (e: Event) => {
-                const touchEvent = e as TouchEvent
-                // Only prevent default for multi-touch or horizontal scrolling
-                if (touchEvent.touches.length > 1) {
-                  e.preventDefault()
-                  return
-                }
-
-                // Allow vertical scrolling but prevent horizontal
-                if (
-                  touchStartY.current !== null &&
-                  touchStartX.current !== null
-                ) {
-                  const currentY = touchEvent.touches[0].clientY
-                  const currentX = touchEvent.touches[0].clientX
-                  const deltaY = Math.abs(currentY - touchStartY.current)
-                  const deltaX = Math.abs(currentX - touchStartX.current)
-
-                  // If movement is more horizontal than vertical, prevent it
-                  if (deltaX > deltaY) {
-                    e.preventDefault()
-                  }
-                }
-              },
-              { passive: false }
-            )
-
-            viewportElement.addEventListener(
-              'touchend',
-              () => {
-                touchStartY.current = null
-                touchStartX.current = null
-                // Don't prevent default on touchend to allow scroll momentum
-              },
-              { passive: true }
-            )
-          }
+        const allowContextMenu = (e: Event) => {
+          e.stopImmediatePropagation()
         }
 
-        // Store the terminal instance
+        // Apply to multiple elements to ensure it works
+        const elementsToFix = [
+          terminal.element,
+          terminalElement,
+          terminalElement.querySelector('.xterm-screen'),
+          terminalElement.querySelector('canvas'),
+        ].filter(Boolean)
+
+        elementsToFix.forEach((el) => {
+          el?.addEventListener('mousedown', preventRightClick, true)
+          el?.addEventListener('mouseup', preventRightClick, true)
+          el?.addEventListener('auxclick', preventRightClick, true) // For right/middle click
+          el?.addEventListener('contextmenu', allowContextMenu, true)
+        })
+
+        // Override xterm's default right-click behavior after terminal is opened
+        terminal.options.rightClickSelectsWord = false
+
+        // Store instance
         terminalInstance.current = terminal
         setTerminal(terminal)
         setTerminalReady(true)
+
+        // Initial scroll check after terminal loads
+        setTimeout(() => {
+          const atBottom = checkIfAtBottom()
+          setIsAtBottom(atBottom)
+          // If there's already content and we're not at bottom, show the button
+          if (terminal.buffer.active.baseY > 0 && atBottom) {
+            scrollToBottom()
+          }
+        }, 500)
       } catch (error) {
-        console.error('[DEBUG] Failed to initialize terminal:', error)
+        console.error('Failed to initialize terminal:', error)
       }
     }
 
@@ -487,14 +327,9 @@ function ConsoleClientInner() {
       if (terminalInstance.current) {
         // Clean up scroll event listener
         const viewportElement =
-          terminalElement?.querySelector('.xterm-viewport')
+          terminalRef.current?.querySelector('.xterm-viewport')
         if (viewportElement) {
           viewportElement.removeEventListener('scroll', handleScroll)
-        }
-
-        // Clean up scroll timeout
-        if (scrollTimeoutRef.current) {
-          clearTimeout(scrollTimeoutRef.current)
         }
 
         terminalInstance.current.dispose()
@@ -503,7 +338,14 @@ function ConsoleClientInner() {
         setTerminalReady(false)
       }
     }
-  }, [terminal, isConnected, setTerminal, setTerminalReady, handleScroll])
+  }, [
+    terminal,
+    isConnected,
+    setTerminal,
+    setTerminalReady,
+    handleScroll,
+    scrollToBottom,
+  ])
 
   // Input handlers
   const handleCommandKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -517,7 +359,6 @@ function ConsoleClientInner() {
     }
   }
 
-  // Get server state values
   const { isInstalling, isTransferring, isNodeUnderMaintenance } = server || {}
 
   return (
@@ -536,8 +377,8 @@ function ConsoleClientInner() {
           </Alert>
         )}
 
-        {/* Terminal container - matching Pterodactyl's structure */}
-        <div className="pterodactyl-terminal relative">
+        {/* Terminal container */}
+        <div className={styles.terminal}>
           {/* Loading overlay */}
           {!isConnected && (
             <div className="absolute inset-0 bg-black/50 flex items-center justify-center z-10 rounded-lg">
@@ -545,36 +386,31 @@ function ConsoleClientInner() {
             </div>
           )}
 
-          {/* Terminal container */}
-          <div
-            ref={containerRef}
-            className="pl-2 pt-2 pterodactyl-container rounded-t-lg"
-          >
-            <div className="h-full">
-              <div ref={terminalRef} id="pterodactyl-terminal" />
+          {/* Terminal */}
+          <div ref={containerRef} className={styles.container}>
+            <div className={styles.terminal_wrapper}>
+              <div ref={terminalRef} />
             </div>
 
-            {/* Floating scroll to bottom button */}
+            {/* Scroll to bottom button - now inside container */}
             {!isAtBottom && isConnected && (
-              <div className="absolute bottom-4 right-4 z-10">
-                <Button
-                  onClick={scrollToBottom}
-                  size="sm"
-                  className="h-8 w-8 p-0 shadow-lg bg-gray-800/90 border border-gray-600 hover:bg-gray-700/90 text-gray-300 hover:text-white"
-                  variant="outline"
-                >
-                  <ArrowDown className="h-4 w-4" />
-                </Button>
-              </div>
+              <Button
+                onClick={scrollToBottom}
+                size="sm"
+                className={`${styles.scroll_button} h-8 w-8 p-0 shadow-lg bg-gray-800/90 border border-gray-600 hover:bg-gray-700/90 text-gray-300 hover:text-white`}
+                variant="outline"
+              >
+                <ArrowDown className="h-4 w-4" />
+              </Button>
             )}
           </div>
 
           {/* Command input */}
-          <div className="relative">
+          <div className={styles.command_wrapper}>
             <input
               type="text"
               placeholder="Type a command..."
-              className="pterodactyl-command-input text-md"
+              className={styles.command_input}
               disabled={!isConnected || isNodeUnderMaintenance}
               value={command}
               onChange={(e) => setCommand(e.target.value)}
@@ -582,209 +418,16 @@ function ConsoleClientInner() {
               autoCorrect="off"
               autoCapitalize="none"
             />
-            <div className="pterodactyl-command-icon">
+            <div className={styles.command_icon}>
               <ChevronRightIcon className="h-4 w-4" />
             </div>
           </div>
         </div>
-
-        <style jsx>{`
-          .pterodactyl-terminal {
-            border-radius: 0.5rem;
-            overflow: hidden;
-            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1),
-              0 1px 2px 0 rgba(0, 0, 0, 0.06);
-          }
-
-          .pterodactyl-container {
-            background-color: #000000;
-            color: #d0d0d0;
-            position: relative;
-            height: 30rem;
-          }
-
-          #pterodactyl-terminal {
-            height: 100%;
-            overflow: hidden;
-          }
-
-          .pterodactyl-command-input {
-            background-color: rgb(17 24 39);
-            color: rgb(243 244 246);
-            padding: 0.5rem 2.75rem 0.5rem 1rem;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-              'Liberation Mono', 'Courier New', monospace;
-            width: 100%;
-            border: none;
-            border-radius: 0 0 0.5rem 0.5rem;
-            outline: none;
-            transition: none;
-          }
-
-          .pterodactyl-command-input:focus {
-            outline: none;
-            box-shadow: none;
-          }
-
-          .pterodactyl-command-input:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-          }
-
-          .pterodactyl-command-icon {
-            position: absolute;
-            right: 0.5rem;
-            top: 50%;
-            transform: translateY(-50%);
-            color: rgb(243 244 246);
-            pointer-events: none;
-            transition: color 0.2s;
-          }
-
-          .pterodactyl-command-input:focus ~ .pterodactyl-command-icon {
-            color: rgb(249 250 251);
-            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-          }
-
-          @keyframes pulse {
-            0%,
-            100% {
-              opacity: 1;
-            }
-            50% {
-              opacity: 0.5;
-            }
-          }
-
-          // /* Mobile-specific adjustments */
-          // @media (max-width: 640px) {
-          //   .pterodactyl-container {
-          //     height: 24rem;
-          //   }
-          // }
-
-          /* Critical xterm.js mobile fixes */
-          :global(.xterm) {
-            height: 100%;
-          }
-
-          :global(.xterm-viewport) {
-            overflow-y: scroll !important;
-            overflow-x: hidden !important;
-            -webkit-overflow-scrolling: touch !important;
-            overscroll-behavior: auto;
-            scroll-behavior: auto !important;
-            touch-action: pan-y;
-          }
-
-          :global(.xterm-screen) {
-            -webkit-tap-highlight-color: transparent;
-            touch-action: pan-y;
-          }
-
-          :global(.xterm-helper-textarea) {
-            opacity: 0 !important;
-            pointer-events: none !important;
-          }
-
-          /* Mobile: Disable canvas interaction, Desktop: Allow for text selection */
-          @media (hover: none) and (pointer: coarse) {
-            :global(.xterm canvas) {
-              pointer-events: none !important;
-            }
-
-            :global(.xterm-screen) {
-              pointer-events: none !important;
-            }
-          }
-
-          /* Prevent scroll chaining to parent elements */
-          :global(.xterm-viewport::-webkit-scrollbar) {
-            width: 10px;
-          }
-
-          :global(.xterm-viewport::-webkit-scrollbar-track) {
-            background: transparent;
-          }
-
-          :global(.xterm-viewport::-webkit-scrollbar-thumb) {
-            background: rgba(255, 255, 255, 0.3);
-            border-radius: 5px;
-          }
-
-          :global(.xterm-viewport::-webkit-scrollbar-thumb:hover) {
-            background: rgba(255, 255, 255, 0.4);
-          }
-
-          /* Desktop: Allow text selection, Mobile: Disable it */
-
-          /* Default desktop behavior - text selection enabled */
-          :global(.xterm-rows) {
-            -webkit-user-select: text;
-            -moz-user-select: text;
-            -ms-user-select: text;
-            user-select: text;
-            pointer-events: auto;
-          }
-
-          :global(.xterm) {
-            -webkit-touch-callout: none;
-            -webkit-tap-highlight-color: transparent;
-          }
-
-          /* Mobile/Touch devices: Disable text selection completely */
-          @media (hover: none) and (pointer: coarse) {
-            :global(.xterm) {
-              -webkit-user-select: none !important;
-              -moz-user-select: none !important;
-              -ms-user-select: none !important;
-              user-select: none !important;
-              -webkit-touch-callout: none !important;
-            }
-
-            :global(.xterm-rows) {
-              -webkit-user-select: none !important;
-              -moz-user-select: none !important;
-              -ms-user-select: none !important;
-              user-select: none !important;
-              -webkit-touch-callout: none !important;
-              pointer-events: none !important;
-            }
-          }
-
-          /* Always allow scrolling on the viewport */
-          :global(.xterm-viewport) {
-            pointer-events: auto !important;
-          }
-
-          /* Completely hide the terminal cursor */
-          :global(.xterm-cursor-layer) {
-            display: none !important;
-          }
-
-          :global(.xterm-cursor) {
-            display: none !important;
-            opacity: 0 !important;
-          }
-
-          :global(.xterm-cursor-block) {
-            display: none !important;
-          }
-
-          :global(.xterm-cursor-underline) {
-            display: none !important;
-          }
-
-          :global(.xterm-cursor-bar) {
-            display: none !important;
-          }
-        `}</style>
       </div>
     </div>
   )
 }
 
-// Export with Suspense wrapper to match Pterodactyl
 export default function ConsoleClient() {
   return (
     <Suspense
