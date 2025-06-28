@@ -272,34 +272,7 @@ function ConsoleClientInner() {
           return false
         })
 
-        // Prevent xterm from handling right-click to allow browser context menu
-        const preventRightClick = (e: MouseEvent) => {
-          if (e.button === 2) {
-            // Right mouse button
-            e.stopImmediatePropagation()
-          }
-        }
-
-        const allowContextMenu = (e: Event) => {
-          e.stopImmediatePropagation()
-        }
-
-        // Apply to multiple elements to ensure it works
-        const elementsToFix = [
-          terminal.element,
-          terminalElement,
-          terminalElement.querySelector('.xterm-screen'),
-          terminalElement.querySelector('canvas'),
-        ].filter(Boolean)
-
-        elementsToFix.forEach((el) => {
-          el?.addEventListener('mousedown', preventRightClick, true)
-          el?.addEventListener('mouseup', preventRightClick, true)
-          el?.addEventListener('auxclick', preventRightClick, true) // For right/middle click
-          el?.addEventListener('contextmenu', allowContextMenu, true)
-        })
-
-        // Override xterm's default right-click behavior after terminal is opened
+        // Override xterm's default right-click behavior to allow browser context menu
         terminal.options.rightClickSelectsWord = false
 
         // Store instance
@@ -429,15 +402,5 @@ function ConsoleClientInner() {
 }
 
 export default function ConsoleClient() {
-  return (
-    <Suspense
-      fallback={
-        <div className="flex items-center justify-center h-96">
-          <Spinner size="lg" />
-        </div>
-      }
-    >
-      <ConsoleClientInner />
-    </Suspense>
-  )
+  return <ConsoleClientInner />
 }
