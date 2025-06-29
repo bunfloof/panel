@@ -24,6 +24,9 @@ const projectsFetcher = async (url: string, token: string) => {
     external_id: serverData.main_external_id,
     serverCount: serverData.accessible_external_id.length,
     is_main_suspended: serverData.is_main_suspended,
+    is_main_inaccessible: !serverData.accessible_external_id.includes(
+      serverData.main_external_id
+    ),
   }))
 
   // Sort projects by external_id numerically

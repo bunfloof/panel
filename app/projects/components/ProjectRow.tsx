@@ -6,6 +6,7 @@ interface Project {
   external_id: string
   serverCount: number
   is_main_suspended: boolean
+  is_main_inaccessible: boolean
 }
 
 interface ProjectRowProps {
@@ -45,6 +46,11 @@ export default function ProjectRow({
           {project.is_main_suspended && (
             <span className="rounded bg-red-500 px-2 py-1 text-xs text-red-100">
               Suspended
+            </span>
+          )}
+          {project.is_main_inaccessible && (
+            <span className="rounded bg-purple-600 px-2 py-1 text-xs text-white">
+              🖕
             </span>
           )}
         </div>
