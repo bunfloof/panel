@@ -3,3 +3,48 @@
     pointer-events: none !important;
   }
 }
+
+/* Pterodactyl Panel Scrollbar Style with Custom Theme Colors */
+:global(.xterm-viewport::-webkit-scrollbar) {
+  background: none;
+  width: 10px;
+  height: 10px;
+}
+
+:global(.xterm-viewport::-webkit-scrollbar-thumb) {
+  border: solid 0 rgb(0 0 0 / 0%);
+  border-right-width: 1px;
+  border-left-width: 1px;
+  -webkit-border-radius: 4px 4px;
+  -webkit-box-shadow: inset 0 0 0 1px #4b5563, inset 0 0 0 4px #101828;
+}
+
+:global(.xterm-viewport::-webkit-scrollbar-thumb:hover) {
+  -webkit-box-shadow: inset 0 0 0 1px #6b7280, inset 0 0 0 4px #4b5563;
+}
+
+:global(.xterm-viewport::-webkit-scrollbar-track-piece) {
+  margin: 4px 0;
+}
+
+:global(.xterm-viewport::-webkit-scrollbar-thumb:horizontal) {
+  border-right-width: 0;
+  border-left-width: 0;
+  border-top-width: 4px;
+  border-bottom-width: 4px;
+  -webkit-border-radius: 4px 9px;
+}
+
+:global(.xterm-viewport::-webkit-scrollbar-corner) {
+  background: transparent;
+}
+
+/* Terminal container minimum height to prevent small initial size */
+.terminalContainer {
+  min-height: 440px;
+}
+
+/* When terminal is loaded, let it manage its own height */
+.terminalContainer:has(.xterm) {
+  min-height: unset;
+}

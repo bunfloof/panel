@@ -71,7 +71,7 @@ function ConsoleClientInner() {
   const fitAddon = useRef<FitAddon | null>(null)
   const refreshTimerRef = useRef<NodeJS.Timeout | null>(null)
 
-  // Scroll tracking
+  // State tracking
   const [isAtBottom, setIsAtBottom] = useState(false) // Start as false to test button
   const [shouldAutoScroll, setShouldAutoScroll] = useState(true)
   const shouldAutoScrollRef = useRef(true)
@@ -113,8 +113,8 @@ function ConsoleClientInner() {
     const scrollHeight = viewport.scrollHeight
     const clientHeight = viewport.clientHeight
 
-    // Consider at bottom if within 50 pixels (to account for last line)
-    const isAtBottom = scrollTop + clientHeight >= scrollHeight - 50
+    // Consider at bottom if within 10 pixels (to account for last line)
+    const isAtBottom = scrollTop + clientHeight >= scrollHeight - 20
 
     return isAtBottom
   }, [])
@@ -344,7 +344,9 @@ function ConsoleClientInner() {
         )}
 
         {/* Terminal container */}
-        <div className={styles.terminal}>
+        <div
+          className={`${styles.terminal} bg-black border border-gray-700 rounded-lg overflow-hidden relative`}
+        >
           {/* Loading overlay */}
           {!isConnected && (
             <div className="absolute inset-0 bg-black/50 flex items-center justify-center z-10 rounded-lg">
@@ -353,17 +355,18 @@ function ConsoleClientInner() {
           )}
 
           {/* Terminal */}
-          <div ref={containerRef}>
-            <div>
-              <div ref={terminalRef} />
-            </div>
+          <div ref={containerRef} className="relative p-2">
+            <div
+              ref={terminalRef}
+              className={`${styles.terminalContainer} h-max`}
+            />
 
-            {/* Scroll to bottom button - now inside container */}
+            {/* Scroll to bottom button - positioned absolutely at bottom right */}
             {!isAtBottom && isConnected && (
               <Button
                 onClick={scrollToBottom}
                 size="sm"
-                className={` h-8 w-8 p-0 shadow-lg bg-gray-800/90 border border-gray-600 hover:bg-gray-700/90 text-gray-300 hover:text-white`}
+                className="absolute bottom-4 right-4 h-8 w-8 p-0 shadow-lg bg-gray-800/90 border border-gray-600 hover:bg-gray-700/90 text-gray-300 hover:text-white z-20"
                 variant="outline"
               >
                 <ArrowDown className="h-4 w-4" />
@@ -371,8 +374,11 @@ function ConsoleClientInner() {
             )}
           </div>
 
-          {/* Command input */}
-          <div>
+          {/* Command input - seamlessly connected */}
+          <div className="bg-gray-900 border-t border-gray-700 p-2 flex items-center space-x-2">
+            <div className="flex items-center text-secondary font-mono text-sm">
+              <ChevronRightIcon className="h-4 w-4 mr-1" />
+            </div>
             <input
               type="text"
               placeholder="Type a command..."
@@ -382,10 +388,8 @@ function ConsoleClientInner() {
               onKeyDown={handleCommandKeyDown}
               autoCorrect="off"
               autoCapitalize="none"
+              className="flex-1 bg-transparent text-white font-mono text-sm outline-none placeholder-gray-500 disabled:opacity-50 disabled:cursor-not-allowed"
             />
-            <div>
-              <ChevronRightIcon className="h-4 w-4" />
-            </div>
           </div>
         </div>
       </div>
