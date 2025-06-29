@@ -1,1 +1,5 @@
-
+@media (hover: none) and (pointer: coarse) {
+  :global(.xterm-screen) {
+    pointer-events: none !important;
+  }
+}
