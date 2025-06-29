@@ -42,9 +42,11 @@
 /* Terminal container minimum height to prevent small initial size */
 .terminalContainer {
   min-height: 440px;
+  height: 100%; /* Fill the available flexbox space */
 }
 
 /* When terminal is loaded, let it manage its own height */
 .terminalContainer:has(.xterm) {
   min-height: unset;
+  height: 100%; /* Still fill the available space */
 }
