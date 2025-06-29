@@ -343,10 +343,9 @@ function ConsoleClientInner() {
           </Alert>
         )}
 
-        {/* Terminal container - Fill available height */}
+        {/* Terminal container */}
         <div
-          className={`${styles.terminal} bg-black border border-gray-700 rounded-lg overflow-hidden relative flex flex-col`}
-          style={{ height: 'calc(100vh - 280px)' }} // Account for header, nav, padding, and other elements
+          className={`${styles.terminal} bg-black border border-gray-700 rounded-lg overflow-hidden relative`}
         >
           {/* Loading overlay */}
           {!isConnected && (
@@ -355,14 +354,11 @@ function ConsoleClientInner() {
             </div>
           )}
 
-          {/* Terminal - takes up available space */}
-          <div
-            ref={containerRef}
-            className="relative p-2 flex-1 flex flex-col min-h-0"
-          >
+          {/* Terminal */}
+          <div ref={containerRef} className="relative p-2">
             <div
               ref={terminalRef}
-              className={`${styles.terminalContainer} flex-1`}
+              className={`${styles.terminalContainer} h-max`}
             />
 
             {/* Scroll to bottom button - positioned absolutely at bottom right */}
@@ -378,8 +374,8 @@ function ConsoleClientInner() {
             )}
           </div>
 
-          {/* Command input - always at bottom */}
-          <div className="bg-gray-900 border-t border-gray-700 p-2 flex items-center space-x-2 flex-shrink-0">
+          {/* Command input - seamlessly connected */}
+          <div className="bg-gray-900 border-t border-gray-700 p-2 flex items-center space-x-2">
             <div className="flex items-center text-secondary font-mono text-sm">
               <ChevronRightIcon className="h-4 w-4 mr-1" />
             </div>
