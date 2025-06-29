@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { ChevronRightIcon, ArrowDown } from 'lucide-react'
@@ -84,12 +84,14 @@ function ConsoleClientInner() {
   const serverId = server?.uuid as string
 
   // Create terminal instance
-  const terminal = useMemo(() => {
+  const [terminal, setTerminalInstance] = useState<Terminal | null>(null)
+
+  useEffect(() => {
     if (typeof window !== 'undefined') {
-      const { Terminal } = require('xterm')
-      return new Terminal(terminalProps)
+      import('xterm').then(({ Terminal }) => {
+        setTerminalInstance(new Terminal(terminalProps))
+      })
     }
-    return null
   }, [])
 
   // Scroll to bottom
@@ -291,9 +293,9 @@ function ConsoleClientInner() {
 
     return () => {
       if (terminalInstance.current) {
-        // Clean up scroll event listener
+        // Clean up scroll event listener using captured ref value
         const viewportElement =
-          terminalRef.current?.querySelector('.xterm-viewport')
+          terminalElement?.querySelector('.xterm-viewport')
         if (viewportElement) {
           viewportElement.removeEventListener('scroll', handleScroll)
         }
@@ -311,6 +313,7 @@ function ConsoleClientInner() {
     setTerminalReady,
     handleScroll,
     scrollToBottom,
+    checkIfAtBottom,
   ])
 
   // Input handlers
@@ -345,7 +348,7 @@ function ConsoleClientInner() {
 
         {/* Terminal container */}
         <div
-          className={`${styles.terminal} bg-black border border-gray-700 rounded-lg overflow-hidden relative`}
+          className={`${styles.consoleWrapper} ${styles.touchDevice} bg-black border border-gray-700 rounded-lg overflow-hidden relative`}
         >
           {/* Loading overlay */}
           {!isConnected && (

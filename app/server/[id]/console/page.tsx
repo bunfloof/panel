@@ -21,7 +21,7 @@ export default function ConsolePage() {
     // Note: We don't need to manually request logs here because the WebSocket store
     // automatically requests logs after successful authentication
     setLogsRequested(false)
-  }, [setLogsRequested])
+  }, [setLogsRequested, isConnected])
 
   const { isNodeUnderMaintenance } = server || {}
 

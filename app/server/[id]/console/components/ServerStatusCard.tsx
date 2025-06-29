@@ -87,6 +87,13 @@ interface ServerStatsData {
   uptime?: number
 }
 
+// Type for server allocation
+interface ServerAllocation {
+  is_default: boolean
+  ip: string
+  port: number
+}
+
 export default function ServerStatusCard() {
   const { server, isConnected, status } = useServerStore()
   const { addListener, removeListener } = useWebSocketStore()
@@ -242,7 +249,7 @@ export default function ServerStatusCard() {
   const getDefaultIpPort = () => {
     if (!server?.allocations) return ''
     const defaultAllocation = server.allocations.find(
-      (allocation: any) => allocation.is_default
+      (allocation: ServerAllocation) => allocation.is_default
     )
     if (defaultAllocation) {
       return `${defaultAllocation.ip}:${defaultAllocation.port}`
