@@ -28,6 +28,51 @@ interface ScheduleData {
   updated_at: string
 }
 
+// Helper function to convert UTC cron hour to local time
+function convertUTCCronToLocal(cronHour: string, cronMinute: string) {
+  const utcHour = parseInt(cronHour)
+  const minute = parseInt(cronMinute)
+
+  // Create a Date object for today at the UTC time
+  const utcDate = new Date()
+  utcDate.setUTCHours(utcHour, minute, 0, 0)
+
+  // Get the local hour and minute
+  const localHour = utcDate.getHours()
+  const localMinute = utcDate.getMinutes()
+
+  return {
+    hour: localHour.toString(),
+    minute: localMinute.toString(),
+  }
+}
+
+// Helper function to calculate next run time based on cron schedule
+function calculateNextRunTime(schedule: ScheduleData): Date {
+  const { hour, minute } = convertUTCCronToLocal(
+    schedule.cron_hour,
+    schedule.cron_minute
+  )
+  const localHour = parseInt(hour)
+  const localMinute = parseInt(minute)
+
+  const now = new Date()
+  const nextRun = new Date()
+
+  // Set to the scheduled time today
+  nextRun.setHours(localHour, localMinute, 0, 0)
+
+  // If the time has already passed today, schedule for tomorrow
+  if (nextRun <= now) {
+    nextRun.setDate(nextRun.getDate() + 1)
+  }
+
+  // Handle day-specific schedules (simplified for daily backups)
+  // For more complex cron expressions, we'd need more logic here
+
+  return nextRun
+}
+
 export function BorgBackupScheduleStatus({
   onEditSchedule,
   refreshTrigger,
@@ -47,14 +92,20 @@ export function BorgBackupScheduleStatus({
       if (response.success && response.data) {
         setSchedule(response.data)
 
-        // Generate human-readable cron
-        const cronExpression = `${response.data.cron_minute} ${response.data.cron_hour} ${response.data.cron_day_of_month} ${response.data.cron_month} ${response.data.cron_day_of_week}`
+        // Generate human-readable cron with local time conversion
+        const { hour: localHour, minute: localMinute } = convertUTCCronToLocal(
+          response.data.cron_hour,
+          response.data.cron_minute
+        )
+        const localCronExpression = `${localMinute} ${localHour} ${response.data.cron_day_of_month} ${response.data.cron_month} ${response.data.cron_day_of_week}`
         try {
-          let cronText = cronstrue.toString(cronExpression)
-          // Clean up verbose parts
+          let cronText = cronstrue.toString(localCronExpression)
+          // Clean up verbose parts and remove leading zeros
           cronText = cronText.replace(/^at 0 minutes past the hour,?\s*/i, '')
           cronText = cronText.replace(/^at 0 seconds past the minute,?\s*/i, '')
           cronText = cronText.replace(/,\s*at 0 minutes past the hour/i, '')
+          // Remove leading zeros from times (e.g., "08:00 am" -> "8:00 am")
+          cronText = cronText.replace(/\b0(\d):/g, '$1:')
           setHumanReadableCron(cronText)
         } catch {
           setHumanReadableCron('Custom schedule')
@@ -113,10 +164,17 @@ export function BorgBackupScheduleStatus({
 
     text += '.'
 
-    if (schedule.next_run_at) {
-      text += ` Next backup: ${new Date(
-        schedule.next_run_at
-      ).toLocaleString()}.`
+    // Calculate and display next run time locally
+    try {
+      const nextRunTime = calculateNextRunTime(schedule)
+      text += ` Next backup: ${nextRunTime.toLocaleString()}.`
+    } catch (error) {
+      // If calculation fails, fall back to API's next_run_at if available
+      if (schedule.next_run_at) {
+        text += ` Next backup: ${new Date(
+          schedule.next_run_at
+        ).toLocaleString()}.`
+      }
     }
 
     return text
