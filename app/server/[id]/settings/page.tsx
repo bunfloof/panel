@@ -5,7 +5,7 @@ import { useUserStore } from '@/stores/userStore'
 import RenameServerBox from './components/RenameServerBox'
 import ReinstallServerBox from './components/ReinstallServerBox'
 import { Skeleton } from '@/components/ui/skeleton'
-import { CopyIcon } from 'lucide-react'
+import { CopyIcon, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 
@@ -38,7 +38,29 @@ export default function SettingsPage() {
 
       {/* SFTP Details Section */}
       <div className="space-y-2">
-        <h2 className="text-xl font-medium">SFTP Details</h2>
+        <h2 className="text-xl font-medium flex flex-wrap items-baseline gap-2">
+          SFTP Details
+          <small className="text-muted-foreground font-normal flex flex-wrap items-center gap-x-2 min-w-0 shrink relative">
+            <a
+              href="https://filezilla-project.org/download.php?type=client"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-foreground whitespace-nowrap inline-flex items-center gap-1"
+            >
+              FileZilla
+              <ExternalLink size={12} className="opacity-80" />
+            </a>
+            <a
+              href="https://winscp.net/eng/download.php"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-foreground whitespace-nowrap inline-flex items-center gap-1"
+            >
+              WinSCP
+              <ExternalLink size={12} className="opacity-80" />
+            </a>
+          </small>
+        </h2>
         <div className="space-y-6 bg-primary-foreground p-4 rounded-lg border">
           <div className="space-y-2">
             <p className="text-sm font-medium text-muted-foreground">

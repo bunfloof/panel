@@ -6,7 +6,13 @@ import { useFilesStore, cleanDirectoryPath } from '@/stores/filesStore'
 import { loadDirectory, FileObject } from '@/api/server/files'
 import { httpErrorToHuman } from '@/api/http'
 import useSWR, { mutate } from 'swr'
-import { ArrowUpDown, CopyIcon, Server, FilePlus } from 'lucide-react'
+import {
+  ArrowUpDown,
+  CopyIcon,
+  Server,
+  FilePlus,
+  ExternalLink,
+} from 'lucide-react'
 import { useServerStore } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
 import { toast } from 'sonner'
@@ -100,7 +106,29 @@ export default function FilesPage() {
       </PopoverTrigger>
       <PopoverContent className="w-80" align="end">
         <div className="space-y-4">
-          <h3 className="font-semibold text-lg">SFTP Details</h3>
+          <h3 className="font-semibold text-lg flex flex-wrap items-baseline gap-2">
+            SFTP Details
+            <small className="text-muted-foreground font-normal flex flex-wrap items-center gap-x-2 min-w-0 shrink relative">
+              <a
+                href="https://filezilla-project.org/download.php?type=client"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-foreground whitespace-nowrap inline-flex items-center gap-1"
+              >
+                FileZilla
+                <ExternalLink size={12} className="opacity-80" />
+              </a>
+              <a
+                href="https://winscp.net/eng/download.php"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-foreground whitespace-nowrap inline-flex items-center gap-1"
+              >
+                WinSCP
+                <ExternalLink size={12} className="opacity-80" />
+              </a>
+            </small>
+          </h3>
 
           <div className="space-y-3">
             <div>

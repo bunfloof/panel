@@ -165,17 +165,8 @@ export function BorgBackupScheduleStatus({
     text += '.'
 
     // Calculate and display next run time locally
-    try {
-      const nextRunTime = calculateNextRunTime(schedule)
-      text += ` Next backup: ${nextRunTime.toLocaleString()}.`
-    } catch (error) {
-      // If calculation fails, fall back to API's next_run_at if available
-      if (schedule.next_run_at) {
-        text += ` Next backup: ${new Date(
-          schedule.next_run_at
-        ).toLocaleString()}.`
-      }
-    }
+    const nextRunTime = calculateNextRunTime(schedule)
+    text += ` Next backup: ${nextRunTime.toLocaleString()}.`
 
     return text
   }

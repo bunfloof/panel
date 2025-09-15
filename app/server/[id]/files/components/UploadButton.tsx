@@ -44,18 +44,16 @@ export default function UploadButton({
           (file) => !file.size || (!file.type && file.size === 4096)
         )
       ) {
-        // Use toast instead of setting error message
         toast.error('Folder uploads are not supported')
         return
       }
 
-      try {
-        // Get the upload URL
-        const url = await getFileUploadUrl(serverId)
+      // Clear any previous error states
+      clearFileUploads()
 
-        // Upload each file individually to match Pterodactyl's behavior
+      try {
+        // Create upload promises for each file
         const uploadPromises = fileList.map(async (file) => {
-          // Create a controller for this file
           const controller = new AbortController()
 
           // Track the upload
@@ -65,32 +63,29 @@ export default function UploadButton({
             total: file.size,
           })
 
-          // Create form data for this file
-          const formData = new FormData()
-          formData.append('files', file)
-          formData.append('directory', directory)
-
           try {
-            await axios.post(url, formData, {
-              signal: controller.signal,
-              headers: {
-                'Content-Type': 'multipart/form-data',
-              },
-              params: { directory },
-              onUploadProgress: (progressEvent) => {
-                if (progressEvent.total) {
+            // Get fresh upload URL for each file (some APIs require this)
+            const url = await getFileUploadUrl(serverId)
+
+            // Use the same format as original Pterodactyl - plain object, not FormData
+            await axios.post(
+              url,
+              { files: file }, // Match original Pterodactyl format
+              {
+                signal: controller.signal,
+                headers: { 'Content-Type': 'multipart/form-data' },
+                params: { directory },
+                onUploadProgress: (progressEvent) => {
                   setUploadProgress(file.name, progressEvent.loaded)
-                }
-              },
-            })
+                },
+              }
+            )
 
             // Success - remove after a delay
             setTimeout(() => removeFileUpload(file.name), 500)
             return { success: true, file }
           } catch (error) {
-            // Handle specific file upload error
             const errorMsg = getErrorMessage(error)
-            // Replace error message with toast
             toast.error(`Error uploading ${file.name}`, {
               description: errorMsg,
             })
@@ -99,26 +94,31 @@ export default function UploadButton({
           }
         })
 
-        // Wait for all uploads to complete
-        const results = await Promise.allSettled(uploadPromises)
+        // Execute all uploads in parallel
+        const results = await Promise.all(uploadPromises)
 
-        // Check results - if any succeeded, refresh the directory
-        const anySuccess = results.some(
-          (result) =>
-            result.status === 'fulfilled' &&
-            (result.value as { success: boolean; file: File; error?: unknown })
-              .success
-        )
+        // Check results
+        const successCount = results.filter((result) => result.success).length
+        const failCount = results.length - successCount
 
-        if (anySuccess && onUploadComplete) {
-          onUploadComplete()
-          // Show success toast for successfully uploaded files
-          toast.success('Files uploaded successfully')
+        if (successCount > 0) {
+          toast.success(
+            `${successCount} file${
+              successCount > 1 ? 's' : ''
+            } uploaded successfully`
+          )
+          if (onUploadComplete) {
+            onUploadComplete()
+          }
+        }
+
+        if (failCount > 0 && successCount === 0) {
+          toast.error(
+            `Failed to upload ${failCount} file${failCount > 1 ? 's' : ''}`
+          )
         }
       } catch (error) {
-        // Handle general upload errors (like getting the URL)
         console.error('Error uploading files:', error)
-        // Replace error message with toast
         toast.error('Failed to upload files', {
           description: getErrorMessage(error),
         })
@@ -143,7 +143,8 @@ export default function UploadButton({
 
   // Create portal for upload overlay on drag
   useEffect(() => {
-    // Create functions that can be removed later
+    let dragCounter = 0 // Track drag enter/leave to prevent flickering
+
     const preventDefaults = (e: DragEvent) => {
       e.preventDefault()
       e.stopPropagation()
@@ -151,15 +152,19 @@ export default function UploadButton({
 
     const handleDragEnter = (e: DragEvent) => {
       preventDefaults(e)
-      if (isFileOrDirectory(e)) {
+      dragCounter++
+
+      if (isFileOrDirectory(e) && dragCounter === 1) {
         setDragActive(true)
       }
     }
 
     const handleDragLeave = (e: DragEvent) => {
       preventDefaults(e)
-      // Only set to false if we're leaving the window
-      if (e.target === document || e.target === document.body) {
+      dragCounter--
+
+      // Only hide overlay when all drag events have left
+      if (dragCounter === 0) {
         setDragActive(false)
       }
     }
@@ -170,24 +175,25 @@ export default function UploadButton({
 
     const handleDrop = (e: DragEvent) => {
       preventDefaults(e)
+      dragCounter = 0 // Reset counter
       setDragActive(false)
 
       if (!e.dataTransfer?.files.length) return
       onFileSubmission(e.dataTransfer.files)
     }
 
-    // Add event listeners
-    window.addEventListener('dragenter', handleDragEnter)
-    window.addEventListener('dragleave', handleDragLeave)
-    window.addEventListener('dragover', handleDragOver)
-    window.addEventListener('drop', handleDrop)
+    // Add event listeners with capture to ensure we catch all events
+    document.addEventListener('dragenter', handleDragEnter, true)
+    document.addEventListener('dragleave', handleDragLeave, true)
+    document.addEventListener('dragover', handleDragOver, true)
+    document.addEventListener('drop', handleDrop, true)
 
     // Clean up
     return () => {
-      window.removeEventListener('dragenter', handleDragEnter)
-      window.removeEventListener('dragleave', handleDragLeave)
-      window.removeEventListener('dragover', handleDragOver)
-      window.removeEventListener('drop', handleDrop)
+      document.removeEventListener('dragenter', handleDragEnter, true)
+      document.removeEventListener('dragleave', handleDragLeave, true)
+      document.removeEventListener('dragover', handleDragOver, true)
+      document.removeEventListener('drop', handleDrop, true)
     }
   }, [onFileSubmission])
 
@@ -231,9 +237,15 @@ export default function UploadButton({
         <div
           className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center"
           onDragOver={(e) => e.preventDefault()}
-          onDragLeave={() => setDragActive(false)}
+          onDragLeave={(e) => {
+            // Only hide if leaving the overlay itself, not child elements
+            if (e.currentTarget === e.target) {
+              setDragActive(false)
+            }
+          }}
           onDrop={(e) => {
             e.preventDefault()
+            e.stopPropagation()
             setDragActive(false)
             if (!e.dataTransfer?.files.length) return
             onFileSubmission(e.dataTransfer.files)
