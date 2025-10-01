@@ -7,7 +7,6 @@ import { FaDiscord } from 'react-icons/fa'
 import { toast } from 'sonner'
 import { useState } from 'react'
 import { useUserStore } from '@/stores/userStore'
-import { Gallery, Item } from 'react-photoswipe-gallery'
 import 'photoswipe/dist/photoswipe.css'
 
 export default function InfoCards() {
