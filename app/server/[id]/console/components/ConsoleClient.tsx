@@ -5,50 +5,12 @@ import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { ChevronRightIcon, ArrowDown } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
-import 'xterm/css/xterm.css'
 import { useServerStore } from '@/stores/serverStore'
 import { useConsoleStore } from '@/stores/consoleStore'
 import { useRouter } from 'next/navigation'
-import type { Terminal, ITerminalOptions } from 'xterm'
-import type { FitAddon } from 'xterm-addon-fit'
 import { debounce } from 'lodash'
 import styles from './console.module.css'
-
-// Match Pterodactyl's terminal configuration
-const theme = {
-  background: '#000000',
-  cursor: 'transparent',
-  black: '#000000',
-  red: '#E54B4B',
-  green: '#9ECE58',
-  yellow: '#FAED70',
-  blue: '#396FE2',
-  magenta: '#BB80B3',
-  cyan: '#2DDAFD',
-  white: '#d0d0d0',
-  brightBlack: 'rgba(255, 255, 255, 0.2)',
-  brightRed: '#FF5370',
-  brightGreen: '#C3E88D',
-  brightYellow: '#FFCB6B',
-  brightBlue: '#82AAFF',
-  brightMagenta: '#C792EA',
-  brightCyan: '#89DDFF',
-  brightWhite: '#ffffff',
-  selection: '#FAF089',
-}
-
-const terminalProps: ITerminalOptions = {
-  disableStdin: true,
-  cursorStyle: 'block',
-  cursorBlink: false,
-  allowTransparency: true,
-  fontSize: 12,
-  fontFamily:
-    'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-  theme: theme,
-  scrollback: 1000,
-  convertEol: true,
-}
+import Anser from 'anser'
 
 function ConsoleClientInner() {
   const { server, status, isConnected, fetchServer } = useServerStore()
@@ -57,22 +19,19 @@ function ConsoleClientInner() {
     setCommand,
     navigateHistory,
     sendCommand: originalSendCommand,
-    setTerminal,
-    setTerminalReady,
     setupEventHandlers,
+    consoleLines,
   } = useConsoleStore()
 
   const router = useRouter()
 
-  // Terminal refs
-  const containerRef = useRef<HTMLDivElement>(null)
-  const terminalRef = useRef<HTMLDivElement>(null)
-  const terminalInstance = useRef<Terminal | null>(null)
-  const fitAddon = useRef<FitAddon | null>(null)
+  // Console refs
+  const consoleRef = useRef<HTMLDivElement>(null)
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
   const refreshTimerRef = useRef<NodeJS.Timeout | null>(null)
 
   // State tracking
-  const [isAtBottom, setIsAtBottom] = useState(false) // Start as false to test button
+  const [isAtBottom, setIsAtBottom] = useState(true)
   const [shouldAutoScroll, setShouldAutoScroll] = useState(true)
   const shouldAutoScrollRef = useRef(true)
 
@@ -83,21 +42,11 @@ function ConsoleClientInner() {
 
   const serverId = server?.uuid as string
 
-  // Create terminal instance
-  const [terminal, setTerminalInstance] = useState<Terminal | null>(null)
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      import('xterm').then(({ Terminal }) => {
-        setTerminalInstance(new Terminal(terminalProps))
-      })
-    }
-  }, [])
-
   // Scroll to bottom
   const scrollToBottom = useCallback(() => {
-    if (terminalInstance.current) {
-      terminalInstance.current.scrollToBottom()
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop =
+        scrollContainerRef.current.scrollHeight
       setIsAtBottom(true)
       setShouldAutoScroll(true)
     }
@@ -105,17 +54,13 @@ function ConsoleClientInner() {
 
   // Check if at bottom
   const checkIfAtBottom = useCallback(() => {
-    if (!terminalInstance.current || !terminalRef.current) return true
+    if (!scrollContainerRef.current) return true
 
-    const viewport = terminalRef.current.querySelector('.xterm-viewport')
-    if (!viewport) return true
+    const scrollTop = scrollContainerRef.current.scrollTop
+    const scrollHeight = scrollContainerRef.current.scrollHeight
+    const clientHeight = scrollContainerRef.current.clientHeight
 
-    // Check if viewport is scrolled to bottom
-    const scrollTop = viewport.scrollTop
-    const scrollHeight = viewport.scrollHeight
-    const clientHeight = viewport.clientHeight
-
-    // Consider at bottom if within 10 pixels (to account for last line)
+    // Consider at bottom if within 20 pixels
     const isAtBottom = scrollTop + clientHeight >= scrollHeight - 20
 
     return isAtBottom
@@ -127,6 +72,16 @@ function ConsoleClientInner() {
     setIsAtBottom(atBottom)
     setShouldAutoScroll(atBottom)
   }, [checkIfAtBottom])
+
+  // Auto-scroll when new lines are added
+  useEffect(() => {
+    if (shouldAutoScrollRef.current && consoleLines.length > 0) {
+      scrollToBottom()
+    } else {
+      // Still check scroll position after new content
+      handleScroll()
+    }
+  }, [consoleLines.length, scrollToBottom, handleScroll])
 
   // Send command with auto-scroll
   const sendCommand = useCallback(() => {
@@ -141,22 +96,7 @@ function ConsoleClientInner() {
     return cleanup
   }, [setupEventHandlers])
 
-  // Handle window resize
-  useEffect(() => {
-    const handleResize = debounce(() => {
-      if (terminalInstance.current && fitAddon.current) {
-        fitAddon.current.fit()
-      }
-    }, 100)
-
-    window.addEventListener('resize', handleResize)
-    return () => {
-      window.removeEventListener('resize', handleResize)
-      handleResize.cancel()
-    }
-  }, [])
-
-  // Auto-refresh logic (keeping your existing implementation)
+  // Auto-refresh logic
   useEffect(() => {
     if (refreshTimerRef.current) {
       clearInterval(refreshTimerRef.current)
@@ -194,128 +134,6 @@ function ConsoleClientInner() {
     }
   }, [server?.isInstalling, status, serverId, fetchServer, router, isConnected])
 
-  // Initialize terminal
-  useEffect(() => {
-    const terminalElement = terminalRef.current
-
-    if (
-      !terminal ||
-      !terminalElement ||
-      !isConnected ||
-      terminalInstance.current
-    )
-      return
-
-    const setupTerminal = async () => {
-      try {
-        // Import addons
-        const { FitAddon } = await import('xterm-addon-fit')
-        const { SearchAddon } = await import('xterm-addon-search')
-        const { WebLinksAddon } = await import('xterm-addon-web-links')
-
-        const fit = new FitAddon()
-        const searchAddon = new SearchAddon()
-        const webLinksAddon = new WebLinksAddon()
-
-        fitAddon.current = fit
-
-        // Load addons
-        terminal.loadAddon(fit)
-        terminal.loadAddon(searchAddon)
-        terminal.loadAddon(webLinksAddon)
-
-        // Open terminal
-        terminal.open(terminalElement)
-
-        // Set rows after opening
-        terminal.resize(terminal.cols, 30)
-
-        fit.fit()
-
-        // Handle scroll events
-        const viewportElement =
-          terminalElement?.querySelector('.xterm-viewport')
-        if (viewportElement) {
-          viewportElement.addEventListener('scroll', handleScroll)
-        }
-
-        terminal.onScroll(() => handleScroll())
-
-        // Auto-scroll on new data
-        terminal.onLineFeed(() => {
-          // Check if we should auto-scroll
-          if (shouldAutoScrollRef.current) {
-            setTimeout(() => scrollToBottom(), 50)
-          }
-          // Always check scroll position after new content
-          setTimeout(() => handleScroll(), 100)
-        })
-
-        // Also handle general write events
-        terminal.onWriteParsed(() => {
-          setTimeout(() => handleScroll(), 100)
-        })
-
-        // Handle keyboard events (copy/paste support)
-        terminal.attachCustomKeyEventHandler((e: KeyboardEvent) => {
-          // Allow Ctrl+C/Cmd+C for copy
-          if ((e.ctrlKey || e.metaKey) && e.key === 'c') {
-            document.execCommand('copy')
-            return false
-          }
-          // Block all other keyboard input since terminal is read-only
-          return false
-        })
-
-        // Override xterm's default right-click behavior to allow browser context menu
-        terminal.options.rightClickSelectsWord = false
-
-        // Store instance
-        terminalInstance.current = terminal
-        setTerminal(terminal)
-        setTerminalReady(true)
-
-        // Initial scroll check after terminal loads
-        setTimeout(() => {
-          const atBottom = checkIfAtBottom()
-          setIsAtBottom(atBottom)
-          // If there's already content and we're not at bottom, show the button
-          if (terminal.buffer.active.baseY > 0 && atBottom) {
-            scrollToBottom()
-          }
-        }, 500)
-      } catch (error) {
-        console.error('Failed to initialize terminal:', error)
-      }
-    }
-
-    setupTerminal()
-
-    return () => {
-      if (terminalInstance.current) {
-        // Clean up scroll event listener using captured ref value
-        const viewportElement =
-          terminalElement?.querySelector('.xterm-viewport')
-        if (viewportElement) {
-          viewportElement.removeEventListener('scroll', handleScroll)
-        }
-
-        terminalInstance.current.dispose()
-        terminalInstance.current = null
-        setTerminal(null)
-        setTerminalReady(false)
-      }
-    }
-  }, [
-    terminal,
-    isConnected,
-    setTerminal,
-    setTerminalReady,
-    handleScroll,
-    scrollToBottom,
-    checkIfAtBottom,
-  ])
-
   // Input handlers
   const handleCommandKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowUp') {
@@ -325,6 +143,53 @@ function ConsoleClientInner() {
       navigateHistory('down')
     } else if (e.key === 'Enter' && command.length > 0) {
       sendCommand()
+    }
+  }
+
+  // Convert ANSI line to React elements
+  const renderLine = (line: string, index: number) => {
+    try {
+      const anserOutput = Anser.ansiToJson(line, {
+        use_classes: false,
+        remove_empty: true,
+      })
+
+      return (
+        <div key={index} className={styles.consoleLine}>
+          {anserOutput.map((part, i) => {
+            const style: React.CSSProperties = {}
+
+            if (part.fg) {
+              style.color = `rgb(${part.fg})`
+            }
+            if (part.bg) {
+              style.backgroundColor = `rgb(${part.bg})`
+            }
+            if (part.decoration) {
+              if (part.decoration === 'bold') {
+                style.fontWeight = 'bold'
+              } else if (part.decoration === 'italic') {
+                style.fontStyle = 'italic'
+              } else if (part.decoration === 'underline') {
+                style.textDecoration = 'underline'
+              }
+            }
+
+            return (
+              <span key={i} style={style}>
+                {part.content}
+              </span>
+            )
+          })}
+        </div>
+      )
+    } catch (error) {
+      // Fallback: render plain text if parsing fails
+      return (
+        <div key={index} className={styles.consoleLine}>
+          {line}
+        </div>
+      )
     }
   }
 
@@ -346,9 +211,9 @@ function ConsoleClientInner() {
           </Alert>
         )}
 
-        {/* Terminal container */}
+        {/* Console container */}
         <div
-          className={`${styles.consoleWrapper} ${styles.touchDevice} bg-black border border-gray-700 rounded-lg overflow-hidden relative`}
+          className={`${styles.consoleWrapper} bg-black border border-gray-700 rounded-lg overflow-hidden relative`}
         >
           {/* Loading overlay */}
           {!isConnected && (
@@ -357,14 +222,28 @@ function ConsoleClientInner() {
             </div>
           )}
 
-          {/* Terminal */}
-          <div ref={containerRef} className="relative p-2">
+          {/* Console output */}
+          <div className="relative">
             <div
-              ref={terminalRef}
-              className={`${styles.terminalContainer} h-max`}
-            />
+              ref={scrollContainerRef}
+              onScroll={handleScroll}
+              className={styles.consoleScrollContainer}
+            >
+              <div ref={consoleRef} className={styles.consoleContent}>
+                {consoleLines.length === 0 ? (
+                  <div
+                    className={styles.consoleLine}
+                    style={{ color: '#6b7280' }}
+                  >
+                    Waiting for console output...
+                  </div>
+                ) : (
+                  consoleLines.map((line, index) => renderLine(line, index))
+                )}
+              </div>
+            </div>
 
-            {/* Scroll to bottom button - positioned absolutely at bottom right */}
+            {/* Scroll to bottom button */}
             {!isAtBottom && isConnected && (
               <Button
                 onClick={scrollToBottom}
@@ -377,7 +256,7 @@ function ConsoleClientInner() {
             )}
           </div>
 
-          {/* Command input - seamlessly connected */}
+          {/* Command input */}
           <div className="bg-gray-900 border-t border-gray-700 p-2 flex items-center space-x-2">
             <div className="flex items-center text-secondary font-mono text-sm">
               <ChevronRightIcon className="h-4 w-4 mr-1" />

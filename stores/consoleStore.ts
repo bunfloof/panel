@@ -7,21 +7,14 @@ interface ConsoleState {
   command: string
   commandHistory: string[]
   historyIndex: number
-  pendingLines: string[]
-  terminalReady: boolean
+  consoleLines: string[]
   logsRequested: boolean
-
-  // Terminal instance
-  terminal: any | null
 
   // Actions
   setCommand: (command: string) => void
   addToHistory: (command: string) => void
   navigateHistory: (direction: 'up' | 'down') => void
-  writeToTerminal: (line: string) => void
-  flushPendingLines: () => void
-  setTerminal: (terminal: any) => void
-  setTerminalReady: (ready: boolean) => void
+  addConsoleLine: (line: string) => void
   setLogsRequested: (requested: boolean) => void
   requestLogs: () => void
   setupEventHandlers: () => () => void
@@ -36,10 +29,8 @@ export const useConsoleStore = create<ConsoleState>()(
       command: '',
       commandHistory: [],
       historyIndex: -1,
-      pendingLines: [],
-      terminalReady: false,
+      consoleLines: [],
       logsRequested: false,
-      terminal: null,
 
       // Actions
       setCommand: (command: string) => set({ command }),
@@ -76,86 +67,20 @@ export const useConsoleStore = create<ConsoleState>()(
         })
       },
 
-      writeToTerminal: (line: string) => {
-        // Begin text replacement section
-        // Replace the pterodactyl prompt with bun prompt (yellow to cyan)
-        // Remove this section if you don't like it
-        // Begin text replacement section
-        // Replace specific complete log lines first (these take precedence)
-        line = line.replace(
-          /\u001b\[33m\u001b\[1m\[Pterodactyl Daemon\]:\u001b\[39m Checking server disk space usage, this could take a few seconds\.\.\.\u001b\[0m/g,
-          '\u001b[1m\u001b[96m[Bun The Furry]:\u001b[39m\u001b[92m Đang kiểm tra storage của máy chủ...\u001b[0m'
-        )
-
-        line = line.replace(
-          /\u001b\[33m\u001b\[1m\[Pterodactyl Daemon\]:\u001b\[39m Updating process configuration files\.\.\.\u001b\[0m/g,
-          '\u001b[1m\u001b[96m[Bun The Furry]:\u001b[39m\u001b[92m Đang cập configuration files...\u001b[0m'
-        )
-
-        line = line.replace(
-          /\u001b\[33m\u001b\[1m\[Pterodactyl Daemon\]:\u001b\[39m Pulling Docker container image, this could take a few minutes to complete\.\.\.\u001b\[0m/g,
-          '\u001b[1m\u001b[96m[Bun The Furry]:\u001b[39m\u001b[92m Đang kéo docker image...\u001b[0m'
-        )
-
-        line = line.replace(
-          /\u001b\[33m\u001b\[1m\[Pterodactyl Daemon\]:\u001b\[39m Ensuring file permissions are set correctly, this could take a few seconds\.\.\.\u001b\[0m/g,
-          '\u001b[1m\u001b[96m[Bun The Furry]:\u001b[39m\u001b[92m Đảm bảo file permissions được thiết lập đúng...\u001b[0m'
-        )
-
-        line = line.replace(
-          /\u001b\[33m\u001b\[1m\[Pterodactyl Daemon\]:\u001b\[39m Finished pulling Docker container image\u001b\[0m/g,
-          '\u001b[1m\u001b[96m[Bun The Furry]:\u001b[39m\u001b[92m Kéo xong docker image 😊\u001b[0m'
-        )
-
-        // General fallback replacement for any other [Pterodactyl Daemon] messages (comes last)
-        line = line.replace(
-          /\u001b\[33m\u001b\[1m\[Pterodactyl Daemon\]:\u001b\[39m/g,
-          '\u001b[1m\u001b[96m[Bun]:\u001b[39m\u001b[92m'
-        )
-
-        // Your existing replacement
-        line = line.replace(
-          /\u001b\[1m\u001b\[33mcontainer@pterodactyl~/g,
-          '\u001b[1m\u001b[96mcontainer@bun:'
-        )
-        // End text replacement section
-
-        const terminal = get().terminal
-        if (terminal) {
-          terminal.writeln(line)
-        } else {
-          set((state) => ({
-            pendingLines: [...state.pendingLines, line],
-          }))
-        }
+      addConsoleLine: (line: string) => {
+        set((state) => {
+          const newLines = [...state.consoleLines, line]
+          // Keep last 1000 lines to prevent memory issues
+          return {
+            consoleLines: newLines.slice(-1000),
+          }
+        })
       },
-
-      flushPendingLines: () => {
-        const terminal = get().terminal
-        const pendingLines = get().pendingLines
-
-        if (terminal && pendingLines.length > 0) {
-          pendingLines.forEach((line) => terminal.writeln(line))
-          set({ pendingLines: [] })
-        }
-      },
-
-      setTerminal: (terminal: any) => {
-        set({ terminal })
-
-        // Flush any pending lines to the terminal
-        if (terminal) {
-          get().flushPendingLines()
-        }
-      },
-
-      setTerminalReady: (ready: boolean) => set({ terminalReady: ready }),
 
       setLogsRequested: (requested: boolean) =>
         set({ logsRequested: requested }),
 
       requestLogs: () => {
-        // Don't check logsRequested flag anymore - we'll control this from the page component
         const { connected, sendRequest } = useWebSocketStore.getState()
         if (connected) {
           console.log('[DEBUG] Requesting logs from server')
@@ -167,52 +92,42 @@ export const useConsoleStore = create<ConsoleState>()(
       },
 
       setupEventHandlers: () => {
-        // Begin text replacement section
-        // Original: '\u001b[1m\u001b[33mcontainer@pterodactyl~ \u001b[0m'
-        // Remove this comment block if you don't like it
-        const TERMINAL_PRELUDE = '\u001b[1m\u001b[96mcontainer@bun~ \u001b[0m'
-        // End text replacement section
-
         // Event handlers
         const handleConsoleOutput = (args: any) => {
           if (Array.isArray(args)) {
             args.forEach((line: string) => {
               if (!line) return
-              var processed =
+              // Remove trailing newlines and add ANSI reset at the end
+              const processed =
                 line.replace(/(?:\r\n|\r|\n)$/im, '') + '\u001b[0m'
-              get().writeToTerminal(processed)
+              get().addConsoleLine(processed)
             })
           } else if (typeof args === 'string') {
             const processed =
               args.replace(/(?:\r\n|\r|\n)$/im, '') + '\u001b[0m'
-            get().writeToTerminal(processed)
+            get().addConsoleLine(processed)
           }
         }
 
         const handleDaemonMessage = (args: any) => {
           if (!args || !args[0]) return
           const processed =
-            TERMINAL_PRELUDE +
-            args[0].replace(/(?:\r\n|\r|\n)$/im, '') +
-            '\u001b[0m'
-          get().writeToTerminal(processed)
+            args[0].replace(/(?:\r\n|\r|\n)$/im, '') + '\u001b[0m'
+          get().addConsoleLine(processed)
         }
 
         const handleDaemonError = (args: any) => {
           if (!args || !args[0]) return
           const processed =
-            TERMINAL_PRELUDE +
             '\u001b[1m\u001b[41m' +
             args[0].replace(/(?:\r\n|\r|\n)$/im, '') +
             '\u001b[0m'
-          get().writeToTerminal(processed)
+          get().addConsoleLine(processed)
         }
 
         const handleStatusChange = (status: any) => {
           if (!status) return
-          get().writeToTerminal(
-            TERMINAL_PRELUDE + 'Server detected as ' + status + '...\u001b[0m'
-          )
+          get().addConsoleLine('Server detected as ' + status + '...\u001b[0m')
         }
 
         // Register listeners
@@ -258,10 +173,8 @@ export const useConsoleStore = create<ConsoleState>()(
           command: '',
           commandHistory: [],
           historyIndex: -1,
-          pendingLines: [],
-          terminalReady: false,
+          consoleLines: [],
           logsRequested: false,
-          terminal: null,
         }),
     }),
     { name: 'console-store' }

@@ -209,6 +209,35 @@ if echo "$SIGNED_URL_RESPONSE" | grep -q "attributes"; then
             if [ "$RESTART_STATUS" = "204" ] || [ "$RESTART_STATUS" = "200" ]; then
                 echo -e "${GREEN}✓ Server restart initiated successfully!${NC}"
                 echo -e "${GREEN}The server is now restarting with the new deployment.${NC}"
+                
+                # Send Discord webhook notification
+                echo -e "${YELLOW}Sending Discord notification...${NC}"
+                DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/1382572846399754241/eM3vAPvGe35dXZN1yncO5vfpQ8DPlEH7rEsDVQGEvtyYU89QK6KjLKlPNAOlK_vjdGDL"
+                DISCORD_PAYLOAD='{
+  "embeds": [
+    {
+      "title": "deployment succeeded",
+      "color": 5814783,
+      "fields": [],
+      "url": "https://panel.foxomy.com/app "
+    }
+  ],
+  "components": [],
+  "username": "Cozmo",
+  "avatar_url": "https://cdn.discordapp.com/avatars/444287158908485632/cfa445888a8c333988c742186bcd8733.jpeg?size=2048"
+}'
+                
+                DISCORD_RESPONSE=$(curl -s -w "\nHTTP_STATUS:%{http_code}" -X POST "$DISCORD_WEBHOOK_URL" \
+                    -H "Content-Type: application/json" \
+                    -d "$DISCORD_PAYLOAD")
+                
+                DISCORD_STATUS=$(echo "$DISCORD_RESPONSE" | grep "HTTP_STATUS" | cut -d: -f2)
+                
+                if [ "$DISCORD_STATUS" = "204" ] || [ "$DISCORD_STATUS" = "200" ]; then
+                    echo -e "${GREEN}✓ Discord notification sent successfully!${NC}"
+                else
+                    echo -e "${YELLOW}⚠ Discord notification failed (status: $DISCORD_STATUS)${NC}"
+                fi
             else
                 echo -e "${RED}Failed to restart server (HTTP status: $RESTART_STATUS)${NC}"
                 echo "You may need to restart the server manually."
