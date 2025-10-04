@@ -143,10 +143,18 @@ function ConsoleClientInner() {
   // Scroll to bottom
   const scrollToBottom = useCallback(() => {
     if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop =
-        scrollContainerRef.current.scrollHeight
-      setIsAtBottom(true)
-      setShouldAutoScroll(true)
+      // Use double requestAnimationFrame to ensure text wrapping is calculated
+      // First RAF ensures DOM is updated, second ensures layout is complete
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (scrollContainerRef.current) {
+            scrollContainerRef.current.scrollTop =
+              scrollContainerRef.current.scrollHeight
+            setIsAtBottom(true)
+            setShouldAutoScroll(true)
+          }
+        })
+      })
     }
   }, [])
 
@@ -180,6 +188,25 @@ function ConsoleClientInner() {
       handleScroll()
     }
   }, [consoleLines.length, scrollToBottom, handleScroll])
+
+  // ResizeObserver to handle text wrapping and dynamic height changes
+  useEffect(() => {
+    if (!consoleRef.current) return
+
+    const resizeObserver = new ResizeObserver(() => {
+      // Only auto-scroll if we're supposed to be at the bottom
+      if (shouldAutoScrollRef.current && scrollContainerRef.current) {
+        scrollContainerRef.current.scrollTop =
+          scrollContainerRef.current.scrollHeight
+      }
+    })
+
+    resizeObserver.observe(consoleRef.current)
+
+    return () => {
+      resizeObserver.disconnect()
+    }
+  }, [])
 
   // Send command with auto-scroll
   const sendCommand = useCallback(() => {
