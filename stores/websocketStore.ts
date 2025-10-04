@@ -208,10 +208,13 @@ export const useWebSocketStore = create<WebSocketState>()(
                 useServerStore.getState().setConnected(true)
                 console.log('[DEBUG] Authentication successful!')
 
-                // Request logs after auth
+                // Request logs after auth using console store's requestLogs
+                // This properly sets the logsRequested flag to prevent duplicates
                 setTimeout(() => {
                   console.log('[DEBUG] Sending request for logs after auth')
-                  get().sendRequest('send logs', [])
+                  import('./consoleStore').then(({ useConsoleStore }) => {
+                    useConsoleStore.getState().requestLogs()
+                  })
                 }, 500)
 
                 get().emitEvent('auth success', null)

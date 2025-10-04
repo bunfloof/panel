@@ -58,6 +58,9 @@ function batchAddLine(
   }, 16)
 }
 
+// Track last log request time to prevent duplicates
+let lastLogRequestTime = 0
+
 export const useConsoleStore = create<ConsoleState>()(
   devtools(
     (set, get) => ({
@@ -128,13 +131,24 @@ export const useConsoleStore = create<ConsoleState>()(
 
       requestLogs: () => {
         const { connected, sendRequest } = useWebSocketStore.getState()
-        if (connected) {
-          console.log('[DEBUG] Requesting logs from server')
-          sendRequest(SocketRequest.SEND_LOGS, [])
-          set({ logsRequested: true })
-        } else {
+        if (!connected) {
           console.log('[DEBUG] Cannot request logs - not connected')
+          return
         }
+
+        // Prevent duplicate requests within 2 seconds
+        const now = Date.now()
+        if (now - lastLogRequestTime < 2000) {
+          console.log(
+            '[DEBUG] Skipping log request - too soon since last request'
+          )
+          return
+        }
+
+        console.log('[DEBUG] Requesting logs from server')
+        lastLogRequestTime = now
+        sendRequest(SocketRequest.SEND_LOGS, [])
+        set({ logsRequested: true })
       },
 
       setupEventHandlers: () => {
