@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, useCallback, useMemo, memo } from 'react'
+import { useEffect, useRef, useState, useCallback, memo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { ChevronRightIcon, ArrowDown } from 'lucide-react'
@@ -12,7 +12,7 @@ import styles from './console.module.css'
 import Anser from 'anser'
 
 // Memoized console line component for performance
-const ConsoleLine = memo(({ line, index }: { line: string; index: number }) => {
+const ConsoleLine = memo(({ line }: { line: string; index: number }) => {
   try {
     const anserOutput = Anser.ansiToJson(line, {
       use_classes: false,
