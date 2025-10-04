@@ -208,12 +208,21 @@ export const useWebSocketStore = create<WebSocketState>()(
                 useServerStore.getState().setConnected(true)
                 console.log('[DEBUG] Authentication successful!')
 
-                // Request logs after auth using console store's requestLogs
-                // This properly sets the logsRequested flag to prevent duplicates
+                // Request logs after auth ONLY if we haven't requested them yet
+                // This prevents duplicate logs when re-authenticating due to token expiry
                 setTimeout(() => {
-                  console.log('[DEBUG] Sending request for logs after auth')
                   import('./consoleStore').then(({ useConsoleStore }) => {
-                    useConsoleStore.getState().requestLogs()
+                    const consoleState = useConsoleStore.getState()
+                    if (!consoleState.logsRequested) {
+                      console.log(
+                        '[DEBUG] Sending request for logs after initial auth'
+                      )
+                      consoleState.requestLogs()
+                    } else {
+                      console.log(
+                        '[DEBUG] Skipping log request - logs already requested (token refresh)'
+                      )
+                    }
                   })
                 }, 500)
 
