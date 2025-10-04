@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback, useMemo, memo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { ChevronRightIcon, ArrowDown } from 'lucide-react'
@@ -8,9 +8,54 @@ import { Spinner } from '@/components/ui/spinner'
 import { useServerStore } from '@/stores/serverStore'
 import { useConsoleStore } from '@/stores/consoleStore'
 import { useRouter } from 'next/navigation'
-import { debounce } from 'lodash'
 import styles from './console.module.css'
 import Anser from 'anser'
+
+// Memoized console line component for performance
+const ConsoleLine = memo(({ line, index }: { line: string; index: number }) => {
+  try {
+    const anserOutput = Anser.ansiToJson(line, {
+      use_classes: false,
+      remove_empty: true,
+    })
+
+    return (
+      <div className={styles.consoleLine}>
+        {anserOutput.map((part, i) => {
+          const style: React.CSSProperties = {}
+
+          if (part.fg) {
+            style.color = `rgb(${part.fg})`
+          }
+          if (part.bg) {
+            style.backgroundColor = `rgb(${part.bg})`
+          }
+          if (part.decoration) {
+            if (part.decoration === 'bold') {
+              style.fontWeight = 'bold'
+            } else if (part.decoration === 'italic') {
+              style.fontStyle = 'italic'
+            } else if (part.decoration === 'underline') {
+              style.textDecoration = 'underline'
+            }
+          }
+
+          return (
+            <span key={i} style={style}>
+              {part.content}
+            </span>
+          )
+        })}
+      </div>
+    )
+  } catch (error) {
+    // Fallback: render plain text if parsing fails
+    console.error('[DEBUG] Error parsing ANSI line:', error)
+    return <div className={styles.consoleLine}>{line}</div>
+  }
+})
+
+ConsoleLine.displayName = 'ConsoleLine'
 
 function ConsoleClientInner() {
   const { server, status, isConnected, fetchServer } = useServerStore()
@@ -146,53 +191,6 @@ function ConsoleClientInner() {
     }
   }
 
-  // Convert ANSI line to React elements
-  const renderLine = (line: string, index: number) => {
-    try {
-      const anserOutput = Anser.ansiToJson(line, {
-        use_classes: false,
-        remove_empty: true,
-      })
-
-      return (
-        <div key={index} className={styles.consoleLine}>
-          {anserOutput.map((part, i) => {
-            const style: React.CSSProperties = {}
-
-            if (part.fg) {
-              style.color = `rgb(${part.fg})`
-            }
-            if (part.bg) {
-              style.backgroundColor = `rgb(${part.bg})`
-            }
-            if (part.decoration) {
-              if (part.decoration === 'bold') {
-                style.fontWeight = 'bold'
-              } else if (part.decoration === 'italic') {
-                style.fontStyle = 'italic'
-              } else if (part.decoration === 'underline') {
-                style.textDecoration = 'underline'
-              }
-            }
-
-            return (
-              <span key={i} style={style}>
-                {part.content}
-              </span>
-            )
-          })}
-        </div>
-      )
-    } catch (error) {
-      // Fallback: render plain text if parsing fails
-      return (
-        <div key={index} className={styles.consoleLine}>
-          {line}
-        </div>
-      )
-    }
-  }
-
   const { isInstalling, isTransferring, isNodeUnderMaintenance } = server || {}
 
   return (
@@ -238,7 +236,9 @@ function ConsoleClientInner() {
                     Waiting for console output...
                   </div>
                 ) : (
-                  consoleLines.map((line, index) => renderLine(line, index))
+                  consoleLines.map((line, index) => (
+                    <ConsoleLine key={index} line={line} index={index} />
+                  ))
                 )}
               </div>
             </div>

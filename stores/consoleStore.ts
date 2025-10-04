@@ -15,11 +15,47 @@ interface ConsoleState {
   addToHistory: (command: string) => void
   navigateHistory: (direction: 'up' | 'down') => void
   addConsoleLine: (line: string) => void
+  addConsoleLines: (lines: string[]) => void
   setLogsRequested: (requested: boolean) => void
   requestLogs: () => void
   setupEventHandlers: () => () => void
   sendCommand: () => void
   reset: () => void
+}
+
+// Batch console line updates to prevent performance issues
+let batchedLines: string[] = []
+let batchTimeout: NodeJS.Timeout | null = null
+
+function flushBatch(addConsoleLines: (lines: string[]) => void) {
+  if (batchedLines.length > 0) {
+    addConsoleLines([...batchedLines])
+    batchedLines = []
+  }
+  batchTimeout = null
+}
+
+function batchAddLine(
+  line: string,
+  addConsoleLines: (lines: string[]) => void
+) {
+  batchedLines.push(line)
+
+  // Clear existing timeout
+  if (batchTimeout) {
+    clearTimeout(batchTimeout)
+  }
+
+  // Flush immediately if batch is getting large (100+ lines)
+  if (batchedLines.length >= 100) {
+    flushBatch(addConsoleLines)
+    return
+  }
+
+  // Otherwise, flush after a short delay (16ms = ~1 frame)
+  batchTimeout = setTimeout(() => {
+    flushBatch(addConsoleLines)
+  }, 16)
 }
 
 export const useConsoleStore = create<ConsoleState>()(
@@ -77,6 +113,16 @@ export const useConsoleStore = create<ConsoleState>()(
         })
       },
 
+      addConsoleLines: (lines: string[]) => {
+        set((state) => {
+          const newLines = [...state.consoleLines, ...lines]
+          // Keep last 1000 lines to prevent memory issues
+          return {
+            consoleLines: newLines.slice(-1000),
+          }
+        })
+      },
+
       setLogsRequested: (requested: boolean) =>
         set({ logsRequested: requested }),
 
@@ -92,42 +138,63 @@ export const useConsoleStore = create<ConsoleState>()(
       },
 
       setupEventHandlers: () => {
-        // Event handlers
+        // Process console line to handle carriage returns and escape sequences
+        const processConsoleLine = (line: string): string => {
+          // Handle carriage returns - only keep what comes after the last \r
+          // This removes progress indicators like ">....\r"
+          const parts = line.split('\r')
+          line = parts[parts.length - 1]
+
+          // Remove ANSI "erase in line" sequences (\u001b[K, \u001b[0K, \u001b[1K, \u001b[2K)
+          // These are used to clear parts of the line in terminals
+          line = line.replace(/\u001b\[[0-2]?K/g, '')
+
+          // Remove trailing newlines and add ANSI reset at the end
+          return line.replace(/(?:\r\n|\r|\n)$/im, '') + '\u001b[0m'
+        }
+
+        // Event handlers (using batching for performance)
         const handleConsoleOutput = (args: any) => {
           if (Array.isArray(args)) {
             args.forEach((line: string) => {
               if (!line) return
-              // Remove trailing newlines and add ANSI reset at the end
-              const processed =
-                line.replace(/(?:\r\n|\r|\n)$/im, '') + '\u001b[0m'
-              get().addConsoleLine(processed)
+              const processed = processConsoleLine(line)
+              // Only add non-empty lines after processing
+              if (processed.trim()) {
+                batchAddLine(processed, get().addConsoleLines)
+              }
             })
           } else if (typeof args === 'string') {
-            const processed =
-              args.replace(/(?:\r\n|\r|\n)$/im, '') + '\u001b[0m'
-            get().addConsoleLine(processed)
+            const processed = processConsoleLine(args)
+            if (processed.trim()) {
+              batchAddLine(processed, get().addConsoleLines)
+            }
           }
         }
 
         const handleDaemonMessage = (args: any) => {
           if (!args || !args[0]) return
-          const processed =
-            args[0].replace(/(?:\r\n|\r|\n)$/im, '') + '\u001b[0m'
-          get().addConsoleLine(processed)
+          const processed = processConsoleLine(args[0])
+          if (processed.trim()) {
+            batchAddLine(processed, get().addConsoleLines)
+          }
         }
 
         const handleDaemonError = (args: any) => {
           if (!args || !args[0]) return
           const processed =
             '\u001b[1m\u001b[41m' +
-            args[0].replace(/(?:\r\n|\r|\n)$/im, '') +
+            processConsoleLine(args[0]).replace(/\u001b\[0m$/, '') +
             '\u001b[0m'
-          get().addConsoleLine(processed)
+          batchAddLine(processed, get().addConsoleLines)
         }
 
         const handleStatusChange = (status: any) => {
           if (!status) return
-          get().addConsoleLine('Server detected as ' + status + '...\u001b[0m')
+          batchAddLine(
+            'Server detected as ' + status + '...\u001b[0m',
+            get().addConsoleLines
+          )
         }
 
         // Register listeners
@@ -144,6 +211,13 @@ export const useConsoleStore = create<ConsoleState>()(
         // Return cleanup function
         return () => {
           console.log('[DEBUG] Cleaning up console event listeners')
+
+          // Flush any pending batched lines
+          if (batchTimeout) {
+            clearTimeout(batchTimeout)
+            flushBatch(get().addConsoleLines)
+          }
+
           removeListener(SocketEvent.CONSOLE_OUTPUT, handleConsoleOutput)
           removeListener(SocketEvent.INSTALL_OUTPUT, handleConsoleOutput)
           removeListener(SocketEvent.TRANSFER_LOGS, handleConsoleOutput)

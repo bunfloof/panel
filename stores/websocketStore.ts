@@ -67,13 +67,10 @@ interface WebSocketState {
 // Fetch websocket token
 async function fetchWebsocketToken(uuid: string) {
   console.log(`[DEBUG] Fetching token for ${uuid}`)
-  const resp = await fetch(
-    `/api/client/servers/${uuid}/websocket`,
-    {
-      credentials: 'include',
-      cache: 'no-store', // Make sure we don't get a cached token
-    }
-  )
+  const resp = await fetch(`/api/client/servers/${uuid}/websocket`, {
+    credentials: 'include',
+    cache: 'no-store', // Make sure we don't get a cached token
+  })
 
   if (!resp.ok) {
     throw new Error('Failed to fetch websocket token from panel')
@@ -128,6 +125,15 @@ export const useWebSocketStore = create<WebSocketState>()(
           currentSocket.close()
           set({ socket: null, connected: false })
         }
+
+        // Clear console logs when connecting to a new server or reconnecting
+        // This prevents old logs from persisting when switching servers
+        // and prevents duplicate logs on reconnection
+        console.log('[DEBUG] Clearing console logs for new connection')
+        // Dynamically import to avoid circular dependency
+        import('./consoleStore').then(({ useConsoleStore }) => {
+          useConsoleStore.getState().reset()
+        })
 
         try {
           console.log('[DEBUG] Fetching websocket token for:', serverInfo.uuid)

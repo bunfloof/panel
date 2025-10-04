@@ -10,26 +10,18 @@ import { useConsoleStore } from '@/stores/consoleStore'
 import { useServerStore } from '@/stores/serverStore'
 
 export default function ConsolePage() {
-  const { requestLogs, setLogsRequested } = useConsoleStore()
+  const { setLogsRequested } = useConsoleStore()
   const { isConnected, server, status } = useServerStore()
 
-  // Request logs when console page is mounted (for navigation back to console)
+  // Reset logs requested flag when console page is mounted
+  // Note: The WebSocket store automatically requests logs after authentication,
+  // so we don't need to request them again here
   useEffect(() => {
     console.log('[DEBUG] Console page mounted, connection status:', isConnected)
 
     // Reset the logsRequested flag when page mounts
     setLogsRequested(false)
-
-    // If WebSocket is already connected (e.g., navigating back to console page),
-    // we need to request logs since the terminal component was recreated
-    // Note: On initial page load, the WebSocket store will handle log requests after auth
-    if (isConnected) {
-      console.log(
-        '[DEBUG] Already connected, requesting logs for console page mount'
-      )
-      requestLogs()
-    }
-  }, [isConnected, requestLogs, setLogsRequested])
+  }, [isConnected, setLogsRequested])
 
   const { isNodeUnderMaintenance } = server || {}
 
