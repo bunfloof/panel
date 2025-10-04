@@ -5,7 +5,7 @@
 
 /* Scroll container */
 .consoleScrollContainer {
-  height: 440px;
+  height: 640px;
   overflow-y: auto;
   overflow-x: auto;
   background: #000000;
@@ -52,7 +52,7 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     'Liberation Mono', 'Courier New', monospace;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.1;
   color: #d0d0d0;
   white-space: pre-wrap;
   word-break: break-word;
@@ -69,6 +69,18 @@
   margin: 0;
 }
 
+/* Console links */
+.consoleLink {
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.consoleLink:hover {
+  opacity: 0.8;
+}
+
 /* Make text selectable on touch devices */
 @media (hover: none) and (pointer: coarse) {
   .consoleLine {
@@ -82,4 +94,109 @@
     -webkit-user-select: text !important;
     -webkit-touch-callout: default !important;
   }
+}
+
+/* Dracula Theme - ANSI Color Classes */
+/* Foreground colors */
+.ansi-black {
+  color: #282a36;
+}
+.ansi-red {
+  color: #ff5555;
+}
+.ansi-green {
+  color: #50fa7b;
+}
+.ansi-yellow {
+  color: #f1fa8c;
+}
+.ansi-blue {
+  color: #bd93f9;
+}
+.ansi-magenta {
+  color: #ff79c6;
+}
+.ansi-cyan {
+  color: #8be9fd;
+}
+.ansi-white {
+  color: #f8f8f2;
+}
+
+/* Bright foreground colors */
+.ansi-bright-black {
+  color: #6272a4;
+}
+.ansi-bright-red {
+  color: #ff6e6e;
+}
+.ansi-bright-green {
+  color: #69ff94;
+}
+.ansi-bright-yellow {
+  color: #ffffa5;
+}
+.ansi-bright-blue {
+  color: #d6acff;
+}
+.ansi-bright-magenta {
+  color: #ff92df;
+}
+.ansi-bright-cyan {
+  color: #a4ffff;
+}
+.ansi-bright-white {
+  color: #ffffff;
+}
+
+/* Background colors */
+.ansi-bg-black {
+  background-color: #282a36;
+}
+.ansi-bg-red {
+  background-color: #ff5555;
+}
+.ansi-bg-green {
+  background-color: #50fa7b;
+}
+.ansi-bg-yellow {
+  background-color: #f1fa8c;
+}
+.ansi-bg-blue {
+  background-color: #bd93f9;
+}
+.ansi-bg-magenta {
+  background-color: #ff79c6;
+}
+.ansi-bg-cyan {
+  background-color: #8be9fd;
+}
+.ansi-bg-white {
+  background-color: #f8f8f2;
+}
+
+/* Bright background colors */
+.ansi-bg-bright-black {
+  background-color: #6272a4;
+}
+.ansi-bg-bright-red {
+  background-color: #ff6e6e;
+}
+.ansi-bg-bright-green {
+  background-color: #69ff94;
+}
+.ansi-bg-bright-yellow {
+  background-color: #ffffa5;
+}
+.ansi-bg-bright-blue {
+  background-color: #d6acff;
+}
+.ansi-bg-bright-magenta {
+  background-color: #ff92df;
+}
+.ansi-bg-bright-cyan {
+  background-color: #a4ffff;
+}
+.ansi-bg-bright-white {
+  background-color: #ffffff;
 }

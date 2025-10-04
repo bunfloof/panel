@@ -11,11 +11,48 @@ import { useRouter } from 'next/navigation'
 import styles from './console.module.css'
 import Anser from 'anser'
 
+// URL regex pattern to detect URLs in console output
+const URL_REGEX = /(https?:\/\/[^\s]+)/g
+
+// Helper function to render text with clickable URLs
+const renderTextWithLinks = (
+  text: string,
+  style: React.CSSProperties,
+  key: string
+) => {
+  const parts = text.split(URL_REGEX)
+
+  return parts.map((part, i) => {
+    // Check if this part is a URL
+    if (part.match(/^https?:\/\//)) {
+      return (
+        <a
+          key={`${key}-${i}`}
+          href={part}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={styles.consoleLink}
+          style={style}
+        >
+          {part}
+        </a>
+      )
+    }
+
+    // Regular text
+    return part ? (
+      <span key={`${key}-${i}`} style={style}>
+        {part}
+      </span>
+    ) : null
+  })
+}
+
 // Memoized console line component for performance
 const ConsoleLine = memo(({ line }: { line: string; index: number }) => {
   try {
     const anserOutput = Anser.ansiToJson(line, {
-      use_classes: false,
+      use_classes: true,
       remove_empty: true,
     })
 
@@ -23,13 +60,26 @@ const ConsoleLine = memo(({ line }: { line: string; index: number }) => {
       <div className={styles.consoleLine}>
         {anserOutput.map((part, i) => {
           const style: React.CSSProperties = {}
+          const classNames: string[] = []
 
-          if (part.fg) {
-            style.color = `rgb(${part.fg})`
+          // Add color classes if present
+          if (part.fg && styles[part.fg]) {
+            classNames.push(styles[part.fg])
           }
-          if (part.bg) {
-            style.backgroundColor = `rgb(${part.bg})`
+          if (part.bg && styles[part.bg]) {
+            classNames.push(styles[part.bg])
           }
+
+          // Add decoration classes
+          if (part.decorations && part.decorations.length > 0) {
+            part.decorations.forEach((d: string) => {
+              if (styles[`ansi-${d}`]) {
+                classNames.push(styles[`ansi-${d}`])
+              }
+            })
+          }
+
+          // Apply inline styles for decorations as fallback
           if (part.decoration) {
             if (part.decoration === 'bold') {
               style.fontWeight = 'bold'
@@ -40,9 +90,12 @@ const ConsoleLine = memo(({ line }: { line: string; index: number }) => {
             }
           }
 
+          // Render text with clickable links
+          const className =
+            classNames.length > 0 ? classNames.join(' ') : undefined
           return (
-            <span key={i} style={style}>
-              {part.content}
+            <span key={`part-${i}`} className={className} style={style}>
+              {renderTextWithLinks(part.content, style, `part-${i}`)}
             </span>
           )
         })}
