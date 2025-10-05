@@ -131,6 +131,7 @@ function ConsoleClientInner() {
   // State tracking
   const [isAtBottom, setIsAtBottom] = useState(true)
   const [shouldAutoScroll, setShouldAutoScroll] = useState(true)
+  const [isInputFocused, setIsInputFocused] = useState(false)
   const shouldAutoScrollRef = useRef(true)
 
   // Update ref when state changes
@@ -291,7 +292,8 @@ function ConsoleClientInner() {
 
         {/* Console container */}
         <div
-          className={`${styles.consoleWrapper} bg-black border border-gray-700 rounded-lg overflow-hidden relative`}
+          className={`${styles.consoleWrapper} border border-gray-700 rounded-lg overflow-hidden relative`}
+          style={{ backgroundColor: '#282A36' }}
         >
           {/* Loading overlay */}
           {!isConnected && (
@@ -328,8 +330,21 @@ function ConsoleClientInner() {
               <Button
                 onClick={scrollToBottom}
                 size="sm"
-                className="absolute bottom-4 right-4 h-8 w-8 p-0 shadow-lg bg-gray-800/90 border border-gray-600 hover:bg-gray-700/90 text-gray-300 hover:text-white z-20"
+                className="absolute bottom-4 right-4 h-8 w-8 p-0 shadow-lg z-20"
                 variant="outline"
+                style={{
+                  backgroundColor: '#44475a',
+                  borderColor: '#4b5563',
+                  color: '#F8F8F2',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = '#4b5563'
+                  e.currentTarget.style.borderColor = '#6b7280'
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = '#44475a'
+                  e.currentTarget.style.borderColor = '#4b5563'
+                }}
               >
                 <ArrowDown className="h-4 w-4" />
               </Button>
@@ -337,21 +352,73 @@ function ConsoleClientInner() {
           </div>
 
           {/* Command input */}
-          <div className="bg-gray-900 border-t border-gray-700 p-2 flex items-center space-x-2">
-            <div className="flex items-center text-secondary font-mono text-sm">
-              <ChevronRightIcon className="h-4 w-4 mr-1" />
+          <div
+            className="border-t flex items-stretch"
+            style={{ backgroundColor: '#282a36', borderTopColor: '#6272A4' }}
+          >
+            <div className="flex-1 p-2 flex items-center space-x-2">
+              <div
+                className="flex items-center font-mono text-sm"
+                style={{
+                  color: isInputFocused ? '#1ef956' : '#6272a4',
+                  transition: 'color 0.2s ease-in-out',
+                }}
+              >
+                <ChevronRightIcon
+                  className={`h-4 w-4 mr-1 ${
+                    isInputFocused ? styles.chevronPulsing : ''
+                  }`}
+                />
+              </div>
+              <input
+                type="text"
+                placeholder="Type a command without the /"
+                disabled={!isConnected || isNodeUnderMaintenance}
+                value={command}
+                onChange={(e) => setCommand(e.target.value)}
+                onKeyDown={handleCommandKeyDown}
+                onFocus={() => setIsInputFocused(true)}
+                onBlur={() => setIsInputFocused(false)}
+                autoCorrect="off"
+                autoCapitalize="none"
+                className="flex-1 bg-transparent font-mono text-sm outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                style={{
+                  color: '#F8F8F2',
+                }}
+              />
+              <style jsx>{`
+                input::placeholder {
+                  color: #6272a4;
+                }
+              `}</style>
             </div>
-            <input
-              type="text"
-              placeholder="Type a command..."
-              disabled={!isConnected || isNodeUnderMaintenance}
-              value={command}
-              onChange={(e) => setCommand(e.target.value)}
-              onKeyDown={handleCommandKeyDown}
-              autoCorrect="off"
-              autoCapitalize="none"
-              className="flex-1 bg-transparent text-white font-mono text-sm outline-none placeholder-gray-500 disabled:opacity-50 disabled:cursor-not-allowed"
-            />
+            <Button
+              onClick={sendCommand}
+              disabled={
+                !isConnected || isNodeUnderMaintenance || command.length === 0
+              }
+              className="hidden sm:block font-mono text-sm px-4 rounded-none border-l"
+              style={{
+                backgroundColor: command.length > 0 ? '#44475a' : '#282a36',
+                borderColor: command.length > 0 ? '#4b5563' : '#6272A4',
+                color: command.length > 0 ? '#1ef956' : '#6272a4',
+                transition: 'all 0.2s ease-in-out',
+              }}
+              onMouseEnter={(e) => {
+                if (command.length > 0) {
+                  e.currentTarget.style.backgroundColor = '#4b5563'
+                  e.currentTarget.style.borderColor = '#6b7280'
+                }
+              }}
+              onMouseLeave={(e) => {
+                if (command.length > 0) {
+                  e.currentTarget.style.backgroundColor = '#44475a'
+                  e.currentTarget.style.borderColor = '#4b5563'
+                }
+              }}
+            >
+              Send
+            </Button>
           </div>
         </div>
       </div>
