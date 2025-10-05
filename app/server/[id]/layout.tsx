@@ -1,6 +1,7 @@
 'use client'
 
-import { Suspense } from 'react'
+import { Suspense, useEffect } from 'react'
+import { usePathname } from 'next/navigation'
 import ServerSubNavigation from '../../components/ServerSubNavigation'
 import { ConflictStateRenderer } from '@/components/ConflictStateRenderer'
 import { Spinner } from '@/components/ui/spinner'
@@ -27,6 +28,31 @@ export default function ServerLayout({ children }: ServerLayoutProps) {
   // Get all server state from our custom hook
   const { server, loading, error, inConflictState, isConsoleTab } =
     useServerStateManager()
+
+  const pathname = usePathname()
+
+  // Dynamically update page title based on current page and server name
+  useEffect(() => {
+    if (server?.name && pathname) {
+      // Extract the page name from the pathname
+      // e.g., /server/abc123/console -> Console
+      const pathParts = pathname.split('/').filter(Boolean)
+      const pageName = pathParts[pathParts.length - 1]
+
+      // Capitalize and format the page name
+      const formattedPageName = pageName
+        .split('-')
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(' ')
+
+      document.title = `${server.name} | ${formattedPageName}`
+    }
+
+    return () => {
+      // Reset to default title when leaving server pages
+      document.title = 'Pterodactyl Panel'
+    }
+  }, [server?.name, pathname])
 
   return (
     <ServerSubNavigation serverId={server?.id || ''}>
