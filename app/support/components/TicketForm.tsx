@@ -224,8 +224,8 @@ export function TicketForm() {
       </div>
 
       {/* Info Alert */}
-      <div className="mb-6 border border-blue-200 bg-blue-50 px-4 py-2.5 rounded-md whitespace-nowrap overflow-x-auto flex items-start gap-2 text-sm">
-        <div className="text-blue-800">
+      <div className="mb-6 border border-blue-500/50 bg-blue-500/10 dark:bg-blue-500/20 px-4 py-2.5 rounded-md whitespace-nowrap overflow-x-auto flex items-start gap-2 text-sm">
+        <div className="text-blue-800 dark:text-blue-300">
           <strong>Note:</strong> This will open a ticket on{' '}
           <a
             href="https://foxomy.com/billing/submitticket.php?step=2&deptid=2"
@@ -259,8 +259,8 @@ export function TicketForm() {
                   key={project.main_external_id}
                   className={`cursor-pointer border-1 rounded-lg p-4 transition-all bg-card ${
                     selectedProject === project.main_external_id
-                      ? 'border-blue-500 !bg-blue-50'
-                      : 'border-gray-200 hover:border-gray-300 bg-background'
+                      ? 'border-blue-500 bg-blue-500/10 dark:bg-blue-500/20'
+                      : 'border-border hover:border-muted-foreground bg-background'
                   }`}
                   onClick={() => {
                     setSelectedProject(project.main_external_id)
@@ -273,21 +273,21 @@ export function TicketForm() {
                       {selectedProject === project.main_external_id ? (
                         <CheckCircle className="h-5 w-5 text-blue-500" />
                       ) : (
-                        <Circle className="h-5 w-5 text-gray-400" />
+                        <Circle className="h-5 w-5 text-muted-foreground" />
                       )}
                     </div>
                     <div
                       className={`p-2 rounded-full ${
                         selectedProject === project.main_external_id
-                          ? 'bg-blue-100'
-                          : 'bg-gray-100'
+                          ? 'bg-blue-500/20'
+                          : 'bg-muted'
                       }`}
                     >
                       <Server
                         className={`h-5 w-5 ${
                           selectedProject === project.main_external_id
-                            ? 'text-blue-600'
-                            : 'text-gray-600'
+                            ? 'text-blue-600 dark:text-blue-400'
+                            : 'text-muted-foreground'
                         }`}
                       />
                     </div>
@@ -317,8 +317,8 @@ export function TicketForm() {
                     key={server.attributes.external_id}
                     className={`cursor-pointer border-1 rounded-lg p-4 transition-all bg-card ${
                       selectedServer === server.attributes.external_id
-                        ? 'border-green-500 !bg-green-50'
-                        : 'border-gray-200 hover:border-gray-300 bg-background'
+                        ? 'border-green-500 bg-green-500/10 dark:bg-green-500/20'
+                        : 'border-border hover:border-muted-foreground bg-background'
                     }`}
                     onClick={() =>
                       setSelectedServer(server.attributes.external_id)
@@ -329,21 +329,21 @@ export function TicketForm() {
                         {selectedServer === server.attributes.external_id ? (
                           <CheckCircle className="h-5 w-5 text-green-500" />
                         ) : (
-                          <Circle className="h-5 w-5 text-gray-400" />
+                          <Circle className="h-5 w-5 text-muted-foreground" />
                         )}
                       </div>
                       <div
                         className={`p-2 rounded-full ${
                           selectedServer === server.attributes.external_id
-                            ? 'bg-green-100'
-                            : 'bg-gray-100'
+                            ? 'bg-green-500/20'
+                            : 'bg-muted'
                         }`}
                       >
                         <Server
                           className={`h-5 w-5 ${
                             selectedServer === server.attributes.external_id
-                              ? 'text-green-600'
-                              : 'text-gray-600'
+                              ? 'text-green-600 dark:text-green-400'
+                              : 'text-muted-foreground'
                           }`}
                         />
                       </div>

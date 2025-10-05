@@ -151,17 +151,15 @@ export default function FileEditPage() {
         </div>
 
         {filePath && filePath.endsWith('.pteroignore') && (
-          <div className="mb-4 p-4 border-l-4 border-blue-500 bg-blue-50 rounded">
-            <p className="text-sm text-gray-700">
+          <div className="mb-4 p-4 border-l-4 border-blue-500 bg-blue-500/10 dark:bg-blue-500/20 rounded">
+            <p className="text-sm text-foreground">
               You’re editing a{' '}
-              <code className="bg-gray-100 px-1 py-0.5 rounded">
-                .pteroignore
-              </code>{' '}
+              <code className="bg-muted px-1 py-0.5 rounded">.pteroignore</code>{' '}
               file. Any files or directories listed in here will be excluded
               from backups. Wildcards are supported by using an asterisk (
-              <code className="bg-gray-100 px-1 py-0.5 rounded">*</code>). You
-              can negate a prior rule by prepending an exclamation point (
-              <code className="bg-gray-100 px-1 py-0.5 rounded">!</code>).
+              <code className="bg-muted px-1 py-0.5 rounded">*</code>). You can
+              negate a prior rule by prepending an exclamation point (
+              <code className="bg-muted px-1 py-0.5 rounded">!</code>).
             </p>
           </div>
         )}
@@ -176,7 +174,7 @@ export default function FileEditPage() {
         {/* Editor */}
         <div className="relative border rounded-md h-[60vh]">
           {(loading || isSaving) && (
-            <div className="absolute inset-0 bg-white/80 flex items-center justify-center z-10">
+            <div className="absolute inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-10">
               <Spinner size="lg" />
             </div>
           )}
@@ -196,7 +194,7 @@ export default function FileEditPage() {
         <div className="flex justify-end space-x-3 mt-4">
           <div className="flex-1 sm:flex-initial">
             <Select value={mode} onValueChange={setMode}>
-              <SelectTrigger className="bg-gray-100 w-full sm:w-[180px]">
+              <SelectTrigger className="bg-muted w-full sm:w-[180px]">
                 <SelectValue placeholder="Select mode" />
               </SelectTrigger>
               <SelectContent>

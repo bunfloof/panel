@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { useParams, usePathname } from 'next/navigation'
 import { useServerStore } from '@/stores/serverStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
+import { useConsoleStore } from '@/stores/consoleStore'
 import getServer from '@/api/server/getServer'
 
 /**
@@ -39,6 +40,19 @@ export function useServerStateManager() {
   // References for timers and state tracking
   const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const previousConflictStateRef = useRef(inConflictState)
+
+  // Set up console event handlers globally (not just when console component mounts)
+  // This ensures we receive logs even when navigating between pages
+  useEffect(() => {
+    const { setupEventHandlers } = useConsoleStore.getState()
+    console.log('[DEBUG] Setting up global console event handlers')
+    const cleanup = setupEventHandlers()
+
+    return () => {
+      console.log('[DEBUG] Cleaning up global console event handlers')
+      cleanup()
+    }
+  }, []) // Empty dependency array - only set up once per server session
 
   // Initialize server data and establish WebSocket connection
   useEffect(() => {

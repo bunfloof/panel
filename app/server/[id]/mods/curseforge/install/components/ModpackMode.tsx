@@ -21,8 +21,8 @@ export function ModpackMode({
         <div
           className={`cursor-pointer border-2 rounded-lg p-4 transition-all ${
             mode === 'install'
-              ? 'border-blue-500 bg-blue-50'
-              : 'border-gray-200 hover:border-gray-300 bg-background'
+              ? 'border-blue-500 bg-blue-500/10 dark:bg-blue-500/20'
+              : 'border-border hover:border-muted-foreground bg-background'
           } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
           onClick={() => !disabled && onModeChange('install')}
         >
@@ -31,17 +31,19 @@ export function ModpackMode({
               {mode === 'install' ? (
                 <CheckCircle className="h-5 w-5 text-blue-500" />
               ) : (
-                <Circle className="h-5 w-5 text-gray-400" />
+                <Circle className="h-5 w-5 text-muted-foreground" />
               )}
             </div>
             <div
               className={`p-2 rounded-full ${
-                mode === 'install' ? 'bg-blue-100' : 'bg-gray-100'
+                mode === 'install' ? 'bg-blue-500/20' : 'bg-muted'
               }`}
             >
               <Download
                 className={`h-5 w-5 ${
-                  mode === 'install' ? 'text-blue-600' : 'text-gray-600'
+                  mode === 'install'
+                    ? 'text-blue-600 dark:text-blue-400'
+                    : 'text-muted-foreground'
                 }`}
               />
             </div>
@@ -60,8 +62,8 @@ export function ModpackMode({
         <div
           className={`cursor-pointer border-2 rounded-lg p-4 transition-all ${
             mode === 'update'
-              ? 'border-green-500 bg-green-50'
-              : 'border-gray-200 hover:border-gray-300 bg-background'
+              ? 'border-green-500 bg-green-500/10 dark:bg-green-500/20'
+              : 'border-border hover:border-muted-foreground bg-background'
           } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
           onClick={() => !disabled && onModeChange('update')}
         >
@@ -70,17 +72,19 @@ export function ModpackMode({
               {mode === 'update' ? (
                 <CheckCircle className="h-5 w-5 text-green-500" />
               ) : (
-                <Circle className="h-5 w-5 text-gray-400" />
+                <Circle className="h-5 w-5 text-muted-foreground" />
               )}
             </div>
             <div
               className={`p-2 rounded-full ${
-                mode === 'update' ? 'bg-green-100' : 'bg-gray-100'
+                mode === 'update' ? 'bg-green-500/20' : 'bg-muted'
               }`}
             >
               <RefreshCw
                 className={`h-5 w-5 ${
-                  mode === 'update' ? 'text-green-600' : 'text-gray-600'
+                  mode === 'update'
+                    ? 'text-green-600 dark:text-green-400'
+                    : 'text-muted-foreground'
                 }`}
               />
             </div>

@@ -198,32 +198,34 @@ export default function ServerInfoSection() {
   const statusDetails = getStatusDetails()
 
   return (
-    <div className="p-4 border-b border-gray-200 bg-white">
+    <div className="p-4 border-b border-sidebar-border bg-sidebar">
       {/* Server Name and Status */}
       <div className="flex items-center gap-2 mb-3">
         <div className={`w-2 h-2 rounded-full ${statusDetails.dotColor}`} />
         <div className="flex-1 min-w-0">
-          <h3 className="font-medium text-gray-900 truncate">{server.name}</h3>
-          <p className="text-xs text-gray-500">{getServerIP()}</p>
+          <h3 className="font-medium text-sidebar-foreground truncate">
+            {server.name}
+          </h3>
+          <p className="text-xs text-muted-foreground">{getServerIP()}</p>
         </div>
       </div>
 
       {/* Compact Stats with Inline Icons */}
       <div className="grid grid-cols-2 gap-2 mb-3 text-xs">
         <div className="flex items-center gap-1">
-          <Cpu className="w-3 h-3 text-gray-500" />
+          <Cpu className="w-3 h-3 text-muted-foreground" />
           <span className="font-medium">{stats.cpu.toFixed(1)}%</span>
         </div>
         <div className="flex items-center gap-1">
-          <MemoryStick className="w-3 h-3 text-gray-500" />
+          <MemoryStick className="w-3 h-3 text-muted-foreground" />
           <span className="font-medium">{stats.memory} MB</span>
         </div>
         <div className="flex items-center gap-1">
-          <HardDrive className="w-3 h-3 text-gray-500" />
+          <HardDrive className="w-3 h-3 text-muted-foreground" />
           <span className="font-medium">{formatBytes(stats.diskBytes)}</span>
         </div>
         <div className="flex items-center gap-1">
-          <Users className="w-3 h-3 text-gray-500" />
+          <Users className="w-3 h-3 text-muted-foreground" />
           <span className="font-medium">0</span>
         </div>
       </div>

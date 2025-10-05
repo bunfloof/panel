@@ -298,7 +298,7 @@ export function MiniFileManager({
                       disabled ? 'opacity-50 cursor-not-allowed' : ''
                     } ${
                       isWorldFolder
-                        ? 'bg-orange-50 border-l-4 border-orange-200'
+                        ? 'bg-orange-500/10 dark:bg-orange-500/20 border-l-4 border-orange-500/50'
                         : ''
                     }`}
                     onClick={() => toggleFile(file.name)}
@@ -309,7 +309,7 @@ export function MiniFileManager({
                           <Check className="h-3 w-3 text-white" />
                         </div>
                       ) : (
-                        <Square className="h-4 w-4 text-gray-400" />
+                        <Square className="h-4 w-4 text-muted-foreground" />
                       )}
                     </div>
 
@@ -331,7 +331,7 @@ export function MiniFileManager({
                       <div className="font-medium truncate flex items-center gap-2">
                         {file.name}
                         {isWorldFolder && (
-                          <span className="text-xs bg-orange-100 text-orange-700 px-2 py-0.5 rounded">
+                          <span className="text-xs bg-orange-500/20 text-orange-700 dark:text-orange-400 px-2 py-0.5 rounded">
                             World
                           </span>
                         )}
@@ -350,27 +350,27 @@ export function MiniFileManager({
 
       {/* World Deletion Confirmation */}
       {hasSelectedWorldFolders && (
-        <Alert className="border-orange-200 bg-orange-50">
-          <AlertTriangle className="h-4 w-4 text-orange-600" />
+        <Alert className="border-orange-500/50 bg-orange-500/10 dark:bg-orange-500/20">
+          <AlertTriangle className="h-4 w-4 text-orange-600 dark:text-orange-400" />
           <AlertDescription className="space-y-3">
             <div>
-              <p className="font-medium text-orange-800 mb-1">
+              <p className="font-medium text-orange-800 dark:text-orange-300 mb-1">
                 World folder deletion detected
               </p>
-              <p className="text-orange-700 text-sm">
+              <p className="text-orange-700 dark:text-orange-400 text-sm">
                 You have selected {selectedWorldFolders.length} world folder(s)
                 for deletion:{' '}
                 <span className="font-medium">
                   {selectedWorldFolders.join(', ')}
                 </span>
               </p>
-              <p className="text-orange-700 text-sm mt-1">
+              <p className="text-orange-700 dark:text-orange-400 text-sm mt-1">
                 This will permanently delete all world data including player
                 progress, builds, and inventories.
               </p>
             </div>
             <div>
-              <label className="block text-sm font-medium text-orange-800 mb-1">
+              <label className="block text-sm font-medium text-orange-800 dark:text-orange-300 mb-1">
                 Type “I agree” to confirm world deletion:
               </label>
               <Input
@@ -378,15 +378,15 @@ export function MiniFileManager({
                 value={currentWorldConfirmation}
                 onChange={(e) => handleWorldConfirmationChange(e.target.value)}
                 placeholder="I agree"
-                className={`border-orange-200 ${
+                className={`border-orange-500/50 bg-background ${
                   !isWorldConfirmationValid && currentWorldConfirmation
-                    ? 'border-red-300 bg-red-50'
+                    ? 'border-red-500 bg-red-500/10'
                     : ''
                 }`}
                 disabled={disabled}
               />
               {currentWorldConfirmation && !isWorldConfirmationValid && (
-                <p className="text-red-600 text-xs mt-1">
+                <p className="text-red-600 dark:text-red-400 text-xs mt-1">
                   Please type exactly “I agree” to confirm
                 </p>
               )}

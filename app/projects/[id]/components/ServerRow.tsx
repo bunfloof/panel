@@ -340,12 +340,12 @@ export default function ServerRow({
 
       {/* Edit overlay - appears when in edit mode */}
       {editMode && (
-        <div className="absolute inset-0 rounded-lg bg-primary/50 flex items-center justify-center z-30">
+        <div className="absolute inset-0 rounded-lg bg-white/80 dark:bg-white/10 flex items-center justify-center z-30">
           <div className="flex items-center gap-4">
             <Button
               variant="outline"
               onClick={handleEditClick}
-              className="flex items-center gap-2"
+              className="flex items-center gap-2 bg-background shadow-lg"
             >
               <Edit className="h-4 w-4" />
               <span className="font-medium">Edit Server</span>
@@ -354,7 +354,7 @@ export default function ServerRow({
               <Button
                 variant="destructive"
                 onClick={handleDeleteClick}
-                className="flex items-center gap-2"
+                className="flex items-center gap-2 shadow-lg"
               >
                 <Trash2 className="h-4 w-4" />
                 <span className="font-medium">Delete Server</span>

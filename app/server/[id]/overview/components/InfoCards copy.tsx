@@ -103,10 +103,7 @@ export default function InfoCards() {
       <div className="bg-white dark:bg-card rounded-lg border p-4">
         <div className="space-y-3 text-sm text-muted-foreground">
           <p>
-            This panel is currently in beta. Please report any bugs you
-            encounter to help us improve the experience. Dark theme is the least
-            priority right now, but you can use a dark mode browser extension if
-            it hurts your eyes.
+            Dark theme is now a available in account settings.
           </p>
         </div>
       </div>

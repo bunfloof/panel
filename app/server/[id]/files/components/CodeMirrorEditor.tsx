@@ -1,3 +1,5 @@
+'use client'
+
 import React, { useEffect, useRef, useState } from 'react'
 import { EditorState } from '@codemirror/state'
 import { EditorView, keymap, lineNumbers } from '@codemirror/view'
@@ -20,6 +22,7 @@ import { cpp } from '@codemirror/lang-cpp'
 import { xml } from '@codemirror/lang-xml'
 import { rust } from '@codemirror/lang-rust'
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
+import { useTheme } from 'next-themes'
 import modes from './modes'
 
 export interface Props {
@@ -33,7 +36,7 @@ export interface Props {
 }
 
 // Create a custom light theme with better contrast
-const customTheme = EditorView.theme({
+const lightTheme = EditorView.theme({
   '&': {
     height: '100%',
     backgroundColor: '#ffffff',
@@ -63,8 +66,48 @@ const customTheme = EditorView.theme({
   },
 })
 
-// Create custom syntax highlighting
-const customHighlightStyle = HighlightStyle.define([
+// Create a custom dark theme
+const darkTheme = EditorView.theme(
+  {
+    '&': {
+      height: '100%',
+      backgroundColor: '#1e1e1e',
+    },
+    '.cm-content': {
+      color: '#d4d4d4',
+    },
+    '.cm-cursor': {
+      borderLeftColor: '#fff',
+    },
+    '.cm-activeLine': {
+      backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    },
+    '.cm-gutters': {
+      backgroundColor: '#252526',
+      color: '#858585',
+      border: 'none',
+    },
+    '.cm-activeLineGutter': {
+      backgroundColor: '#2d2d2d',
+    },
+    '.cm-scroller': {
+      overflow: 'auto',
+    },
+    '.cm-selectionMatch': {
+      backgroundColor: 'rgba(100, 150, 255, 0.2)',
+    },
+    '.cm-selectionBackground': {
+      backgroundColor: 'rgba(100, 150, 255, 0.3)',
+    },
+    '&.cm-focused .cm-selectionBackground': {
+      backgroundColor: 'rgba(100, 150, 255, 0.3)',
+    },
+  },
+  { dark: true }
+)
+
+// Create custom light syntax highlighting
+const lightHighlightStyle = HighlightStyle.define([
   { tag: tags.keyword, color: '#5a00cc' },
   { tag: tags.comment, color: '#6a737d', fontStyle: 'italic' },
   { tag: tags.string, color: '#0a7a34' },
@@ -77,6 +120,22 @@ const customHighlightStyle = HighlightStyle.define([
   { tag: tags.className, color: '#6f42c1' },
   { tag: tags.heading, color: '#24292e', fontWeight: 'bold' },
   { tag: tags.link, color: '#0366d6' },
+])
+
+// Create custom dark syntax highlighting
+const darkHighlightStyle = HighlightStyle.define([
+  { tag: tags.keyword, color: '#c586c0' },
+  { tag: tags.comment, color: '#6a9955', fontStyle: 'italic' },
+  { tag: tags.string, color: '#ce9178' },
+  { tag: tags.function(tags.variableName), color: '#dcdcaa' },
+  { tag: tags.definition(tags.propertyName), color: '#9cdcfe' },
+  { tag: tags.number, color: '#b5cea8' },
+  { tag: tags.operator, color: '#d4d4d4' },
+  { tag: tags.null, color: '#569cd6' },
+  { tag: tags.bool, color: '#569cd6' },
+  { tag: tags.className, color: '#4ec9b0' },
+  { tag: tags.heading, color: '#569cd6', fontWeight: 'bold' },
+  { tag: tags.link, color: '#3794ff' },
 ])
 
 /**
@@ -164,6 +223,8 @@ export default function CodeMirrorEditor({
 }: Props) {
   const editorRef = useRef<HTMLDivElement>(null)
   const [editor, setEditor] = useState<EditorView>()
+  const { theme, resolvedTheme } = useTheme()
+  const isDark = resolvedTheme === 'dark' || theme === 'dark'
 
   // Detect file type from filename when component mounts or filename changes
   useEffect(() => {
@@ -187,11 +248,11 @@ export default function CodeMirrorEditor({
     const staticExtensions = [
       lineNumbers(),
       history(),
-      syntaxHighlighting(customHighlightStyle),
+      syntaxHighlighting(isDark ? darkHighlightStyle : lightHighlightStyle),
       bracketMatching(),
       closeBrackets(),
       keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap]),
-      customTheme,
+      isDark ? darkTheme : lightTheme,
       EditorView.lineWrapping,
     ]
 
@@ -208,7 +269,7 @@ export default function CodeMirrorEditor({
     return () => {
       view.destroy()
     }
-  }, []) // Only run once on mount
+  }, [isDark]) // Re-initialize when theme changes
 
   // Update editor content when initialContent changes (for file loading)
   useEffect(() => {
@@ -237,7 +298,7 @@ export default function CodeMirrorEditor({
     const extensions = [
       lineNumbers(),
       history(),
-      syntaxHighlighting(customHighlightStyle),
+      syntaxHighlighting(isDark ? darkHighlightStyle : lightHighlightStyle),
       bracketMatching(),
       closeBrackets(),
       keymap.of([
@@ -252,7 +313,7 @@ export default function CodeMirrorEditor({
           },
         },
       ]),
-      customTheme,
+      isDark ? darkTheme : lightTheme,
       getLanguageExtension(mode),
       EditorView.lineWrapping,
     ]
@@ -264,7 +325,7 @@ export default function CodeMirrorEditor({
     })
 
     editor.setState(newState)
-  }, [editor, mode, onContentSaved])
+  }, [editor, mode, onContentSaved, isDark])
 
   // Setup content fetching
   useEffect(() => {
@@ -281,12 +342,10 @@ export default function CodeMirrorEditor({
   // Simple container with just one div to hold the editor
   return (
     <div
+      className="border border-border rounded-md overflow-hidden"
       style={{
         height: '60vh',
         minHeight: '300px',
-        border: '1px solid #d1d5db',
-        borderRadius: '0.375rem',
-        overflow: 'hidden',
         ...style,
       }}
     >

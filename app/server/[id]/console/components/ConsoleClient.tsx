@@ -117,7 +117,6 @@ function ConsoleClientInner() {
     setCommand,
     navigateHistory,
     sendCommand: originalSendCommand,
-    setupEventHandlers,
     consoleLines,
   } = useConsoleStore()
 
@@ -215,12 +214,6 @@ function ConsoleClientInner() {
     setShouldAutoScroll(true)
     setTimeout(() => scrollToBottom(), 50)
   }, [originalSendCommand, scrollToBottom])
-
-  // Setup event handlers
-  useEffect(() => {
-    const cleanup = setupEventHandlers()
-    return cleanup
-  }, [setupEventHandlers])
 
   // Auto-refresh logic
   useEffect(() => {

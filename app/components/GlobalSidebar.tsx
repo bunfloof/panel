@@ -118,19 +118,19 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
 
   // Sidebar content component
   const sidebarContent = (
-    <div className="w-64 h-full bg-gray-50 text-sm border-r border-gray-200 flex flex-col">
+    <div className="w-64 h-full bg-sidebar text-sm border-r border-sidebar-border flex flex-col">
       {/* Scrollable content area that includes header, server info, and navigation */}
       <div className="flex-1 overflow-y-auto">
         {/* Sidebar header with close button */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 max-h-[3.5rem]">
-          <h2 className="font-semibold text-gray-900">
+        <div className="flex items-center justify-between p-4 border-b border-sidebar-border max-h-[3.5rem]">
+          <h2 className="font-semibold text-sidebar-foreground">
             <Link href="/" className="text-xl font-bold">
               Pterodactyl
             </Link>
           </h2>
           <button
             onClick={close}
-            className="p-1 text-gray-600 hover:text-gray-900 focus:outline-none rounded-md hover:bg-gray-100"
+            className="p-1 text-muted-foreground hover:text-sidebar-foreground focus:outline-none rounded-md hover:bg-sidebar-accent"
           >
             <X className="w-4 h-4" />
           </button>
@@ -149,8 +149,8 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
               rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
               className={`py-2 px-4 rounded-md transition-colors duration-150 ${
                 isActive(item)
-                  ? 'bg-gray-200 text-gray-900 font-medium'
-                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                  ? 'bg-sidebar-accent text-sidebar-accent-foreground font-medium'
+                  : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
               }`}
               onClick={handleSidebarItemClick}
             >
@@ -162,12 +162,12 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
 
       {/* User Profile Section at Bottom - always visible */}
       {user && (
-        <div className="p-1 border-t border-gray-200 bg-white flex-shrink-0">
+        <div className="p-1 border-t border-sidebar-border bg-sidebar flex-shrink-0">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
-                className="w-full h-auto p-3 justify-start hover:bg-gray-100"
+                className="w-full h-auto p-3 justify-start hover:bg-sidebar-accent"
               >
                 <Avatar className="h-8 w-8 rounded-lg">
                   <AvatarFallback className="bg-card text-primary rounded-lg">
@@ -180,7 +180,7 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
                     {user.email}
                   </span>
                 </div>
-                <ChevronsUpDown className="ml-auto h-4 w-4 text-gray-400" />
+                <ChevronsUpDown className="ml-auto h-4 w-4 text-muted-foreground" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent

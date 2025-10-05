@@ -613,8 +613,8 @@ export default function EditServerPage() {
               </div>
             </div>
             {availableMemoryForChanges > 0 && availableDiskForChanges > 0 && (
-              <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg">
-                <p className="text-sm text-green-800">
+              <div className="mt-4 p-3 bg-green-500/10 dark:bg-green-500/20 border border-green-500/50 rounded-lg">
+                <p className="text-sm text-green-800 dark:text-green-300">
                   <strong>Available for current server:</strong> Up to{' '}
                   {availableMemoryForChanges} MB of memory and{' '}
                   {availableDiskForChanges} MB of storage.
@@ -926,24 +926,24 @@ export default function EditServerPage() {
 
           {/* Reinstall Option */}
           <div className="space-y-4">
-            <div className="p-4 border border-amber-200 bg-amber-50 rounded-lg">
+            <div className="p-4 border border-amber-500/50 bg-amber-500/10 dark:bg-amber-500/20 rounded-lg">
               <div className="flex items-start space-x-3">
                 <input
                   type="checkbox"
                   id="reinstall"
                   checked={reinstall}
                   onChange={(e) => setReinstall(e.target.checked)}
-                  className="mt-1 h-4 w-4 text-amber-600 focus:ring-amber-500 border-gray-300 rounded"
+                  className="mt-1 h-4 w-4 text-amber-600 focus:ring-amber-500 border-border rounded"
                   disabled={updating}
                 />
                 <div className="flex-1">
                   <Label
                     htmlFor="reinstall"
-                    className="text-amber-800 font-medium cursor-pointer"
+                    className="text-amber-800 dark:text-amber-300 font-medium cursor-pointer"
                   >
                     Re-run installation script
                   </Label>
-                  <p className="text-sm text-amber-700 mt-1">
+                  <p className="text-sm text-amber-700 dark:text-amber-400 mt-1">
                     Check this option to run the installation script based on
                     the environmental variables you’ve just set. Your server
                     will stop, and then, run the installation script. If you

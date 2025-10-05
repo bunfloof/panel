@@ -88,7 +88,7 @@ export default function MainNavigation() {
   const isLoading = isFirstLoad || userLoading
 
   return (
-    <nav className=" p-4 border-b border-gray-200 max-h-[3.5rem]">
+    <nav className="bg-background p-4 border-b border-border max-h-[3.5rem]">
       <div className="mx-auto flex justify-between items-center">
         <Link href="/" className="text-xl font-bold">
           {title}
@@ -164,7 +164,7 @@ export default function MainNavigation() {
 
           {isLoading && (
             <div className="h-8 w-8 flex items-center justify-center">
-              <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
             </div>
           )}
         </div>

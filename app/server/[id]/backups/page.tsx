@@ -121,9 +121,9 @@ export default function BackupsPage() {
         <h1 className="text-3xl font-bold mb-4">Backups</h1>
 
         {/* Deprecation Alert */}
-        <Alert className="mb-6 border-amber-200 bg-amber-50 text-amber-800">
-          <AlertTriangle className="h-4 w-4" />
-          <AlertDescription>
+        <Alert className="mb-6 border-amber-500/50 bg-amber-500/10 dark:bg-amber-500/20">
+          <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+          <AlertDescription className="text-amber-800 dark:text-amber-300">
             <strong>Deprecation Notice:</strong> Traditional backups are now
             deprecated. Please use BorgBackups instead. Everyone gets 50 free
             BorgBackup slots regardless of plan! (That’s a lot of backups!)

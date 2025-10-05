@@ -332,15 +332,11 @@ export default function ProjectPage() {
           </div>
           <div className="flex items-center gap-2">
             <Button
-              variant="outline"
+              variant={editMode ? 'default' : 'outline'}
               size="sm"
               onClick={() => setEditMode(!editMode)}
               disabled={servers.length === 0}
-              className={`flex items-center gap-1 ${
-                editMode
-                  ? 'bg-primary text-primary-foreground hover:bg-primary-foreground/90'
-                  : ''
-              }`}
+              className="flex items-center gap-1"
             >
               <Edit className="h-4 w-4" />
               <span className="hidden sm:inline">

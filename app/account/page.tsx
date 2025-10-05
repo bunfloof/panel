@@ -5,6 +5,7 @@ import { useUserStore } from '@/stores/userStore'
 import AccountDetailsBox from './components/AccountDetailsBox'
 import ConfigureTwoFactorBox from './components/ConfigureTwoFactorBox'
 import UpdatePasswordBox from './components/UpdatePasswordBox'
+import ThemeSettingsBox from './components/ThemeSettingsBox'
 import { Loader2 } from 'lucide-react'
 
 export default function AccountPage() {
@@ -26,12 +27,11 @@ export default function AccountPage() {
 
   return (
     <div className="container mx-auto">
-      
-
       <div className="space-y-8">
         <AccountDetailsBox />
         <UpdatePasswordBox />
         <ConfigureTwoFactorBox />
+        <ThemeSettingsBox />
       </div>
     </div>
   )

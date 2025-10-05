@@ -134,14 +134,14 @@ export default function SubNavigation({
     <div className="flex flex-col w-full">
       {/* Top navigation bar - hidden when desktop sidebar is open */}
       {!shouldHideSubNav && (
-        <div className="sticky top-0 w-full bg-white border-b border-gray-200 z-10 text-sm">
+        <div className="sticky top-0 w-full bg-background border-b border-border z-10 text-sm">
           <div
             ref={navRef}
             className="flex items-center px-2 overflow-y-hidden relative overflow-x-auto custom-scrollbar"
           >
             <button
               onClick={toggleSidebar}
-              className="mr-2 p-2 text-gray-600 hover:text-gray-900 focus:outline-none flex-shrink-0 cursor-pointer"
+              className="mr-2 p-2 text-muted-foreground hover:text-foreground focus:outline-none flex-shrink-0 cursor-pointer"
             >
               {sidebarOpen ? (
                 <X className="w-5 h-5" />
@@ -160,20 +160,20 @@ export default function SubNavigation({
                   className={`relative flex-shrink-0 inline-flex items-center py-3 px-3 no-underline whitespace-nowrap group ${
                     item.exact
                       ? pathname?.endsWith(item.path)
-                        ? 'text-gray-900 pointer-events-none'
-                        : 'text-gray-600'
+                        ? 'text-foreground pointer-events-none'
+                        : 'text-muted-foreground'
                       : isActive(item.path)
-                      ? 'text-gray-900 pointer-events-none'
-                      : 'text-gray-600'
+                      ? 'text-foreground pointer-events-none'
+                      : 'text-muted-foreground'
                   }`}
                   onMouseEnter={() => setHoveredTabIndex(index)}
                   onMouseLeave={() => setHoveredTabIndex(null)}
                 >
-                  <span className="relative z-10 w-full transition-colors duration-150 group-hover:text-gray-900">
+                  <span className="relative z-10 w-full transition-colors duration-150 group-hover:text-foreground">
                     {item.name}
                   </span>
                   <motion.span
-                    className="absolute inset-0 my-1 bg-gray-200 rounded-md"
+                    className="absolute inset-0 my-1 bg-accent rounded-md"
                     initial={{ opacity: 0 }}
                     animate={{
                       opacity: hoveredTabIndex === index ? 0.5 : 0,

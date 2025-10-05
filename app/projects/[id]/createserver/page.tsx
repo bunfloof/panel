@@ -495,8 +495,8 @@ export default function CreateServerPage() {
           )}
 
           {availableMemory > 0 && availableDisk > 0 && (
-            <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg">
-              <p className="text-sm text-green-800">
+            <div className="mt-4 p-3 bg-green-500/10 dark:bg-green-500/20 border border-green-500/50 rounded-lg">
+              <p className="text-sm text-green-800 dark:text-green-300">
                 <strong>Available for new server:</strong> Up to{' '}
                 {availableMemory} MB of memory and {availableDisk} MB of
                 storage.
