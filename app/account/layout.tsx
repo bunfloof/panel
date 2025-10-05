@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { Menu } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
+import { Badge } from '@/components/ui/badge'
 import {
   Drawer,
   DrawerContent,
@@ -15,9 +16,10 @@ import {
 } from '@/components/ui/drawer'
 
 const menuItems = [
-  { name: 'Account', path: '/account' },
-  { name: 'API Credentials', path: '/account/api' },
-  { name: 'Activity', path: '/account/activity' }
+  { name: 'Account', path: '/account', badge: null },
+  { name: 'Preferences', path: '/account/preferences', badge: 'New themes' },
+  { name: 'API Credentials', path: '/account/api', badge: null },
+  { name: 'Activity', path: '/account/activity', badge: null },
 ]
 
 export default function AccountLayout({
@@ -53,13 +55,21 @@ export default function AccountLayout({
                       <DrawerClose asChild key={item.path}>
                         <Link
                           href={item.path}
-                          className={`px-4 py-2.5 rounded-md text-sm ${
+                          className={`px-4 py-2.5 rounded-md text-sm flex items-center justify-between ${
                             pathname === item.path
                               ? 'font-semibold'
                               : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
                           }`}
                         >
-                          {item.name}
+                          <span>{item.name}</span>
+                          {item.badge && (
+                            <Badge
+                              variant="secondary"
+                              className="ml-2 !bg-green-500 !text-white !border-transparent"
+                            >
+                              {item.badge}
+                            </Badge>
+                          )}
                         </Link>
                       </DrawerClose>
                     ))}
@@ -84,13 +94,21 @@ export default function AccountLayout({
                 <Link
                   key={item.path}
                   href={item.path}
-                  className={`px-4 py-2 rounded-md ${
+                  className={`px-4 py-2 rounded-md flex items-center justify-between ${
                     pathname === item.path
                       ? 'bg-secondary font-semibold'
                       : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
                   }`}
                 >
-                  {item.name}
+                  <span>{item.name}</span>
+                  {item.badge && (
+                    <Badge
+                      variant="secondary"
+                      className="ml-2 !bg-green-500 !text-white !border-transparent"
+                    >
+                      {item.badge}
+                    </Badge>
+                  )}
                 </Link>
               ))}
             </div>

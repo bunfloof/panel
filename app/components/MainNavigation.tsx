@@ -1,9 +1,11 @@
 'use client'
 
 import Link from 'next/link'
+import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { useTheme } from 'next-themes'
 import { useServerStore } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
 import { Button } from '@/components/ui/button'
@@ -20,6 +22,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 export default function MainNavigation() {
   const pathname = usePathname()
   const router = useRouter()
+  const { theme } = useTheme()
   const { server } = useServerStore()
   const {
     data: user,
@@ -90,8 +93,19 @@ export default function MainNavigation() {
   return (
     <nav className="bg-background p-4 border-b border-border max-h-[3.5rem]">
       <div className="mx-auto flex justify-between items-center">
-        <Link href="/" className="text-xl font-bold">
-          {title}
+        <Link href="/" className="flex items-center">
+          {theme === 'springracks' && title === 'Pterodactyl' ? (
+            <Image
+              src="/app/images/springrackslogo1.png"
+              alt="Springracks"
+              width={140}
+              height={32}
+              className="h-8 w-auto"
+              priority
+            />
+          ) : (
+            <span className="text-xl font-bold">{title}</span>
+          )}
         </Link>
 
         {/* Navigation menu */}

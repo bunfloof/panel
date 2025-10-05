@@ -224,7 +224,8 @@ export default function CodeMirrorEditor({
   const editorRef = useRef<HTMLDivElement>(null)
   const [editor, setEditor] = useState<EditorView>()
   const { theme, resolvedTheme } = useTheme()
-  const isDark = resolvedTheme === 'dark' || theme === 'dark'
+  const isDark =
+    resolvedTheme === 'dark' || theme === 'dark' || theme === 'springracks'
 
   // Detect file type from filename when component mounts or filename changes
   useEffect(() => {

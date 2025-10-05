@@ -13,6 +13,7 @@ export function ThemeProvider({
       defaultTheme="system"
       enableSystem
       disableTransitionOnChange
+      themes={['light', 'dark', 'springracks', 'system']}
       {...props}
     >
       {children}

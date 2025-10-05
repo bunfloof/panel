@@ -1,7 +1,8 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.dark *, .springracks *));
+@custom-variant springracks (&:is(.springracks *));
 
 @theme inline {
   --color-background: var(--background);
@@ -125,6 +126,73 @@
   --sidebar-accent-foreground: oklch(1 0 0);
   --sidebar-border: oklch(0.32 0 0);
   --sidebar-ring: oklch(0.72 0 0);
+  --radius: 0.313rem;
+  --shadow-2xs: 0px 1px 2px 0px hsl(0 0% 0% / 0.09);
+  --shadow-xs: 0px 1px 2px 0px hsl(0 0% 0% / 0.09);
+  --shadow-sm: 0px 1px 2px 0px hsl(0 0% 0% / 0.18),
+    0px 1px 2px -1px hsl(0 0% 0% / 0.18);
+  --shadow: 0px 1px 2px 0px hsl(0 0% 0% / 0.18),
+    0px 1px 2px -1px hsl(0 0% 0% / 0.18);
+  --shadow-md: 0px 1px 2px 0px hsl(0 0% 0% / 0.18),
+    0px 2px 4px -1px hsl(0 0% 0% / 0.18);
+  --shadow-lg: 0px 1px 2px 0px hsl(0 0% 0% / 0.18),
+    0px 4px 6px -1px hsl(0 0% 0% / 0.18);
+  --shadow-xl: 0px 1px 2px 0px hsl(0 0% 0% / 0.18),
+    0px 8px 10px -1px hsl(0 0% 0% / 0.18);
+  --shadow-2xl: 0px 1px 2px 0px hsl(0 0% 0% / 0.45);
+}
+
+.springracks {
+  /* Background colors */
+  --background: #0e0e16; /* gray800 - main background */
+  --foreground: #f9f9fb; /* secondaryText - main text */
+  --card: #020208; /* gray900 - cards and divs */
+  --card-foreground: #f9f9fb;
+  --popover: #020208; /* gray900 */
+  --popover-foreground: #f9f9fb;
+
+  /* Primary colors - Orange accent */
+  --primary: #ee6a3e; /* Springracks orange */
+  --primary-foreground: #1d1d37; /* Dark background for contrast */
+
+  /* Secondary colors */
+  --secondary: #2b2b40; /* gray600 - input boxes */
+  --secondary-foreground: #f9f9fb;
+
+  /* Muted colors */
+  --muted: #2b2b40; /* gray600 */
+  --muted-foreground: #8282a4; /* gray300 */
+
+  /* Accent colors - Orange */
+  --accent: #ee6a3e; /* Springracks orange */
+  --accent-foreground: #f9f9fb;
+
+  /* Destructive */
+  --destructive: #ef4444;
+  --destructive-foreground: #f9f9fb;
+
+  /* Borders and inputs */
+  --border: #42425b; /* gray500/secondaryBorder */
+  --input: #2b2b40; /* gray600 - input boxes */
+  --ring: #ee6a3e; /* Orange accent for focus rings */
+
+  /* Charts */
+  --chart-1: #ee6a3e;
+  --chart-2: #8282a4;
+  --chart-3: #42425b;
+  --chart-4: #2b2b40;
+  --chart-5: #d5d5db;
+
+  /* Sidebar - Navigation bar */
+  --sidebar: #1d1d37; /* gray700-default - navigation bar */
+  --sidebar-foreground: #f9f9fb;
+  --sidebar-primary: #ee6a3e; /* Orange accent */
+  --sidebar-primary-foreground: #f9f9fb;
+  --sidebar-accent: #42425b; /* gray500 */
+  --sidebar-accent-foreground: #f9f9fb;
+  --sidebar-border: #42425b; /* gray500 */
+  --sidebar-ring: #ee6a3e; /* Orange */
+
   --radius: 0.313rem;
   --shadow-2xs: 0px 1px 2px 0px hsl(0 0% 0% / 0.09);
   --shadow-xs: 0px 1px 2px 0px hsl(0 0% 0% / 0.09);

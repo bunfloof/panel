@@ -1,10 +1,12 @@
 'use client'
 
 import Link from 'next/link'
+import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState, useEffect, useMemo } from 'react'
 import { X, LogOut, User as UserIcon, Cog, ChevronsUpDown } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useTheme } from 'next-themes'
 import { useUserStore } from '@/stores/userStore'
 import { useServerStore } from '@/stores/serverStore'
 import { useSidebarStore } from '@/stores/sidebarStore'
@@ -54,6 +56,7 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
   const router = useRouter()
   const [isMobile, setIsMobile] = useState(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const { theme } = useTheme()
 
   const { isOpen, close, setIsClient } = useSidebarStore()
   const { data: user, isAdmin, logout: userLogout } = useUserStore()
@@ -124,8 +127,19 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
         {/* Sidebar header with close button */}
         <div className="flex items-center justify-between p-4 border-b border-sidebar-border max-h-[3.5rem]">
           <h2 className="font-semibold text-sidebar-foreground">
-            <Link href="/" className="text-xl font-bold">
-              Pterodactyl
+            <Link href="/" className="flex items-center">
+              {theme === 'springracks' ? (
+                <Image
+                  src="/app/images/springrackslogo1.png"
+                  alt="Springracks"
+                  width={140}
+                  height={32}
+                  className="h-8 w-auto"
+                  priority
+                />
+              ) : (
+                <span className="text-xl font-bold">Pterodactyl</span>
+              )}
             </Link>
           </h2>
           <button

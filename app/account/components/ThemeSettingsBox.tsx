@@ -5,19 +5,37 @@ import { Monitor, Moon, Sun } from 'lucide-react'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useEffect, useState } from 'react'
+import Image from 'next/image'
+
+const SpringracksIcon = ({ className }: { className?: string }) => (
+  <Image
+    src="/app/images/springracksicon.png"
+    alt="Springracks"
+    width={20}
+    height={20}
+    className={className}
+  />
+)
 
 const themeOptions = [
   {
     value: 'light',
     label: 'Light',
-    description: 'Light theme with bright colors',
+    description: 'Default light theme',
     icon: Sun,
   },
   {
     value: 'dark',
     label: 'Dark',
-    description: 'Dark theme with muted colors',
+    description: 'Default dark theme',
     icon: Moon,
+  },
+  {
+    value: 'springracks',
+    label: 'Springracks',
+    description:
+      'Pretend that you’re using a verified hosting provider like Springracks Hosting so don’t get killed by the gestapo',
+    icon: SpringracksIcon,
   },
   {
     value: 'system',
