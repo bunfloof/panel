@@ -9,5 +9,5 @@ export {
   deleteServerAllocation,
   setPrimaryServerAllocation,
   setServerAllocationNotes,
-  getServerAllocations
-} 
+  getServerAllocations,
+}

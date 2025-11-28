@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useServerStore } from '@/stores/serverStore'
+import { useUserStore } from '@/stores/userStore'
 import { Allocation } from '@/api/server/getServer'
 import { AllocationRow } from './components/AllocationRow'
 import { Button } from '@/components/ui/button'
@@ -10,17 +11,31 @@ import {
   createServerAllocation,
   getServerAllocations,
 } from '@/api/server/network'
+import createAllocation from '@/api/v1/allocations/createAllocation'
 import { toast } from 'sonner'
 import { Spinner } from '@/components/ui/spinner'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { AlertCircle } from 'lucide-react'
+import { CreateCustomAllocationDialog } from './components/CreateCustomAllocationDialog'
 
 export default function NetworkPage() {
   const { server } = useServerStore()
+  const { data: user } = useUserStore()
   const [allocations, setAllocations] = useState<Allocation[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isCreating, setIsCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [isCustomDialogOpen, setIsCustomDialogOpen] = useState(false)
+
+  // Check if server has a dedicated IP (port 19132 or 25565)
+  const dedicatedIpInfo = useMemo(() => {
+    const dedicatedAllocation = allocations.find(
+      (allocation) => allocation.port === 19132 || allocation.port === 25565
+    )
+    return dedicatedAllocation
+      ? { hasDedicatedIp: true, ip: dedicatedAllocation.ip }
+      : { hasDedicatedIp: false, ip: '' }
+  }, [allocations])
 
   // Load allocations from API
   const fetchAllocations = useCallback(async () => {
@@ -49,6 +64,12 @@ export default function NetworkPage() {
   const handleCreateAllocation = async () => {
     if (!server) return
 
+    // If server has dedicated IP, open custom dialog instead
+    if (dedicatedIpInfo.hasDedicatedIp) {
+      setIsCustomDialogOpen(true)
+      return
+    }
+
     setIsCreating(true)
     setError(null)
 
@@ -65,6 +86,44 @@ export default function NetworkPage() {
       toast.error('Failed to create allocation')
     } finally {
       setIsCreating(false)
+    }
+  }
+
+  // Handle custom allocation creation
+  const handleCreateCustomAllocation = async (port: number) => {
+    if (!server || !dedicatedIpInfo.hasDedicatedIp) return
+
+    // Check if user token is available
+    if (!user?.token) {
+      const errorMessage =
+        'Authentication token not available. Please refresh the page.'
+      toast.error(errorMessage)
+      throw new Error(errorMessage)
+    }
+
+    try {
+      const newAllocation = await createAllocation({
+        token: user.token,
+        serverUuid: server.uuid,
+        ip: dedicatedIpInfo.ip,
+        port,
+      })
+
+      // Update local state
+      setAllocations((prev) => [...prev, newAllocation])
+
+      toast.success('Custom allocation created successfully')
+    } catch (error: any) {
+      console.error('Failed to create custom allocation:', error)
+
+      // Extract error message from API response
+      const errorMessage =
+        error.response?.data?.error ||
+        error.message ||
+        'Failed to create custom allocation'
+
+      toast.error(errorMessage)
+      throw new Error(errorMessage)
     }
   }
 
@@ -147,6 +206,14 @@ export default function NetworkPage() {
           )}
         </div>
       )}
+
+      {/* Custom Allocation Dialog */}
+      <CreateCustomAllocationDialog
+        open={isCustomDialogOpen}
+        onOpenChange={setIsCustomDialogOpen}
+        dedicatedIp={dedicatedIpInfo.ip}
+        onSubmit={handleCreateCustomAllocation}
+      />
     </div>
   )
 }

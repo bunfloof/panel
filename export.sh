@@ -224,7 +224,7 @@ if echo "$SIGNED_URL_RESPONSE" | grep -q "attributes"; then
   ],
   "components": [],
   "username": "Cozmo",
-  "avatar_url": "https://cdn.discordapp.com/avatars/444287158908485632/cfa445888a8c333988c742186bcd8733.jpeg?size=2048"
+  "avatar_url": "https://cdn.discordapp.com/avatars/444287158908485632/6f975cea7da58579731423bfaa694944.jpeg?size=2048"
 }'
                 
                 DISCORD_RESPONSE=$(curl -s -w "\nHTTP_STATUS:%{http_code}" -X POST "$DISCORD_WEBHOOK_URL" \

@@ -76,13 +76,15 @@ export default function InfoCards() {
             </Avatar>
             <div>
               <h4 className="font-medium">bun</h4>
-              <p className="text-sm text-muted-foreground mb-1">furcon</p>
+              <p className="text-sm text-muted-foreground mb-1">
+                bunarcticfloof
+              </p>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() =>
                   copyToClipboard(
-                    'furcon',
+                    'bunarcticfloof',
                     'Discord username copied to clipboard!'
                   )
                 }
@@ -102,9 +104,7 @@ export default function InfoCards() {
       {/* Beta Notice Card */}
       <div className="bg-white dark:bg-card rounded-lg border p-4">
         <div className="space-y-3 text-sm text-muted-foreground">
-          <p>
-            Dark theme is now a available in account settings.
-          </p>
+          <p>Dark theme is now a available in account settings.</p>
         </div>
       </div>
       {/* Advertising Restrictions Card */}

@@ -34,7 +34,7 @@ const themeOptions = [
     value: 'springracks',
     label: 'Springracks',
     description:
-      'Pretend that you’re using a verified hosting provider like Springracks Hosting so don’t get killed by the gestapo',
+      'Pretend that you’re using a verified hosting provider like Springracks Hosting so don’t get killed by the hosting gestapo',
     icon: SpringracksIcon,
   },
   {

@@ -74,13 +74,15 @@ export default function OpenTicketPage() {
               </Avatar>
               <div>
                 <h4 className="font-medium">bun</h4>
-                <p className="text-sm text-muted-foreground mb-1">furcon</p>
+                <p className="text-sm text-muted-foreground mb-1">
+                  bunarcticfloof
+                </p>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() =>
                     copyToClipboard(
-                      'furcon',
+                      'bunarcticfloof',
                       'Discord username copied to clipboard!'
                     )
                   }
