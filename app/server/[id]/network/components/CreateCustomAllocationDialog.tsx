@@ -48,8 +48,10 @@ export function CreateCustomAllocationDialog({
       // Reset form on success
       setPort('')
       onOpenChange(false)
-    } catch (err: any) {
-      setError(err.message || 'Failed to create allocation')
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to create allocation'
+      setError(message)
     } finally {
       setIsSubmitting(false)
     }
@@ -129,4 +131,3 @@ export function CreateCustomAllocationDialog({
     </Dialog>
   )
 }
-

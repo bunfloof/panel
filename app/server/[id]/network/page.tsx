@@ -113,14 +113,18 @@ export default function NetworkPage() {
       setAllocations((prev) => [...prev, newAllocation])
 
       toast.success('Custom allocation created successfully')
-    } catch (error: any) {
+    } catch (error) {
       console.error('Failed to create custom allocation:', error)
 
       // Extract error message from API response
-      const errorMessage =
-        error.response?.data?.error ||
-        error.message ||
-        'Failed to create custom allocation'
+      let errorMessage = 'Failed to create custom allocation'
+      if (error instanceof Error) {
+        errorMessage = error.message
+      }
+      if (typeof error === 'object' && error !== null && 'response' in error) {
+        const axiosError = error as { response?: { data?: { error?: string } } }
+        errorMessage = axiosError.response?.data?.error || errorMessage
+      }
 
       toast.error(errorMessage)
       throw new Error(errorMessage)
