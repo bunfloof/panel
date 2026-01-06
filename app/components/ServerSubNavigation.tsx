@@ -71,6 +71,12 @@ export default function ServerSubNavigation({
       permission: 'backup.read',
     },
     {
+      name: 'KopiaBackups',
+      path: `/server/${serverId}/kopiabackups`,
+      exact: true,
+      permission: null,
+    },
+    {
       name: 'BorgBackups',
       path: `/server/${serverId}/borgbackups`,
       exact: true,

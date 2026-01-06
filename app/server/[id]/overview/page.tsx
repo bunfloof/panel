@@ -8,7 +8,7 @@ import IPPortRow from './components/IPPortRow'
 import MinecraftPropertyRow from './components/MinecraftPropertyRow'
 import ServerJarRow from './components/ServerJarRow'
 import ServerIconRow from './components/ServerIconRow'
-import BorgBackupScheduleRow from './components/BorgBackupScheduleRow'
+import KopiaBackupScheduleRow from './components/KopiaBackupScheduleRow'
 import InfoCards from './components/InfoCards'
 
 export default function OverviewPage() {
@@ -80,7 +80,7 @@ export default function OverviewPage() {
               {isMinecraft && <ServerIconRow />}
 
               {/* Automatic Backups */}
-              <BorgBackupScheduleRow />
+              <KopiaBackupScheduleRow />
             </tbody>
           </table>
         </div>
