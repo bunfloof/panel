@@ -71,8 +71,8 @@ export default function ServerSubNavigation({
       permission: 'backup.read',
     },
     {
-      name: 'KopiaBackups',
-      path: `/server/${serverId}/kopiabackups`,
+      name: 'BeroBackups',
+      path: `/server/${serverId}/berobackups`,
       exact: true,
       permission: null,
     },

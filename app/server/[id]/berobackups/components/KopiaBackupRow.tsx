@@ -181,7 +181,7 @@ export function KopiaBackupRow({
   }
 
   // Build browse URL
-  const browseUrl = `/server/${server?.id}/kopiabackups/browse?snapshot=${snapshot.id}`
+  const browseUrl = `/server/${server?.id}/berobackups/browse?snapshot=${snapshot.id}`
 
   // Helper to open modals with delay
   const openModal = (modalSetter: (value: boolean) => void) => {

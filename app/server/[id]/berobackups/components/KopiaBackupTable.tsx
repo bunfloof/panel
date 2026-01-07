@@ -348,7 +348,7 @@ export function KopiaBackupTable() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
-            Kopia Backups
+            Bero Backups
             <span className="text-base font-normal text-muted-foreground">
               ({snapshots.length} out of {maxBackups} backups
               {pinnedCount > 0 && `, ${pinnedCount} pinned`})
@@ -666,7 +666,7 @@ function MobileBackupCard({
     setTimeout(() => modalSetter(true), 50)
   }
 
-  const browseUrl = `/server/${server?.id}/kopiabackups/browse?snapshot=${snapshot.id}`
+  const browseUrl = `/server/${server?.id}/berobackups/browse?snapshot=${snapshot.id}`
 
   return (
     <div

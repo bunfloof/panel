@@ -173,7 +173,7 @@ export default function KopiaBrowsePage() {
         <div className="p-6 rounded-lg bg-yellow-50 border border-yellow-300 text-yellow-700 dark:bg-yellow-900/20 dark:border-yellow-700 dark:text-yellow-400">
           <h3 className="text-lg font-medium mb-2">No snapshot selected</h3>
           <p>Please select a backup to browse its contents.</p>
-          <Link href={`/server/${serverId}/kopiabackups`}>
+          <Link href={`/server/${serverId}/berobackups`}>
             <Button variant="outline" className="mt-4">
               <ArrowLeft className="h-4 w-4 mr-2" />
               Back to Backups
@@ -190,7 +190,7 @@ export default function KopiaBrowsePage() {
         <div className="p-6 rounded-lg bg-red-50 border border-red-300 text-red-700 dark:bg-red-900/20 dark:border-red-700 dark:text-red-400">
           <h3 className="text-lg font-medium mb-2">Authentication Required</h3>
           <p>Please refresh the page or log in again.</p>
-          <Link href={`/server/${serverId}/kopiabackups`}>
+          <Link href={`/server/${serverId}/berobackups`}>
             <Button variant="outline" className="mt-4">
               <ArrowLeft className="h-4 w-4 mr-2" />
               Back to Backups
@@ -207,7 +207,7 @@ export default function KopiaBrowsePage() {
         <div className="p-6 rounded-lg bg-red-50 border border-red-300 text-red-700 dark:bg-red-900/20 dark:border-red-700 dark:text-red-400">
           <h3 className="text-lg font-medium mb-2">Failed to browse backup</h3>
           <p>{error.message || 'An error occurred'}</p>
-          <Link href={`/server/${serverId}/kopiabackups`}>
+          <Link href={`/server/${serverId}/berobackups`}>
             <Button variant="outline" className="mt-4">
               <ArrowLeft className="h-4 w-4 mr-2" />
               Back to Backups
@@ -225,7 +225,7 @@ export default function KopiaBrowsePage() {
         <KopiaBrowseBreadcrumbs snapshotId={snapshotId} pathStack={pathStack} />
 
         <div className="flex gap-2">
-          <Link href={`/server/${serverId}/kopiabackups`}>
+          <Link href={`/server/${serverId}/berobackups`}>
             <Button variant="outline" size="sm">
               <ArrowLeft className="h-4 w-4 mr-2" />
               Back

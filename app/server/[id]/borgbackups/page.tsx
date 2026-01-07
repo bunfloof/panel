@@ -17,7 +17,7 @@ export default function BorgBackupsPage() {
     <>
       <div className="container mx-auto px-4 py-6">
         <div className="mb-2">
-          <h1 className="text-2xl font-bold bg-red-600">DO NOT USE BORG BACKUPS ANYMORE. IT HAS BEEN DEPRECATED. USE BUN BACKUPS INSTEAD. BORG WILL SHUT OFF ON MARCH 6TH, 2026.</h1>
+          <h1 className="text-2xl font-bold bg-red-600">DO NOT USE BORG BACKUPS ANYMORE. IT HAS BEEN DEPRECATED. USE BERO BACKUPS INSTEAD. BORG WILL SHUT OFF ON MARCH 6TH, 2026.</h1>
         </div>
 
         <BorgBackupScheduleStatus

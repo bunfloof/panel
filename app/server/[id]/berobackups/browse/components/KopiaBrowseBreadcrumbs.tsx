@@ -25,12 +25,12 @@ export function KopiaBrowseBreadcrumbs({
   const buildUrl = (index: number) => {
     if (index < 0) {
       // Root level
-      return `/server/${serverId}/kopiabackups/browse?snapshot=${snapshotId}`
+      return `/server/${serverId}/berobackups/browse?snapshot=${snapshotId}`
     }
 
     const item = pathStack[index]
     if (!item.objectId) {
-      return `/server/${serverId}/kopiabackups/browse?snapshot=${snapshotId}`
+      return `/server/${serverId}/berobackups/browse?snapshot=${snapshotId}`
     }
 
     // Build path string from stack up to this index
@@ -38,7 +38,7 @@ export function KopiaBrowseBreadcrumbs({
       .slice(0, index + 1)
       .map((p) => p.name)
       .join('/')
-    return `/server/${serverId}/kopiabackups/browse?snapshot=${snapshotId}&object_id=${
+    return `/server/${serverId}/berobackups/browse?snapshot=${snapshotId}&object_id=${
       item.objectId
     }&path=${encodeURIComponent(pathNames)}`
   }
@@ -47,7 +47,7 @@ export function KopiaBrowseBreadcrumbs({
     <nav className="flex items-center gap-1 text-sm flex-wrap">
       {/* Back to backups link */}
       <Link
-        href={`/server/${serverId}/kopiabackups`}
+        href={`/server/${serverId}/berobackups`}
         className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors"
       >
         <Archive className="h-4 w-4" />

@@ -118,7 +118,7 @@ export function KopiaBrowseRow({
   // Build the navigation URL for directories
   const getDirectoryUrl = () => {
     const newPath = currentPath ? `${currentPath}/${entry.name}` : entry.name
-    return `/server/${serverId}/kopiabackups/browse?snapshot=${snapshotId}&object_id=${
+    return `/server/${serverId}/berobackups/browse?snapshot=${snapshotId}&object_id=${
       entry.object_id
     }&path=${encodeURIComponent(newPath)}`
   }

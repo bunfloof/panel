@@ -69,8 +69,8 @@ export function useCurrentNavItems(): NavItem[] {
           permission: 'backup.read',
         },
         {
-          name: 'KopiaBackups',
-          path: `/server/${serverId}/kopiabackups`,
+          name: 'BeroBackups',
+          path: `/server/${serverId}/berobackups`,
           permission: 'backup.read',
         },
         {
