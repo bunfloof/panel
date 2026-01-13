@@ -183,11 +183,6 @@ export function KopiaBackupRow({
   // Build browse URL
   const browseUrl = `/server/${server?.id}/berobackups/browse?snapshot=${snapshot.id}`
 
-  // Helper to open modals with delay
-  const openModal = (modalSetter: (value: boolean) => void) => {
-    setTimeout(() => modalSetter(true), 50)
-  }
-
   return (
     <>
       <TableRow className={isSelected ? 'bg-muted/50' : undefined}>
@@ -285,7 +280,7 @@ export function KopiaBackupRow({
 
         {/* Actions */}
         <TableCell className="w-12">
-          <DropdownMenu>
+          <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
                 {isLoading ? (
@@ -296,24 +291,18 @@ export function KopiaBackupRow({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem asChild disabled={isOperationRunning}>
+              <DropdownMenuItem asChild>
                 <Link href={browseUrl}>
                   <FolderOpen className="h-4 w-4 mr-2" />
                   Browse
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={handleDownload}
-                disabled={isOperationRunning || isLoading}
-              >
+              <DropdownMenuItem onClick={handleDownload} disabled={isLoading}>
                 <Download className="h-4 w-4 mr-2" />
                 Download
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={handlePin}
-                disabled={isOperationRunning || isLoading}
-              >
+              <DropdownMenuItem onClick={handlePin} disabled={isLoading}>
                 {snapshot.is_pinned ? (
                   <>
                     <PinOff className="h-4 w-4 mr-2" />
@@ -326,16 +315,17 @@ export function KopiaBackupRow({
                   </>
                 )}
               </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => openModal(setShowRestoreDialog)}
-                disabled={isOperationRunning}
-              >
+              <DropdownMenuItem onClick={() => setShowRestoreDialog(true)}>
                 <RotateCcw className="h-4 w-4 mr-2" />
                 Restore
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => openModal(setShowDeleteDialog)}
-                disabled={snapshot.is_pinned || isOperationRunning}
+                onClick={() => setShowDeleteDialog(true)}
+                disabled={
+                  snapshot.is_pinned ||
+                  (isOperationRunning &&
+                    snapshot.retention_reasons.includes('incomplete'))
+                }
                 className="text-destructive"
               >
                 <Trash2 className="h-4 w-4 mr-2" />

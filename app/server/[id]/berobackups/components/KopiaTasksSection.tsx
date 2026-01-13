@@ -140,6 +140,16 @@ export function KopiaTasksSection({
     setShowTaskDetails(true)
   }
 
+  // Keep selectedTask in sync with the latest task data from polling
+  useEffect(() => {
+    if (selectedTask && showTaskDetails) {
+      const updatedTask = tasks.find((t) => t.id === selectedTask.id)
+      if (updatedTask) {
+        setSelectedTask(updatedTask)
+      }
+    }
+  }, [tasks, selectedTask?.id, showTaskDetails])
+
   // Separate running and finished tasks
   const runningTasks = tasks.filter((t) => t.status === 'RUNNING')
   const finishedTasks = tasks.filter((t) => t.status !== 'RUNNING')

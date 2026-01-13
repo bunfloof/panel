@@ -89,6 +89,11 @@ let activeConnection = false
 let shouldReconnect = true
 let reconnectTimeout: NodeJS.Timeout | null = null
 
+// Sockette-like reconnection config (matching original Pterodactyl)
+const RECONNECT_TIMEOUT = 1000 // 1 second between attempts (same as Sockette)
+const MAX_RECONNECT_ATTEMPTS = 20 // 20 attempts before giving up (same as Sockette)
+let reconnectAttempts = 0
+
 export const useWebSocketStore = create<WebSocketState>()(
   devtools(
     (set, get) => ({
@@ -117,6 +122,17 @@ export const useWebSocketStore = create<WebSocketState>()(
 
         activeConnection = true
         shouldReconnect = true
+        // Only reset reconnect attempts on fresh connection (not during retry sequence)
+        // If error is 'connecting', we're in a retry sequence, don't reset
+        if (get().error !== 'connecting') {
+          reconnectAttempts = 0
+        }
+
+        // Clear any pending reconnect timeout from previous connection
+        if (reconnectTimeout) {
+          clearTimeout(reconnectTimeout)
+          reconnectTimeout = null
+        }
 
         // Close any existing connection
         const currentSocket = get().socket
@@ -177,22 +193,51 @@ export const useWebSocketStore = create<WebSocketState>()(
               reconnectTimeout = null
             }
 
+            // Handle special close codes (matching Pterodactyl's behavior)
+            // 4409 = server suspended, 4400 = reserved for future use
+            if (event.code === 4409 || event.code === 4400) {
+              console.log(
+                '[DEBUG] Server suspended or special close code, not reconnecting'
+              )
+              shouldReconnect = false
+              return
+            }
+
             if (shouldReconnect) {
-              console.log('[DEBUG] Scheduling reconnect in 5 seconds')
+              reconnectAttempts++
+
+              if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+                // After max attempts, show the hard error (matching Pterodactyl's SOCKET_CONNECT_ERROR)
+                console.log('[DEBUG] Max reconnect attempts reached')
+                set({
+                  error:
+                    'Failed to connect to websocket instance after multiple attempts: try refreshing the page.',
+                })
+                reconnectAttempts = 0
+                return
+              }
+
+              // Show "connecting" error state during reconnection attempts (matching Pterodactyl's SOCKET_ERROR behavior)
+              set({ error: 'connecting' })
+
+              console.log(
+                `[DEBUG] Scheduling reconnect attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS} in ${RECONNECT_TIMEOUT}ms`
+              )
               reconnectTimeout = setTimeout(() => {
                 if (shouldReconnect) {
                   console.log('[DEBUG] Attempting reconnect')
                   get().connect(serverInfo)
                 }
                 reconnectTimeout = null
-              }, 5000)
+              }, RECONNECT_TIMEOUT)
             }
           }
 
           ws.onerror = (err) => {
             console.error('[DEBUG] Socket error:', err)
-            set({ error: 'Socket connection error' })
-            activeConnection = false
+            // Match Pterodactyl's SOCKET_ERROR behavior - set to 'connecting' state
+            // The actual reconnection will be handled by onclose
+            set({ error: 'connecting', connected: false })
           }
 
           ws.onmessage = (evt) => {
@@ -204,8 +249,10 @@ export const useWebSocketStore = create<WebSocketState>()(
               console.log(`[DEBUG] Received socket event: ${event}`, args)
 
               if (event === 'auth success') {
-                set({ connected: true })
+                set({ connected: true, error: null })
                 useServerStore.getState().setConnected(true)
+                // Reset reconnect attempts on successful connection
+                reconnectAttempts = 0
                 console.log('[DEBUG] Authentication successful!')
 
                 // Request logs after auth ONLY if we haven't requested them yet
@@ -280,14 +327,55 @@ export const useWebSocketStore = create<WebSocketState>()(
           set({ socket: ws })
         } catch (error: any) {
           console.error('[DEBUG] Error connecting to websocket:', error)
-          set({ error: error?.message || 'Failed to connect' })
           activeConnection = false
+
+          // Clear any existing reconnect timeout
+          if (reconnectTimeout) {
+            clearTimeout(reconnectTimeout)
+            reconnectTimeout = null
+          }
+
+          if (shouldReconnect) {
+            reconnectAttempts++
+
+            if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+              // After max attempts, show the hard error (matching Pterodactyl's SOCKET_CONNECT_ERROR)
+              console.log(
+                '[DEBUG] Max reconnect attempts reached during token fetch'
+              )
+              set({
+                error:
+                  'Failed to connect to websocket instance after multiple attempts: try refreshing the page.',
+              })
+              reconnectAttempts = 0
+              return
+            }
+
+            // Show "connecting" error state during reconnection attempts (like Pterodactyl's SOCKET_ERROR)
+            set({ error: 'connecting' })
+
+            console.log(
+              `[DEBUG] Token fetch failed, scheduling reconnect attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS} in ${RECONNECT_TIMEOUT}ms`
+            )
+            reconnectTimeout = setTimeout(() => {
+              if (shouldReconnect) {
+                console.log(
+                  '[DEBUG] Attempting reconnect after token fetch failure'
+                )
+                get().connect(serverInfo)
+              }
+              reconnectTimeout = null
+            }, RECONNECT_TIMEOUT)
+          } else {
+            set({ error: error?.message || 'Failed to connect' })
+          }
         }
       },
 
       disconnect: () => {
         console.log('[DEBUG] Disconnecting WebSocket')
         shouldReconnect = false
+        reconnectAttempts = 0
 
         if (reconnectTimeout) {
           clearTimeout(reconnectTimeout)
@@ -299,7 +387,7 @@ export const useWebSocketStore = create<WebSocketState>()(
           socket.close()
         }
 
-        set({ socket: null, connected: false })
+        set({ socket: null, connected: false, error: null })
         activeConnection = false
       },
 

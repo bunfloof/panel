@@ -197,7 +197,7 @@ export function KopiaBrowseRow({
 
       {/* Actions Column */}
       <div className="w-10 px-2 shrink-0">
-        <DropdownMenu>
+        <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"

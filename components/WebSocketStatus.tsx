@@ -1,68 +1,29 @@
 // components/WebSocketStatus.tsx
 'use client'
 
-import { useEffect, useState, useRef } from 'react'
 import { useWebSocketStore } from '@/stores/websocketStore'
-import { useServerStore } from '@/stores/serverStore'
 import { motion, AnimatePresence } from 'framer-motion'
 
 export default function WebSocketStatus() {
-  const { connected, error: wsError } = useWebSocketStore()
-  const { server } = useServerStore()
-  const [error, setError] = useState<'connecting' | string>('')
-  const [visible, setVisible] = useState(false)
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const { connected, error } = useWebSocketStore()
 
-  // Update error state based on connection state and any websocket errors
-  useEffect(() => {
-    if (connected) {
-      // Clear errors when connected
-      setError('')
-      setVisible(false)
-      // Clear any pending timeout
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current)
-        timeoutRef.current = null
-      }
-    } else if (wsError) {
-      // Set the error message if there's a WebSocket error
-      setError(wsError)
-      setVisible(true)
-    } else if (server && !connected) {
-      // Set to connecting state if we have a server but no connection
-      // But wait 8 seconds before showing to avoid showing on page refresh
-      setError('connecting')
-      timeoutRef.current = setTimeout(() => {
-        setVisible(true)
-      }, 8000)
-    } else {
-      // Default case - no errors to show
-      setError('')
-      setVisible(false)
-      // Clear any pending timeout
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current)
-        timeoutRef.current = null
-      }
-    }
+  // Match Pterodactyl's behavior: show banner immediately when there's an error
+  // The error is set to 'connecting' during reconnection attempts, or a specific
+  // error message after max attempts are exhausted
+  // Clear the error banner as soon as we're connected
 
-    // Cleanup timeout on unmount or dependency change
-    return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current)
-        timeoutRef.current = null
-      }
-    }
-  }, [connected, wsError, server])
+  // Match Pterodactyl: show when error exists and not connected
+  // Original uses: error ? <banner> : null
+  const showBanner = !connected && error
 
   return (
     <AnimatePresence>
-      {visible && (
+      {showBanner && (
         <motion.div
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: 'auto' }}
           exit={{ opacity: 0, height: 0 }}
-          transition={{ duration: 0.2 }}
+          transition={{ duration: 0.15 }}
           className="bg-red-500 py-2 overflow-hidden"
         >
           <div className="container mx-auto px-4 flex items-center justify-center">
@@ -89,8 +50,8 @@ export default function WebSocketStatus() {
                   ></path>
                 </svg>
                 <p className="text-sm text-red-100">
-                  We’re having some trouble connecting to your server, please
-                  wait...
+                  We&apos;re having some trouble connecting to your server,
+                  please wait...
                 </p>
               </>
             ) : (
