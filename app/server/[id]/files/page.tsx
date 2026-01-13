@@ -29,7 +29,6 @@ import NewDirectoryButton from './components/NewDirectoryButton'
 import UploadButton from './components/UploadButton'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
-import FileManagerStatus from './components/FileManagerStatus'
 import MassActionsBar from './components/MassActionsBar'
 import FileObjectRow from './components/FileObjectRow'
 import FileActionCheckbox from './components/FileActionCheckbox'
@@ -99,8 +98,8 @@ export default function FilesPage() {
   const SftpButton = () => (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" className="w-full md:w-auto">
-          <Server className="h-4 w-4 mr-1" />
+        <Button variant="outline" size="sm" className="w-full sm:w-auto">
+          <Server className="h-4 w-4 mr-2" />
           SFTP
         </Button>
       </PopoverTrigger>
@@ -234,18 +233,33 @@ export default function FilesPage() {
     data: files,
     isLoading,
     isValidating,
+    mutate: revalidateFiles,
   } = useSWR(`${serverId}::${directory}`, directoryFetcher, {
     revalidateOnFocus: true,
-    revalidateOnReconnect: false,
+    revalidateOnReconnect: true,
     revalidateIfStale: true,
-    dedupingInterval: 5000,
-    focusThrottleInterval: 10000,
+    dedupingInterval: 2000,
+    focusThrottleInterval: 2000,
     refreshInterval: 0,
     onError: (err) => {
       console.error('Failed to load directory', err)
       setError(httpErrorToHuman(err))
     },
   })
+
+  // Revalidate on window blur (unfocus) as well
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        revalidateFiles()
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
+  }, [revalidateFiles])
 
   // Reset selection when directory changes
   useEffect(() => {
@@ -318,33 +332,30 @@ export default function FilesPage() {
   }
 
   return (
-    <div className="container mx-auto py-6">
-      <div className="flex flex-wrap-reverse md:flex-nowrap mb-4 md:mb-0 justify-between">
+    <div className="container mx-auto py-6 px-4">
+      <div className="flex flex-wrap-reverse md:flex-nowrap md:mb-0 justify-between">
         <FileManagerBreadcrumbs />
 
-        <div className="grid grid-cols-2 sm:flex gap-2 mt-4 md:mt-0 w-full md:w-auto justify-start sm:justify-center md:justify-end mb-4 md:mb-0">
-          <div className="col-span-2 sm:col-span-1">
-            <FileManagerStatus />
-          </div>
-          <div className="col-span-1 w-full md:w-auto sm:flex-1">
+        <div className="grid grid-cols-2 sm:flex gap-2 w-full md:w-auto justify-end mb-2 md:mb-0">
+          <div className="col-span-1">
             <SftpButton />
           </div>
           <NewDirectoryButton
             onComplete={() => handleFileOperation('add', [])}
-            className="col-span-1 sm:col-span-1 w-full md:w-auto sm:flex-1 bg-card"
+            className="col-span-1"
           />
           <UploadButton
             onUploadComplete={() => handleFileOperation('add', [])}
-            className="col-span-1 w-full md:w-auto sm:flex-1"
+            className="col-span-1"
           />
           <Link
             href={`/server/${serverId}/files/new${
               directory !== '/' ? `?dir=${directory}` : ''
             }`}
-            className="col-span-1 w-full md:w-auto sm:flex-1"
+            className="col-span-1"
           >
-            <Button className="w-full md:w-auto">
-              <FilePlus className="h-4 w-4 mr-1" />
+            <Button variant="outline" size="sm" className="w-full sm:w-auto">
+              <FilePlus className="h-4 w-4 mr-2" />
               New File
             </Button>
           </Link>
@@ -363,7 +374,7 @@ export default function FilesPage() {
                 This directory seems to be empty.
               </p>
             ) : (
-              <div className="border rounded-md overflow-hidden">
+              <div className="border rounded-lg overflow-hidden bg-card">
                 {files.length > 250 && (
                   <div className="rounded bg-amber-50 mb-4 p-3">
                     <p className="text-amber-800 text-sm text-center">
@@ -389,7 +400,7 @@ export default function FilesPage() {
                       {sortBy === 'name' && <ArrowUpDown className="h-4 w-4" />}
                     </button>
                   </div>
-                  <div className="w-1/6 text-right mr-4 hidden sm:block">
+                  <div className="w-24 text-right px-2 hidden sm:block shrink-0">
                     <button
                       onClick={() => handleSort('size')}
                       className="hover:text-gray-700 cursor-pointer"
@@ -400,7 +411,7 @@ export default function FilesPage() {
                       )}
                     </button>
                   </div>
-                  <div className="w-1/5 text-right mr-4 hidden md:block">
+                  <div className="w-48 text-right px-2 hidden md:block shrink-0">
                     <button
                       onClick={() => handleSort('modified')}
                       className="hover:text-gray-700 cursor-pointer"
@@ -411,7 +422,7 @@ export default function FilesPage() {
                       )}
                     </button>
                   </div>
-                  <div className="w-10"></div>
+                  <div className="w-10 shrink-0"></div>
                 </div>
 
                 <div className="bg-card">
@@ -447,13 +458,6 @@ export default function FilesPage() {
               </div>
             )}
           </>
-        )}
-
-        {/* Subtle loading indicator for background revalidation */}
-        {isValidating && files && (
-          <div className="absolute top-0 right-0 m-4 bg-white p-2 rounded-full shadow-md">
-            <Spinner size="sm" />
-          </div>
         )}
       </div>
     </div>

@@ -70,6 +70,16 @@ export interface FileUploadData {
   loaded: number
   readonly abort: AbortController
   readonly total: number
+  readonly startedAt: number // Timestamp when upload started
+  lastProgressAt: number // Timestamp of last progress update
+  lastLoaded: number // Bytes loaded at last progress update (for speed calc)
+  speed: number // Current speed in bytes/sec
+}
+
+export interface CompletedUpload {
+  name: string
+  size: number
+  completedAt: number
 }
 
 export interface FilesState {
@@ -77,6 +87,11 @@ export interface FilesState {
   directory: string
   selectedFiles: string[]
   uploads: Record<string, FileUploadData>
+  completedUploads: CompletedUpload[]
+  
+  // Upload overlay state
+  uploadOverlayMinimized: boolean
+  uploadOverlayVisible: boolean
 
   // Actions
   setDirectory: (directory: string) => void
@@ -85,10 +100,16 @@ export interface FilesState {
   removeSelectedFile: (file: string) => void
   
   clearFileUploads: () => void
-  pushFileUpload: (name: string, data: FileUploadData) => void
+  pushFileUpload: (name: string, data: Omit<FileUploadData, 'startedAt' | 'lastProgressAt' | 'lastLoaded' | 'speed'>) => void
   setUploadProgress: (name: string, loaded: number) => void
   removeFileUpload: (name: string) => void
   cancelFileUpload: (name: string) => void
+  markUploadComplete: (name: string) => void
+  clearCompletedUploads: () => void
+  
+  // Overlay actions
+  setUploadOverlayMinimized: (minimized: boolean) => void
+  setUploadOverlayVisible: (visible: boolean) => void
 }
 
 export const useFilesStore = create<FilesState>()(
@@ -98,69 +119,125 @@ export const useFilesStore = create<FilesState>()(
       directory: '/',
       selectedFiles: [],
       uploads: {},
-      
+      completedUploads: [],
+      uploadOverlayMinimized: false,
+      uploadOverlayVisible: false,
+
       // Actions
-      setDirectory: (directory: string) => 
+      setDirectory: (directory: string) =>
         set({ directory: cleanDirectoryPath(directory) }),
-      
-      setSelectedFiles: (files: string[]) => 
-        set({ selectedFiles: files }),
-      
-      appendSelectedFile: (file: string) => 
+
+      setSelectedFiles: (files: string[]) => set({ selectedFiles: files }),
+
+      appendSelectedFile: (file: string) =>
         set((state) => ({
-          selectedFiles: state.selectedFiles.filter(f => f !== file).concat(file)
+          selectedFiles: state.selectedFiles.filter((f) => f !== file).concat(file),
         })),
-      
-      removeSelectedFile: (file: string) => 
+
+      removeSelectedFile: (file: string) =>
         set((state) => ({
-          selectedFiles: state.selectedFiles.filter(f => f !== file)
+          selectedFiles: state.selectedFiles.filter((f) => f !== file),
         })),
-      
-      clearFileUploads: () => 
+
+      clearFileUploads: () =>
         set((state) => {
           // Abort all in-flight uploads
-          Object.values(state.uploads).forEach(upload => upload.abort.abort())
+          Object.values(state.uploads).forEach((upload) => upload.abort.abort())
           return { uploads: {} }
         }),
-      
-      pushFileUpload: (name: string, data: FileUploadData) => 
+
+      pushFileUpload: (name, data) => {
+        const now = Date.now()
         set((state) => ({
-          uploads: { ...state.uploads, [name]: data }
-        })),
-      
-      setUploadProgress: (name: string, loaded: number) => 
+          uploads: {
+            ...state.uploads,
+            [name]: {
+              ...data,
+              startedAt: now,
+              lastProgressAt: now,
+              lastLoaded: 0,
+              speed: 0,
+            },
+          },
+          // Auto-show overlay when upload starts
+          uploadOverlayVisible: true,
+        }))
+      },
+
+      setUploadProgress: (name: string, loaded: number) =>
         set((state) => {
           if (!state.uploads[name]) return state
-          
+
+          const now = Date.now()
+          const upload = state.uploads[name]
+          const timeDelta = (now - upload.lastProgressAt) / 1000 // seconds
+          const bytesDelta = loaded - upload.lastLoaded
+
+          // Calculate speed (use smoothing to avoid jumpy values)
+          // Only update speed if enough time has passed (100ms minimum)
+          let newSpeed = upload.speed
+          if (timeDelta >= 0.1) {
+            const instantSpeed = bytesDelta / timeDelta
+            // Exponential moving average for smoother speed display
+            newSpeed = upload.speed === 0 ? instantSpeed : upload.speed * 0.7 + instantSpeed * 0.3
+          }
+
           return {
             uploads: {
               ...state.uploads,
               [name]: {
-                ...state.uploads[name],
-                loaded
-              }
-            }
+                ...upload,
+                loaded,
+                lastProgressAt: timeDelta >= 0.1 ? now : upload.lastProgressAt,
+                lastLoaded: timeDelta >= 0.1 ? loaded : upload.lastLoaded,
+                speed: newSpeed,
+              },
+            },
           }
         }),
-      
-      removeFileUpload: (name: string) => 
+
+      removeFileUpload: (name: string) =>
         set((state) => {
           const newUploads = { ...state.uploads }
           delete newUploads[name]
           return { uploads: newUploads }
         }),
-      
-      cancelFileUpload: (name: string) => 
+
+      cancelFileUpload: (name: string) =>
         set((state) => {
           if (!state.uploads[name]) return state
-          
+
           // Abort the request if it is still in flight
           state.uploads[name].abort.abort()
-          
+
           const newUploads = { ...state.uploads }
           delete newUploads[name]
           return { uploads: newUploads }
         }),
+
+      markUploadComplete: (name: string) =>
+        set((state) => {
+          const upload = state.uploads[name]
+          if (!upload) return state
+
+          const newUploads = { ...state.uploads }
+          delete newUploads[name]
+
+          return {
+            uploads: newUploads,
+            completedUploads: [
+              { name, size: upload.total, completedAt: Date.now() },
+              ...state.completedUploads,
+            ].slice(0, 50), // Keep last 50 completed uploads
+          }
+        }),
+
+      clearCompletedUploads: () => set({ completedUploads: [] }),
+
+      setUploadOverlayMinimized: (minimized: boolean) =>
+        set({ uploadOverlayMinimized: minimized }),
+
+      setUploadOverlayVisible: (visible: boolean) => set({ uploadOverlayVisible: visible }),
     }),
     { name: 'files-store' }
   )

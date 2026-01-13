@@ -276,7 +276,7 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
       {!isParentDir ? (
         <FileActionCheckbox name={file.name} />
       ) : (
-        <div className="w-10 flex justify-center items-center"></div>
+        <div className="w-12 flex justify-center items-center"></div>
       )}
 
       <Clickable file={file} onDirectoryClick={handleDirectoryClick}>
@@ -300,24 +300,24 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
         <div className="flex-1 truncate text-sm">
           {isParentDir ? 'Parent Directory' : file.name}
         </div>
-
-        {file.isFile && (
-          <div className="w-1/6 text-right mr-4 hidden sm:block whitespace-nowrap text-sm">
-            {formatFileSize(file.size)}
-          </div>
-        )}
-
-        {!isParentDir && (
-          <div
-            className="w-1/5 text-right mr-4 hidden md:block whitespace-nowrap text-sm"
-            title={file.modifiedAt.toString()}
-          >
-            {Math.abs(differenceInHours(file.modifiedAt, new Date())) > 48
-              ? format(file.modifiedAt, 'MMM do, yyyy h:mma')
-              : formatDistanceToNow(file.modifiedAt, { addSuffix: true })}
-          </div>
-        )}
       </Clickable>
+
+      {/* Size Column - always render for alignment */}
+      <div className="w-24 text-right text-sm text-muted-foreground px-2 hidden sm:block shrink-0">
+        {file.isFile ? formatFileSize(file.size) : '-'}
+      </div>
+
+      {/* Modified Column - always render for alignment */}
+      <div
+        className="w-48 text-right text-sm text-muted-foreground px-2 hidden md:block shrink-0"
+        title={!isParentDir ? file.modifiedAt.toString() : undefined}
+      >
+        {!isParentDir
+          ? Math.abs(differenceInHours(file.modifiedAt, new Date())) > 48
+            ? format(file.modifiedAt, 'MMM do, yyyy h:mma')
+            : formatDistanceToNow(file.modifiedAt, { addSuffix: true })
+          : '-'}
+      </div>
 
       {!isParentDir && (
         <FileDropdownMenu
@@ -339,7 +339,7 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
   if (isParentDir) {
     return (
       <div
-        className="flex items-center w-full border-b last:border-b-0 hover:bg-gray-50 cursor-pointer overflow-hidden"
+        className="flex items-center w-full border-b last:border-b-0 hover:bg-muted cursor-pointer overflow-hidden group"
         data-name={file.name}
       >
         {fileRowContent}
@@ -437,7 +437,7 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <div
-            className="flex items-center w-full border-b last:border-b-0 hover:bg-muted cursor-pointer overflow-hidden"
+            className="flex items-center w-full border-b last:border-b-0 hover:bg-muted cursor-pointer overflow-hidden group"
             data-name={file.name}
           >
             {fileRowContent}

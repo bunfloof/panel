@@ -368,13 +368,13 @@ export default function MoveFileModal({
         onContextMenu={(e) => e.preventDefault()}
       >
         <div
-          className={`flex items-center py-1.5 px-2 hover:bg-gray-50 rounded cursor-pointer ${
-            isSelected ? 'bg-blue-50 text-blue-700 font-medium' : ''
+          className={`flex items-center py-1.5 px-2 hover:bg-muted rounded cursor-pointer ${
+            isSelected ? 'bg-primary/10 text-primary font-medium' : ''
           }`}
           onClick={() => navigateToDirectory(itemPath)}
         >
           <button
-            className="mr-1 p-0.5 hover:bg-gray-200 rounded"
+            className="mr-1 p-0.5 hover:bg-muted-foreground/20 rounded"
             onClick={(e) => toggleDirectory(itemPath, e)}
           >
             {isExpanded ? (
@@ -577,7 +577,7 @@ export default function MoveFileModal({
 
         {/* Directory navigation - full width */}
         <div className="border rounded overflow-hidden">
-          <div className="p-2 bg-gray-50 border-b flex justify-between items-center">
+          <div className="p-2 bg-muted border-b flex justify-between items-center">
             <h3 className="text-sm font-medium">
               Select Destination Directory
             </h3>
@@ -603,15 +603,15 @@ export default function MoveFileModal({
             ) : (
               <div className="directory-tree">
                 <div
-                  className={`flex items-center py-1.5 px-2 hover:bg-gray-50 rounded cursor-pointer ${
+                  className={`flex items-center py-1.5 px-2 hover:bg-muted rounded cursor-pointer ${
                     currentPath === '/'
-                      ? 'bg-blue-50 text-blue-700 font-medium'
+                      ? 'bg-primary/10 text-primary font-medium'
                       : ''
                   }`}
                   onClick={() => navigateToDirectory('/')}
                 >
                   <button
-                    className="mr-1 p-0.5 hover:bg-gray-200 rounded"
+                    className="mr-1 p-0.5 hover:bg-muted-foreground/20 rounded"
                     onClick={(e) => toggleDirectory('/', e)}
                   >
                     {expandedDirs.has('/') ? (
@@ -689,12 +689,12 @@ export default function MoveFileModal({
 
         {/* Move Preview - now at the bottom */}
         <div className="border rounded overflow-hidden mt-4">
-          <div className="p-2 bg-gray-50 border-b">
+          <div className="p-2 bg-muted border-b">
             <h3 className="text-sm font-medium">Move Preview</h3>
           </div>
           <div className="p-3">
             <div className="mb-3">
-              <div className="text-xs text-gray-500 mb-1">
+              <div className="text-xs text-muted-foreground mb-1">
                 Location for this file or folder, relative to the current
                 directory.
               </div>
@@ -702,7 +702,7 @@ export default function MoveFileModal({
                 onSubmit={handleManualPathSubmit}
                 className="flex items-center"
               >
-                <div className="bg-blue-50 rounded text-md font-medium text-blue-800 border border-blue-100 flex-1">
+                <div className="bg-primary/10 rounded text-md font-medium text-primary border border-primary/20 flex-1">
                   <Input
                     value={manualPath}
                     onChange={handleManualPathChange}
@@ -712,8 +712,8 @@ export default function MoveFileModal({
                   />
                 </div>
               </form>
-              <p className="text-xs mt-2 text-gray-400 break-all">
-                <strong className="text-gray-500">New location:</strong>&nbsp;
+              <p className="text-xs mt-2 text-muted-foreground/70 break-all">
+                <strong className="text-muted-foreground">New location:</strong>&nbsp;
                 /home/container/
                 {join(currentDirectory, manualPath).replace(
                   /^(\.\.\/|\/)+/,
@@ -723,11 +723,11 @@ export default function MoveFileModal({
             </div>
 
             <div className="mb-2">
-              <div className="text-xs text-gray-500 mb-1">Files to move:</div>
-              <div className="bg-gray-50 p-2 rounded text-xs max-h-[110px] overflow-auto border">
+              <div className="text-xs text-muted-foreground mb-1">Files to move:</div>
+              <div className="bg-muted p-2 rounded text-xs max-h-[110px] overflow-auto border">
                 {files.map((file, i) => (
                   <div key={i} className="mb-1 flex items-center">
-                    <ArrowRightIcon size={12} className="mr-1 text-gray-400" />
+                    <ArrowRightIcon size={12} className="mr-1 text-muted-foreground" />
                     <span className="truncate">{basename(file)}</span>
                   </div>
                 ))}

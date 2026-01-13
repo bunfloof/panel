@@ -7,6 +7,7 @@ import { ConflictStateRenderer } from '@/components/ConflictStateRenderer'
 import { Spinner } from '@/components/ui/spinner'
 import { useServerStateManager } from './ServerStateManager'
 import WebSocketStatus from '@/components/WebSocketStatus'
+import UploadOverlay from '@/components/UploadOverlay'
 
 // Loading component to show while fetching server data
 function ServerLoading() {
@@ -88,6 +89,9 @@ export default function ServerLayout({ children }: ServerLayoutProps) {
           server &&
           children}
       </Suspense>
+
+      {/* Upload overlay - persists across all server pages */}
+      <UploadOverlay />
     </ServerSubNavigation>
   )
 }

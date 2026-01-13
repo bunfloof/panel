@@ -52,12 +52,12 @@ function UploadProgressRing({
         cy={size / 2}
         r={radius}
         fill="none"
-        stroke="white"
+        stroke="currentColor"
         strokeWidth={strokeWidth}
         strokeDasharray={`${dash} ${gap}`}
         strokeLinecap="round"
         transform={`rotate(-90 ${size / 2} ${size / 2})`}
-        className="transition-all duration-300"
+        className="transition-all duration-300 text-primary"
       />
     </svg>
   )
@@ -75,7 +75,7 @@ function FileUploadList({ onClose }: { onClose: () => void }) {
       {uploadsList.map(([name, file]) => (
         <div
           key={name}
-          className="flex items-center space-x-3 bg-gray-100 p-3 rounded"
+          className="flex items-center space-x-3 bg-muted p-3 rounded"
         >
           <TooltipProvider>
             <Tooltip>
@@ -83,7 +83,7 @@ function FileUploadList({ onClose }: { onClose: () => void }) {
                 <div className="flex-shrink-0">
                   <UploadProgressRing
                     progress={(file.loaded / file.total) * 100}
-                    className="w-6 h-6 text-gray-300"
+                    className="w-6 h-6 text-muted-foreground/30"
                   />
                 </div>
               </TooltipTrigger>
@@ -93,13 +93,13 @@ function FileUploadList({ onClose }: { onClose: () => void }) {
             </Tooltip>
           </TooltipProvider>
 
-          <code className="flex-1 truncate bg-gray-200 px-2 py-1 rounded text-gray-800">
+          <code className="flex-1 truncate bg-muted-foreground/10 px-2 py-1 rounded text-foreground">
             {name}
           </code>
 
           <button
             onClick={() => cancelFileUpload(name)}
-            className="text-gray-500 hover:text-gray-700 transition-colors"
+            className="text-muted-foreground hover:text-foreground transition-colors"
           >
             <XIcon className="h-5 w-5" />
           </button>
@@ -158,7 +158,7 @@ export default function FileManagerStatus() {
             >
               <UploadProgressRing
                 progress={(progress.uploaded / progress.total) * 100}
-                className="w-8 h-8 text-gray-300"
+                className="w-8 h-8 text-muted-foreground/30"
               />
               <CloudUploadIcon className="h-3 absolute mx-auto animate-pulse" />
             </button>
@@ -175,7 +175,7 @@ export default function FileManagerStatus() {
           <DialogHeader>
             <DialogTitle>File Uploads</DialogTitle>
           </DialogHeader>
-          <div className="text-sm text-gray-600">
+          <div className="text-sm text-muted-foreground">
             The following files are being uploaded to your server.
           </div>
           <FileUploadList onClose={() => setIsUploadDialogOpen(false)} />

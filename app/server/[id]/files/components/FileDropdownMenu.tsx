@@ -284,17 +284,24 @@ export default function FileDropdownMenu({
       ) : null}
 
       {/* Dropdown Menu */}
-      <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
-        <DropdownMenuTrigger className="px-4 py-2 hover:text-gray-700 relative">
-          <MoreHorizontalIcon />
+      <div className="w-10 px-2 shrink-0">
+        <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 w-8 p-0 relative"
+            >
+              <MoreHorizontalIcon className="h-4 w-4" />
 
-          {/* Spinner overlay when operations are in progress */}
-          {showSpinner && (
-            <div className="absolute inset-0 flex items-center justify-center bg-white/80 z-10">
-              <Spinner />
-            </div>
-          )}
-        </DropdownMenuTrigger>
+              {/* Spinner overlay when operations are in progress */}
+              {showSpinner && (
+                <div className="absolute inset-0 flex items-center justify-center bg-white/80 z-10">
+                  <Spinner size="sm" />
+                </div>
+              )}
+            </Button>
+          </DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"
           className="w-56 p-1" // Added p-1 for consistent padding with ContextMenu
@@ -369,7 +376,8 @@ export default function FileDropdownMenu({
             <span>Delete</span>
           </DropdownMenuItem>
         </DropdownMenuContent>
-      </DropdownMenu>
+        </DropdownMenu>
+      </div>
     </>
   )
 }

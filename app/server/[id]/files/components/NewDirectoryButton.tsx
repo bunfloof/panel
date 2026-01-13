@@ -86,10 +86,11 @@ export default function NewDirectoryButton({
     <>
       <Button
         variant="outline"
+        size="sm"
         onClick={() => setIsDialogOpen(true)}
-        className={className}
+        className={`w-full sm:w-auto ${className || ''}`}
       >
-        <FolderPlus className="h-4 w-4 mr-1" />
+        <FolderPlus className="h-4 w-4 mr-2" />
         Create Directory
       </Button>
 

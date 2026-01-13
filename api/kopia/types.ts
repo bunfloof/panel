@@ -138,4 +138,3 @@ export interface KopiaPolicyUpdateRequest {
   keep_latest?: number
   ignore_patterns?: string[]
 }
-
