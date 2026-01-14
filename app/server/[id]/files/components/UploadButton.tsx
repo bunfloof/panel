@@ -2,8 +2,15 @@
 
 import React, { useRef, useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
-import { CloudUploadIcon, Upload, FolderUp } from 'lucide-react'
+import {
+  CloudUploadIcon,
+  Upload,
+  FolderUp,
+  AlertTriangle,
+  Terminal,
+} from 'lucide-react'
 import { useFilesStore } from '@/stores/filesStore'
+import { useShallow } from 'zustand/react/shallow'
 import { getFileUploadUrl, createDirectory } from '@/api/server/files'
 import { httpErrorToHuman } from '@/api/http'
 import axios from 'axios'
@@ -15,7 +22,18 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { ChevronDown } from 'lucide-react'
+
+// Threshold for showing the large upload warning
+const LARGE_UPLOAD_THRESHOLD = 100
 
 interface UploadButtonProps {
   className?: string
@@ -80,13 +98,23 @@ async function extractFilesFromDataTransfer(
 ): Promise<{ files: FileWithPath[]; hasDirectories: boolean }> {
   const files: FileWithPath[] = []
   let hasDirectories = false
-  const items = Array.from(dataTransfer.items)
 
-  for (const item of items) {
+  // IMPORTANT: dataTransfer.items is a live collection that gets cleared after the event.
+  // We must collect all entries SYNCHRONOUSLY first before any async operations,
+  // otherwise items will be cleared while we're reading directory contents.
+  const entries: { entry: FileSystemEntry | null; file: File | null }[] = []
+
+  for (let i = 0; i < dataTransfer.items.length; i++) {
+    const item = dataTransfer.items[i]
     if (item.kind !== 'file') continue
 
-    const entry = item.webkitGetAsEntry?.()
+    const entry = item.webkitGetAsEntry?.() || null
+    const file = item.getAsFile()
+    entries.push({ entry, file })
+  }
 
+  // Now process entries asynchronously
+  for (const { entry, file } of entries) {
     if (entry) {
       if (entry.isDirectory) {
         hasDirectories = true
@@ -97,41 +125,18 @@ async function extractFilesFromDataTransfer(
         files.push(...dirFiles)
       } else if (entry.isFile) {
         const fileEntry = entry as FileSystemFileEntry
-        const file = await new Promise<File>((resolve, reject) => {
+        const fileObj = await new Promise<File>((resolve, reject) => {
           fileEntry.file(resolve, reject)
         })
-        files.push({ file, path: file.name })
+        files.push({ file: fileObj, path: fileObj.name })
       }
-    } else {
+    } else if (file) {
       // Fallback for browsers without webkitGetAsEntry
-      const file = item.getAsFile()
-      if (file) {
-        files.push({ file, path: file.name })
-      }
+      files.push({ file, path: file.name })
     }
   }
 
   return { files, hasDirectories }
-}
-
-// Get unique directory paths from file paths (sorted by depth for creation order)
-function getUniqueDirectories(files: FileWithPath[]): string[] {
-  const dirs = new Set<string>()
-
-  for (const { path } of files) {
-    const parts = path.split('/')
-    // Skip the last part (filename), only collect directory paths
-    for (let i = 1; i < parts.length; i++) {
-      dirs.add(parts.slice(0, i).join('/'))
-    }
-  }
-
-  // Sort by depth (shallow directories first) so parent dirs are created before children
-  return Array.from(dirs).sort((a, b) => {
-    const depthA = a.split('/').length
-    const depthB = b.split('/').length
-    return depthA - depthB
-  })
 }
 
 export default function UploadButton({
@@ -142,11 +147,32 @@ export default function UploadButton({
   const folderUploadInput = useRef<HTMLInputElement>(null)
   const [dragActive, setDragActive] = useState(false)
 
+  // State for large upload warning dialog
+  const [showLargeUploadWarning, setShowLargeUploadWarning] = useState(false)
+  const [pendingFiles, setPendingFiles] = useState<FileWithPath[]>([])
+
   const { server } = useServerStore()
   const serverId = server?.uuid as string
 
-  const { directory, pushFileUpload, setUploadProgress, markUploadComplete } =
-    useFilesStore()
+  // Use useShallow to prevent re-renders when uploads change
+  // Actions are stable, only directory is reactive state
+  const {
+    directory,
+    pushFileUploadsBatch,
+    setUploadProgress,
+    setUploadStatus,
+    markUploadComplete,
+    markUploadFailed,
+  } = useFilesStore(
+    useShallow((state) => ({
+      directory: state.directory,
+      pushFileUploadsBatch: state.pushFileUploadsBatch,
+      setUploadProgress: state.setUploadProgress,
+      setUploadStatus: state.setUploadStatus,
+      markUploadComplete: state.markUploadComplete,
+      markUploadFailed: state.markUploadFailed,
+    }))
+  )
 
   // Extract error message from axios error
   const getErrorMessage = useCallback((error: unknown): string => {
@@ -162,50 +188,56 @@ export default function UploadButton({
   }, [])
 
   // Handle file uploads with path support (for folder uploads)
+  // Uses parallel approach: creates directories and uploads files simultaneously
   const uploadFiles = useCallback(
     async (filesWithPaths: FileWithPath[]) => {
       if (filesWithPaths.length === 0) return
 
-      // Get unique directories that need to be created
-      const dirsToCreate = getUniqueDirectories(filesWithPaths)
+      // Cache for directory creation promises (avoid creating same dir multiple times)
+      const dirCreationPromises = new Map<string, Promise<void>>()
 
-      // Create all directories first (in order of depth)
-      // We don't wait for success - if directory exists, API won't fail
-      if (dirsToCreate.length > 0) {
-        for (const dir of dirsToCreate) {
-          const parts = dir.split('/')
-          const name = parts.pop()!
-          const root =
-            directory === '/'
-              ? `/${parts.join('/')}`
-              : `${directory}/${parts.join('/')}`
+      // Helper to ensure a directory exists (creates it if needed, caches the promise)
+      const ensureDirectory = async (dirPath: string): Promise<void> => {
+        if (!dirPath) return
 
-          try {
-            await createDirectory(serverId, root || '/', name)
-          } catch (error) {
-            // Ignore errors - directory might already exist
-            console.log(`Directory ${dir} might already exist, continuing...`)
-          }
+        // Check if we're already creating this directory
+        if (dirCreationPromises.has(dirPath)) {
+          return dirCreationPromises.get(dirPath)!
         }
+
+        // Create parent directory first (if any)
+        const parts = dirPath.split('/')
+        const name = parts.pop()!
+        const parentPath = parts.join('/')
+
+        // Ensure parent exists first
+        if (parentPath) {
+          await ensureDirectory(parentPath)
+        }
+
+        // Create this directory
+        const root =
+          directory === '/' ? `/${parentPath}` : `${directory}/${parentPath}`
+
+        const promise = createDirectory(serverId, root || '/', name).catch(
+          () => {
+            // Ignore errors - directory might already exist
+          }
+        )
+
+        dirCreationPromises.set(dirPath, promise)
+        return promise
       }
 
-      // Now upload all files
-      const uploads = filesWithPaths.map(({ file, path }) => {
+      // Prepare all uploads with their AbortControllers
+      // This builds the data structure without triggering state updates yet
+      const preparedUploads = filesWithPaths.map(({ file, path }) => {
         const controller = new AbortController()
-
-        // Display name shows full path for folder uploads
         const displayName = path
-
-        // Track the upload
-        pushFileUpload(displayName, {
-          abort: controller,
-          loaded: 0,
-          total: file.size,
-        })
 
         // Calculate the target directory for this file
         const pathParts = path.split('/')
-        const fileName = pathParts.pop()!
+        pathParts.pop() // Remove filename
         const relativeDirPath = pathParts.join('/')
         const targetDir =
           relativeDirPath.length > 0
@@ -214,11 +246,45 @@ export default function UploadButton({
               : `${directory}/${relativeDirPath}`
             : directory
 
-        // Return a function that executes the upload
-        return () =>
-          getFileUploadUrl(serverId)
-            .then((url) =>
-              axios.post(
+        return {
+          file,
+          displayName,
+          controller,
+          relativeDirPath,
+          targetDir,
+        }
+      })
+
+      // BATCH ADD all uploads to state in a single update
+      // This prevents 15K individual state updates
+      pushFileUploadsBatch(
+        preparedUploads.map(({ displayName, controller, file }) => ({
+          name: displayName,
+          data: {
+            abort: controller,
+            loaded: 0,
+            total: file.size,
+          },
+          status: 'preparing' as const,
+        }))
+      )
+
+      // Create upload tasks that will run in parallel
+      const uploadTasks = preparedUploads.map(
+        ({ file, displayName, controller, relativeDirPath, targetDir }) => {
+          return async () => {
+            try {
+              // First, ensure the directory exists (parallel with other dir creations)
+              if (relativeDirPath) {
+                await ensureDirectory(relativeDirPath)
+              }
+
+              // Update status to uploading
+              setUploadStatus(displayName, 'uploading')
+
+              // Get upload URL and upload
+              const url = await getFileUploadUrl(serverId)
+              await axios.post(
                 url,
                 { files: file },
                 {
@@ -230,26 +296,29 @@ export default function UploadButton({
                   },
                 }
               )
-            )
-            .then(() => {
+
+              // Success!
               markUploadComplete(displayName)
               return { success: true, name: displayName }
-            })
-            .catch((error) => {
-              if (axios.isCancel(error) || error.code === 'ERR_CANCELED') {
+            } catch (error) {
+              if (
+                axios.isCancel(error) ||
+                (error as any)?.code === 'ERR_CANCELED'
+              ) {
                 return { success: false, name: displayName, cancelled: true }
               }
 
-              toast.error(`Failed to upload ${displayName}`, {
-                description: getErrorMessage(error),
-              })
-              useFilesStore.getState().cancelFileUpload(displayName)
+              // Mark as failed (moves to Failed tab in overlay)
+              const errorMessage = getErrorMessage(error)
+              markUploadFailed(displayName, errorMessage)
               return { success: false, name: displayName, error }
-            })
-      })
+            }
+          }
+        }
+      )
 
-      // Execute all uploads in parallel
-      Promise.all(uploads.map((fn) => fn())).then((results) => {
+      // Execute all uploads in parallel (each handles its own directory creation)
+      Promise.all(uploadTasks.map((fn) => fn())).then((results) => {
         const successCount = results.filter((r) => r.success).length
         if (successCount > 0 && onUploadComplete) {
           onUploadComplete()
@@ -259,13 +328,43 @@ export default function UploadButton({
     [
       serverId,
       directory,
-      pushFileUpload,
+      pushFileUploadsBatch,
       setUploadProgress,
+      setUploadStatus,
       markUploadComplete,
+      markUploadFailed,
       onUploadComplete,
       getErrorMessage,
     ]
   )
+
+  // Wrapper to check file count and show warning for large uploads
+  const startUpload = useCallback(
+    (files: FileWithPath[]) => {
+      if (files.length >= LARGE_UPLOAD_THRESHOLD) {
+        // Show warning dialog for large uploads
+        setPendingFiles(files)
+        setShowLargeUploadWarning(true)
+      } else {
+        // Proceed directly for small uploads
+        uploadFiles(files)
+      }
+    },
+    [uploadFiles]
+  )
+
+  // Handle confirming large upload
+  const confirmLargeUpload = useCallback(() => {
+    setShowLargeUploadWarning(false)
+    uploadFiles(pendingFiles)
+    setPendingFiles([])
+  }, [uploadFiles, pendingFiles])
+
+  // Handle canceling large upload
+  const cancelLargeUpload = useCallback(() => {
+    setShowLargeUploadWarning(false)
+    setPendingFiles([])
+  }, [])
 
   // Handle simple file uploads (from file input)
   const onFileSubmission = useCallback(
@@ -278,14 +377,14 @@ export default function UploadButton({
         path: file.name,
       }))
 
-      uploadFiles(filesWithPaths)
+      startUpload(filesWithPaths)
 
       // Reset file input
       if (fileUploadInput.current) {
         fileUploadInput.current.value = ''
       }
     },
-    [uploadFiles]
+    [startUpload]
   )
 
   // Handle folder input (using webkitRelativePath)
@@ -306,14 +405,14 @@ export default function UploadButton({
         return
       }
 
-      uploadFiles(filesWithPaths)
+      startUpload(filesWithPaths)
 
       // Reset folder input
       if (folderUploadInput.current) {
         folderUploadInput.current.value = ''
       }
     },
-    [uploadFiles]
+    [startUpload]
   )
 
   // Handle drag/drop with folder support
@@ -333,13 +432,13 @@ export default function UploadButton({
           return
         }
 
-        uploadFiles(files)
+        startUpload(files)
       } catch (error) {
         console.error('Error processing dropped items:', error)
         toast.error('Failed to process dropped items')
       }
     },
-    [uploadFiles]
+    [startUpload]
   )
 
   // Set up drag/drop event listeners
@@ -472,6 +571,50 @@ export default function UploadButton({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      {/* Large upload warning dialog */}
+      <Dialog
+        open={showLargeUploadWarning}
+        onOpenChange={setShowLargeUploadWarning}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              Large Upload Detected
+            </DialogTitle>
+            <DialogDescription asChild>
+              <div className="text-muted-foreground text-sm text-left pt-2 space-y-3">
+                <p>
+                  You&apos;re about to upload{' '}
+                  <strong>{pendingFiles.length.toLocaleString()} files</strong>.
+                  Uploading hundreds of files at once may have a performance
+                  impact on your browser.
+                </p>
+                <div className="flex items-start gap-2 p-3 bg-muted rounded-md">
+                  <Terminal className="h-4 w-4 mt-0.5 flex-shrink-0 text-muted-foreground" />
+                  <p className="text-sm text-muted-foreground">
+                    For large uploads, consider using <strong>SFTP</strong>{' '}
+                    instead for better performance and reliability.
+                  </p>
+                </div>
+              </div>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button
+              variant="outline"
+              onClick={cancelLargeUpload}
+              className="sm:flex-1"
+            >
+              Cancel
+            </Button>
+            <Button onClick={confirmLargeUpload} className="sm:flex-1">
+              Upload Anyway
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

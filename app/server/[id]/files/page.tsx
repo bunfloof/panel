@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useFilesStore, cleanDirectoryPath } from '@/stores/filesStore'
+import { useShallow } from 'zustand/react/shallow'
 import { loadDirectory, FileObject } from '@/api/server/files'
 import { httpErrorToHuman } from '@/api/http'
 import useSWR, { mutate } from 'swr'
@@ -84,9 +85,16 @@ export default function FilesPage() {
   const [sortBy, setSortBy] = useState<string>('name')
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
 
-  // Files state management
+  // Files state management - use useShallow to prevent re-renders from upload progress
   const { directory, selectedFiles, setDirectory, setSelectedFiles } =
-    useFilesStore()
+    useFilesStore(
+      useShallow((state) => ({
+        directory: state.directory,
+        selectedFiles: state.selectedFiles,
+        setDirectory: state.setDirectory,
+        setSelectedFiles: state.setSelectedFiles,
+      }))
+    )
 
   // Copy to clipboard function
   const copyToClipboard = (text: string, message = 'Copied to clipboard') => {
@@ -94,126 +102,131 @@ export default function FilesPage() {
     toast.success(message)
   }
 
-  // SFTP Popover component
-  const SftpButton = () => (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="w-full sm:w-auto">
-          <Server className="h-4 w-4 mr-2" />
-          SFTP
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-80" align="end">
-        <div className="space-y-4">
-          <h3 className="font-semibold text-lg flex flex-wrap items-baseline gap-2">
-            SFTP Details
-            <small className="text-muted-foreground font-normal flex flex-wrap items-center gap-x-2 min-w-0 shrink relative">
-              <a
-                href="https://filezilla-project.org/download.php?type=client"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-foreground whitespace-nowrap inline-flex items-center gap-1"
-              >
-                FileZilla
-                <ExternalLink size={12} className="opacity-80" />
-              </a>
-              <a
-                href="https://winscp.net/eng/download.php"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-foreground whitespace-nowrap inline-flex items-center gap-1"
-              >
-                WinSCP
-                <ExternalLink size={12} className="opacity-80" />
-              </a>
-            </small>
-          </h3>
-
-          <div className="space-y-3">
-            <div>
-              <label className="text-sm font-medium text-muted-foreground block mb-1">
-                Server Address
-              </label>
-              <div className="relative group">
-                <input
-                  type="text"
-                  value={
-                    server?.sftpDetails
-                      ? `sftp://${server.sftpDetails.ip}:${server.sftpDetails.port}`
-                      : ''
-                  }
-                  readOnly
-                  onClick={() =>
-                    server?.sftpDetails &&
-                    copyToClipboard(
-                      `sftp://${server.sftpDetails.ip}:${server.sftpDetails.port}`
-                    )
-                  }
-                  className="w-full p-2 pr-8 bg-primary-foreground border rounded-md cursor-pointer hover:bg-muted/50 transition-colors"
-                />
-                <button
-                  onClick={() =>
-                    server?.sftpDetails &&
-                    copyToClipboard(
-                      `sftp://${server.sftpDetails.ip}:${server.sftpDetails.port}`
-                    )
-                  }
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+  // SFTP Popover component - memoized to prevent re-creation on store updates
+  const SftpButton = useMemo(
+    () => (
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button variant="outline" size="sm" className="w-full sm:w-auto">
+            <Server className="h-4 w-4 mr-2" />
+            SFTP
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-80" align="end">
+          <div className="space-y-4">
+            <h3 className="font-semibold text-lg flex flex-wrap items-baseline gap-2">
+              SFTP Details
+              <small className="text-muted-foreground font-normal flex flex-wrap items-center gap-x-2 min-w-0 shrink relative">
+                <a
+                  href="https://filezilla-project.org/download.php?type=client"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-foreground whitespace-nowrap inline-flex items-center gap-1"
                 >
-                  <CopyIcon size={16} />
-                </button>
+                  FileZilla
+                  <ExternalLink size={12} className="opacity-80" />
+                </a>
+                <a
+                  href="https://winscp.net/eng/download.php"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-foreground whitespace-nowrap inline-flex items-center gap-1"
+                >
+                  WinSCP
+                  <ExternalLink size={12} className="opacity-80" />
+                </a>
+              </small>
+            </h3>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-sm font-medium text-muted-foreground block mb-1">
+                  Server Address
+                </label>
+                <div className="relative group">
+                  <input
+                    type="text"
+                    value={
+                      server?.sftpDetails
+                        ? `sftp://${server.sftpDetails.ip}:${server.sftpDetails.port}`
+                        : ''
+                    }
+                    readOnly
+                    onClick={() =>
+                      server?.sftpDetails &&
+                      copyToClipboard(
+                        `sftp://${server.sftpDetails.ip}:${server.sftpDetails.port}`
+                      )
+                    }
+                    className="w-full p-2 pr-8 bg-primary-foreground border rounded-md cursor-pointer hover:bg-muted/50 transition-colors"
+                  />
+                  <button
+                    onClick={() =>
+                      server?.sftpDetails &&
+                      copyToClipboard(
+                        `sftp://${server.sftpDetails.ip}:${server.sftpDetails.port}`
+                      )
+                    }
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <CopyIcon size={16} />
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-muted-foreground block mb-1">
+                  Username
+                </label>
+                <div className="relative group">
+                  <input
+                    type="text"
+                    value={
+                      user && server ? `${user.username}.${server.id}` : ''
+                    }
+                    readOnly
+                    onClick={() =>
+                      user &&
+                      server &&
+                      copyToClipboard(`${user.username}.${server.id}`)
+                    }
+                    className="w-full p-2 pr-8 bg-primary-foreground border rounded-md cursor-pointer hover:bg-muted/50 transition-colors"
+                  />
+                  <button
+                    onClick={() =>
+                      user &&
+                      server &&
+                      copyToClipboard(`${user.username}.${server.id}`)
+                    }
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <CopyIcon size={16} />
+                  </button>
+                </div>
               </div>
             </div>
 
-            <div>
-              <label className="text-sm font-medium text-muted-foreground block mb-1">
-                Username
-              </label>
-              <div className="relative group">
-                <input
-                  type="text"
-                  value={user && server ? `${user.username}.${server.id}` : ''}
-                  readOnly
-                  onClick={() =>
-                    user &&
-                    server &&
-                    copyToClipboard(`${user.username}.${server.id}`)
-                  }
-                  className="w-full p-2 pr-8 bg-primary-foreground border rounded-md cursor-pointer hover:bg-muted/50 transition-colors"
-                />
-                <button
-                  onClick={() =>
-                    user &&
-                    server &&
-                    copyToClipboard(`${user.username}.${server.id}`)
-                  }
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
-                >
-                  <CopyIcon size={16} />
-                </button>
-              </div>
+            <div className="flex items-center justify-between text-xs text-muted-foreground p-3 border-l-4 border-primary/70 bg-muted/20 rounded">
+              <span>
+                Your SFTP password is the same as the password you use to access
+                this panel.
+              </span>
+              <a
+                href={
+                  user && server
+                    ? `sftp://${user.username}.${server.id}@${server.sftpDetails.ip}:${server.sftpDetails.port}`
+                    : '#'
+                }
+                className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-8 px-3 ml-4"
+              >
+                Launch SFTP
+              </a>
             </div>
           </div>
-
-          <div className="flex items-center justify-between text-xs text-muted-foreground p-3 border-l-4 border-primary/70 bg-muted/20 rounded">
-            <span>
-              Your SFTP password is the same as the password you use to access
-              this panel.
-            </span>
-            <a
-              href={
-                user && server
-                  ? `sftp://${user.username}.${server.id}@${server.sftpDetails.ip}:${server.sftpDetails.port}`
-                  : '#'
-              }
-              className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-8 px-3 ml-4"
-            >
-              Launch SFTP
-            </a>
-          </div>
-        </div>
-      </PopoverContent>
-    </Popover>
+        </PopoverContent>
+      </Popover>
+    ),
+    [server, user, copyToClipboard]
   )
 
   // Extract directory from URL query parameters and update state
@@ -337,9 +350,7 @@ export default function FilesPage() {
         <FileManagerBreadcrumbs />
 
         <div className="grid grid-cols-2 sm:flex gap-2 w-full md:w-auto justify-end mb-2 md:mb-0">
-          <div className="col-span-1">
-            <SftpButton />
-          </div>
+          <div className="col-span-1">{SftpButton}</div>
           <NewDirectoryButton
             onComplete={() => handleFileOperation('add', [])}
             className="col-span-1"
