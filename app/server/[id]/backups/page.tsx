@@ -17,16 +17,20 @@ import { useWebSocketStore } from '@/stores/websocketStore'
 
 export default function BackupsPage() {
   const params = useParams()
-  const { server, setStatus } = useServerStore()
+  const { server, setStatus, inConflictState, status } = useServerStore()
   const [page, setPage] = useState(1)
   const [serverData, setServerData] = useState<Server | null>(null)
 
   // Get server ID from context with fallback to params
   const serverId = server?.uuid || (params?.id as string)
 
+  // Check if we're in a conflict state - don't make API calls if so
+  const isInConflict = inConflictState || status === 'restoring_backup'
+
   // Fetch the full server data to get feature limits
   useEffect(() => {
-    if (!serverId) return
+    // Don't fetch if in conflict state - the main server fetch will handle showing the conflict screen
+    if (!serverId || isInConflict) return
 
     const fetchServerData = async () => {
       try {
@@ -38,7 +42,7 @@ export default function BackupsPage() {
     }
 
     fetchServerData()
-  }, [serverId])
+  }, [serverId, isInConflict])
 
   // Create backup context provider values
   const contextValue = { page, setPage }
@@ -124,7 +128,7 @@ export default function BackupsPage() {
         <Alert className="mb-6 border-amber-500/50 bg-amber-500/10 dark:bg-amber-500/20">
           <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
           <AlertDescription className="text-amber-800 dark:text-amber-300">
-            lol
+            These are local backups. Don't be like SpringRacks who lost all their data because their backups were stored on the same server. Use Bero backups instead for off-site backups.
           </AlertDescription>
         </Alert>
 
@@ -239,6 +243,11 @@ export default function BackupsPage() {
         </div>
       </div>
     )
+  }
+
+  // If we're in conflict state, don't render anything - let the layout handle it
+  if (isInConflict) {
+    return null
   }
 
   // If we're still loading the server data, show a loading spinner

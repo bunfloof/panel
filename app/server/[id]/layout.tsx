@@ -26,21 +26,19 @@ interface ServerLayoutProps {
 }
 
 export default function ServerLayout({ children }: ServerLayoutProps) {
-  // Get all server state from our custom hook
-  const { server, loading, error, inConflictState, isConsoleTab } =
+  const { server, loading, error, inConflictState, isConsoleTab, status } =
     useServerStateManager()
+  
+  // Show conflict screen if in conflict state or status indicates restoration
+  const shouldShowConflict = inConflictState || status === 'restoring_backup'
 
   const pathname = usePathname()
 
   // Dynamically update page title based on current page and server name
   useEffect(() => {
     if (server?.name && pathname) {
-      // Extract the page name from the pathname
-      // e.g., /server/abc123/console -> Console
       const pathParts = pathname.split('/').filter(Boolean)
       const pageName = pathParts[pathParts.length - 1]
-
-      // Capitalize and format the page name
       const formattedPageName = pageName
         .split('-')
         .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -50,24 +48,22 @@ export default function ServerLayout({ children }: ServerLayoutProps) {
     }
 
     return () => {
-      // Reset to default title when leaving server pages
       document.title = 'Pterodactyl Panel'
     }
   }, [server?.name, pathname])
 
   return (
     <ServerSubNavigation serverId={server?.id || ''}>
-      {/* WebSocket status banner - shows at top when there are connection issues */}
       <WebSocketStatus />
 
-      {/* Show conflict state renderer for issues like suspended server or transferring */}
-      {inConflictState && <ConflictStateRenderer />}
+      {/* Show conflict state renderer when server is in a conflict state */}
+      {shouldShowConflict && <ConflictStateRenderer />}
 
       {/* Show loading state */}
-      {loading && !server && <ServerLoading />}
+      {loading && !server && !shouldShowConflict && <ServerLoading />}
 
-      {/* Show error state */}
-      {error && !inConflictState && (
+      {/* Show error state for non-conflict errors */}
+      {error && !shouldShowConflict && (
         <div className="p-6 max-w-4xl mx-auto">
           <div className="rounded-lg bg-destructive/10 p-6 border border-destructive/20">
             <h3 className="text-lg font-semibold mb-2 text-destructive">
@@ -78,19 +74,15 @@ export default function ServerLayout({ children }: ServerLayoutProps) {
         </div>
       )}
 
-      {/* Show content:
-          - When not in conflict state
-          - OR when it's the console tab (which should always be visible)
-      */}
+      {/* Show content when not in conflict (or on console tab) */}
       <Suspense fallback={<ServerLoading />}>
-        {(!inConflictState || isConsoleTab) &&
+        {server &&
           !loading &&
           !error &&
-          server &&
+          (!shouldShowConflict || isConsoleTab) &&
           children}
       </Suspense>
 
-      {/* Upload overlay - persists across all server pages */}
       <UploadOverlay />
     </ServerSubNavigation>
   )
