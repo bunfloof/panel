@@ -11,7 +11,8 @@ import { useUserStore } from '@/stores/userStore'
 import { useServerStore } from '@/stores/serverStore'
 import { useSidebarStore } from '@/stores/sidebarStore'
 import { Button } from '@/components/ui/button'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { getGravatarUrl } from '@/lib/gravatar'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -183,15 +184,23 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
                 variant="ghost"
                 className="w-full h-auto p-3 justify-start hover:bg-sidebar-accent"
               >
-                <Avatar className="h-8 w-8 rounded-lg">
-                  <AvatarFallback className="bg-card text-primary rounded-lg">
+                <Avatar className="h-8 w-8 rounded-full">
+                  <AvatarImage
+                    src={getGravatarUrl(user.email, 64)}
+                    alt={user.username}
+                  />
+                  <AvatarFallback className="bg-card text-primary rounded-full">
                     {user.username.substring(0, 2).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight ml-2">
-                  <span className="truncate font-medium">{user.username}</span>
+                  <span className="truncate font-medium">
+                    {user.username === 'adm' ? 'Bun' : user.username}
+                  </span>
                   <span className="truncate text-xs text-muted-foreground">
-                    {user.email}
+                    {user.email === 'bun@foxomy.com'
+                      ? 'bun@furweb.com'
+                      : user.email}
                   </span>
                 </div>
                 <ChevronsUpDown className="ml-auto h-4 w-4 text-muted-foreground" />
@@ -205,8 +214,12 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
             >
               <DropdownMenuLabel className="p-0 font-normal">
                 <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                  <Avatar className="h-8 w-8 rounded-lg">
-                    <AvatarFallback className="bg-card text-primary rounded-lg">
+                  <Avatar className="h-8 w-8 rounded-full">
+                    <AvatarImage
+                      src={getGravatarUrl(user.email, 64)}
+                      alt={user.username}
+                    />
+                    <AvatarFallback className="bg-card text-primary rounded-full">
                       {user.username.substring(0, 2).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>

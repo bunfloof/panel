@@ -17,7 +17,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { getGravatarUrl } from '@/lib/gravatar'
 
 export default function MainNavigation() {
   const pathname = usePathname()
@@ -120,6 +121,10 @@ export default function MainNavigation() {
                     aria-label="User menu"
                   >
                     <Avatar className="h-8 w-8">
+                      <AvatarImage
+                        src={getGravatarUrl(user.email, 64)}
+                        alt={user.username}
+                      />
                       <AvatarFallback className="bg-card text-primary">
                         {user.username.substring(0, 2).toUpperCase()}
                       </AvatarFallback>
