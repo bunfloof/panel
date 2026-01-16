@@ -14,7 +14,7 @@ import MainNavigation from '@/app/components/MainNavigation'
 import MainSubNavigation from '@/app/components/MainSubNavigation'
 import GlobalSidebar from '@/app/components/GlobalSidebar'
 import { useCurrentNavItems } from '@/hooks/useCurrentNavItems'
-
+import { Spinner } from '@/components/ui/spinner'
 
 interface AuthGuardProps {
   children: ReactNode
@@ -120,7 +120,11 @@ function AuthGuardContent({ children }: AuthGuardProps) {
 
   // Redirecting state
   if (authState === 'redirecting') {
-    return null
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Spinner size="lg" />
+      </div>
+    )
   }
 
   // Auth pages render without navigation
@@ -130,7 +134,11 @@ function AuthGuardContent({ children }: AuthGuardProps) {
 
   // Protected routes require authentication
   if (authState !== 'authenticated' || !user) {
-    return null
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Spinner size="lg" />
+      </div>
+    )
   }
 
   // Calculate content margin for desktop sidebar push behavior
@@ -156,7 +164,11 @@ function AuthGuardContent({ children }: AuthGuardProps) {
 }
 
 function AuthGuardFallback() {
-  return null // or a loading spinner if desired
+  return (
+    <div className="flex min-h-screen items-center justify-center">
+      <Spinner size="lg" />
+    </div>
+  )
 }
 
 export function AuthGuard({ children }: AuthGuardProps) {
