@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, Suspense } from 'react'
 import { Spinner } from '@/components/ui/spinner'
 import { useSearchParams } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-import { AlertCircle, X } from 'lucide-react'
+import { AlertCircle, X, ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import ActivityLogEntry from './components/ActivityLogEntry'
 import { ActivityLog } from '@/api/account/activity'
@@ -82,14 +82,120 @@ const transformActivityLog = (data: ActivityLogResponse): ActivityLog => ({
   },
 })
 
+interface PaginationData {
+  total: number
+  count: number
+  perPage: number
+  currentPage: number
+  totalPages: number
+}
+
+interface PaginationFooterProps {
+  pagination: PaginationData
+  onPageSelect: (page: number) => void
+}
+
+function PaginationFooter({ pagination, onPageSelect }: PaginationFooterProps) {
+  const start = (pagination.currentPage - 1) * pagination.perPage
+  const end = start + pagination.count
+
+  const { currentPage: current, totalPages: total } = pagination
+
+  // Calculate previous and next page numbers (up to 2 each)
+  const pages = { previous: [] as number[], next: [] as number[] }
+  for (let i = 1; i <= 2; i++) {
+    if (current - i >= 1) {
+      pages.previous.push(current - i)
+    }
+    if (current + i <= total) {
+      pages.next.push(current + i)
+    }
+  }
+
+  if (pagination.total === 0) {
+    return null
+  }
+
+  return (
+    <div className="flex items-center justify-between mt-4">
+      <p className="text-sm text-muted-foreground">
+        Showing&nbsp;
+        <span className="font-semibold text-foreground">
+          {Math.max(start + 1, Math.min(pagination.total, 1))}
+        </span>
+        &nbsp;to&nbsp;
+        <span className="font-semibold text-foreground">{end}</span> of&nbsp;
+        <span className="font-semibold text-foreground">
+          {pagination.total}
+        </span>{' '}
+        results.
+      </p>
+      {pagination.totalPages > 1 && (
+        <div className="flex space-x-1">
+          {/* First page button */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => onPageSelect(1)}
+            disabled={pages.previous.length !== 2}
+            className="h-8 w-8 p-0"
+          >
+            <ChevronsLeft className="w-4 h-4" />
+          </Button>
+
+          {/* Previous pages */}
+          {pages.previous.reverse().map((value) => (
+            <Button
+              key={`previous-${value}`}
+              variant="ghost"
+              size="sm"
+              onClick={() => onPageSelect(value)}
+              className="h-8 w-8 p-0"
+            >
+              {value}
+            </Button>
+          ))}
+
+          {/* Current page */}
+          <Button variant="default" size="sm" className="h-8 w-8 p-0">
+            {current}
+          </Button>
+
+          {/* Next pages */}
+          {pages.next.map((value) => (
+            <Button
+              key={`next-${value}`}
+              variant="ghost"
+              size="sm"
+              onClick={() => onPageSelect(value)}
+              className="h-8 w-8 p-0"
+            >
+              {value}
+            </Button>
+          ))}
+
+          {/* Last page button */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => onPageSelect(total)}
+            disabled={pages.next.length !== 2}
+            className="h-8 w-8 p-0"
+          >
+            <ChevronsRight className="w-4 h-4" />
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function ActivityPageContent() {
   const searchParams = useSearchParams()
   const eventFilter = searchParams?.get('event')
-  const ipFilter = searchParams?.get('ip')
-  const pageParam = searchParams?.get('page')
 
   const [activities, setActivities] = useState<ActivityLog[]>([])
-  const [pagination, setPagination] = useState({
+  const [pagination, setPagination] = useState<PaginationData>({
     total: 0,
     count: 0,
     perPage: 25,
@@ -99,10 +205,9 @@ function ActivityPageContent() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const [page, setPage] = useState(pageParam ? parseInt(pageParam) : 1)
+  const [page, setPage] = useState(1)
   const [filters, setFilters] = useState({
     event: eventFilter || undefined,
-    ip: ipFilter || undefined,
   })
 
   // Fetch activity logs directly
@@ -119,10 +224,6 @@ function ActivityPageContent() {
 
       if (filters.event) {
         queryParams.append('filter[event]', filters.event)
-      }
-
-      if (filters.ip) {
-        queryParams.append('filter[ip]', filters.ip)
       }
 
       const { data } = await axios.get<ActivityLogsResponse>(
@@ -152,42 +253,34 @@ function ActivityPageContent() {
   // Fetch when component mounts or when filters/page change
   useEffect(() => {
     fetchActivityLogs()
-  }, [page, filters, fetchActivityLogs])
+  }, [fetchActivityLogs])
 
   // Update filters when search params change
   useEffect(() => {
     setFilters({
       event: eventFilter || undefined,
-      ip: ipFilter || undefined,
     })
-
-    if (pageParam) {
-      setPage(parseInt(pageParam))
-    } else {
-      setPage(1)
-    }
-  }, [eventFilter, ipFilter, pageParam])
+    setPage(1) // Reset to first page when filters change
+  }, [eventFilter])
 
   const clearFilters = () => {
     setFilters({
       event: undefined,
-      ip: undefined,
     })
     setPage(1)
+    // Clear the URL params by navigating to the base URL
+    window.history.replaceState(null, '', window.location.pathname)
   }
 
-  const hasFilters = !!(filters.event || filters.ip)
-
-  const handlePageChange = (newPage: number) => {
-    setPage(newPage)
-  }
+  const hasFilters = !!filters.event
 
   return (
-    <div className="container mx-auto">
-      <div className="flex justify-between items-center">
-        {hasFilters && (
+    <div className="max-w-5xl mx-auto">
+      {/* Clear filters button - positioned on the right like Pterodactyl */}
+      {hasFilters && (
+        <div className="flex justify-end mb-2">
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={clearFilters}
             className="gap-2"
@@ -195,8 +288,8 @@ function ActivityPageContent() {
             Clear Filters
             <X className="h-4 w-4" />
           </Button>
-        )}
-      </div>
+        </div>
+      )}
 
       {error && (
         <Alert variant="destructive" className="mb-6">
@@ -211,119 +304,30 @@ function ActivityPageContent() {
           <Spinner className="w-8 h-8" />
         </div>
       ) : !activities.length ? (
-        <div className="bg-primary-foreground border rounded-lg">
-          <div className="p-6 text-center py-16 text-muted-foreground">
-            <p>No activity logs found for your account.</p>
-          </div>
-        </div>
+        <p className="text-sm text-center text-muted-foreground py-8">
+          No activity logs found for your account.
+        </p>
       ) : (
-        <div className="bg-primary-foreground border rounded-lg overflow-hidden">
-          <div className="bg-muted/20 px-4 py-3 border-b">
-            <h2 className="font-medium">Activity History</h2>
-          </div>
-          <div className="divide-y">
-            {activities.map((activity) => (
-              <ActivityLogEntry key={activity.id} activity={activity} />
-            ))}
-          </div>
+        <div className="bg-card rounded-lg border overflow-hidden">
+          {activities.map((activity) => (
+            <ActivityLogEntry key={activity.id} activity={activity} />
+          ))}
         </div>
       )}
 
-      {pagination.totalPages > 1 && (
-        <div className="flex justify-center mt-6">
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handlePageChange(pagination.currentPage - 1)}
-              disabled={pagination.currentPage <= 1}
-            >
-              Previous
-            </Button>
-
-            <div className="flex items-center gap-1">
-              {pagination.currentPage > 1 && (
-                <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handlePageChange(1)}
-                  >
-                    1
-                  </Button>
-
-                  {pagination.currentPage > 3 && (
-                    <span className="text-muted-foreground">...</span>
-                  )}
-
-                  {pagination.currentPage > 2 && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        handlePageChange(pagination.currentPage - 1)
-                      }
-                    >
-                      {pagination.currentPage - 1}
-                    </Button>
-                  )}
-                </>
-              )}
-
-              <Button variant="default" size="sm">
-                {pagination.currentPage}
-              </Button>
-
-              {pagination.currentPage < pagination.totalPages && (
-                <>
-                  {pagination.currentPage < pagination.totalPages - 1 && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        handlePageChange(pagination.currentPage + 1)
-                      }
-                    >
-                      {pagination.currentPage + 1}
-                    </Button>
-                  )}
-
-                  {pagination.currentPage < pagination.totalPages - 2 && (
-                    <span className="text-muted-foreground">...</span>
-                  )}
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handlePageChange(pagination.totalPages)}
-                  >
-                    {pagination.totalPages}
-                  </Button>
-                </>
-              )}
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handlePageChange(pagination.currentPage + 1)}
-              disabled={pagination.currentPage >= pagination.totalPages}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      )}
+      {/* Pagination footer - Pterodactyl style */}
+      <PaginationFooter
+        pagination={pagination}
+        onPageSelect={(newPage) => setPage(newPage)}
+      />
     </div>
   )
 }
 
 function LoadingFallback() {
   return (
-    <div className="container mx-auto">
-      <div className="flex justify-center items-center py-20">
-        <Spinner className="w-8 h-8" />
-      </div>
+    <div className="flex justify-center items-center py-20">
+      <Spinner className="w-8 h-8" />
     </div>
   )
 }

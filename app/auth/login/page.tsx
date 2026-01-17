@@ -240,6 +240,7 @@ export default function LoginPage() {
                 <Button
                   variant="link"
                   type="button"
+                  tabIndex={-1}
                   className="p-0 h-auto text-xs text-muted-foreground hover:text-primary"
                   onClick={handleForgotPassword}
                   disabled={isResettingPassword}

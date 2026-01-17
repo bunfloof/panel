@@ -102,15 +102,16 @@ export default function NetworkPage() {
     }
 
     try {
-      const newAllocation = await createAllocation({
+      await createAllocation({
         token: user.token,
         serverUuid: server.uuid,
         ip: dedicatedIpInfo.ip,
         port,
       })
 
-      // Update local state
-      setAllocations((prev) => [...prev, newAllocation])
+      // Refetch allocations to get the real ID from the server
+      // (the custom allocation API doesn't return the allocation ID)
+      await fetchAllocations()
 
       toast.success('Custom allocation created successfully')
     } catch (error) {

@@ -81,7 +81,8 @@ function md5(string: string): string {
   function convertToWordArray(string: string) {
     let messageLength = string.length
     let numberOfWordsTemp1 = messageLength + 8
-    let numberOfWordsTemp2 = (numberOfWordsTemp1 - (numberOfWordsTemp1 % 64)) / 64
+    let numberOfWordsTemp2 =
+      (numberOfWordsTemp1 - (numberOfWordsTemp1 % 64)) / 64
     let numberOfWords = (numberOfWordsTemp2 + 1) * 16
     let wordArray = Array(numberOfWords - 1).fill(0)
     let bytePosition = 0
@@ -214,7 +215,12 @@ function md5(string: string): string {
     d = addUnsigned(d, DD)
   }
 
-  return (wordToHex(a) + wordToHex(b) + wordToHex(c) + wordToHex(d)).toLowerCase()
+  return (
+    wordToHex(a) +
+    wordToHex(b) +
+    wordToHex(c) +
+    wordToHex(d)
+  ).toLowerCase()
 }
 
 /**

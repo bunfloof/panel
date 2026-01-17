@@ -65,6 +65,7 @@
     "codemirror": "^6.0.1",
     "cronstrue": "^2.61.0",
     "date-fns": "^4.1.0",
+    "flag-icons": "^7.5.0",
     "framer-motion": "^12.6.3",
     "install": "^0.13.0",
     "lodash": "^4.17.21",

@@ -74,13 +74,12 @@ export default function MainNavigation() {
     }
   }, [pathname, server])
 
+  // Handle logout
   const handleLogout = async () => {
     setIsLoggingOut(true)
     try {
       await userLogout()
-      // Use router for client-side navigation
       router.push('/auth/login')
-      // Force a refresh to clear any client-side state if needed
       router.refresh()
     } catch (error) {
       toast.error('Failed to log out' + error)

@@ -153,15 +153,23 @@ export const useWebSocketStore = create<WebSocketState>()(
         // Check if we already have an active socket for this server
         const existingSocket = get().socket
         const existingServerInfo = get().currentServerInfo
-        if (
-          existingSocket &&
-          existingSocket.readyState === WebSocket.OPEN &&
-          existingServerInfo?.uuid === serverInfo.uuid
-        ) {
-          console.log(
-            '[WS] Already connected to this server, skipping reconnection'
-          )
-          return
+        const isConnected = get().connected
+        
+        if (existingSocket && existingServerInfo?.uuid === serverInfo.uuid) {
+          const readyState = existingSocket.readyState
+          console.log('[WS] Existing socket found for this server, readyState:', readyState, 'connected:', isConnected)
+          
+          // If socket is OPEN and we're connected, skip reconnection
+          if (readyState === WebSocket.OPEN && isConnected) {
+            console.log('[WS] Already connected to this server, skipping reconnection')
+            return
+          }
+          
+          // If socket is CONNECTING, wait for it
+          if (readyState === WebSocket.CONNECTING) {
+            console.log('[WS] Socket is still connecting, skipping duplicate connection attempt')
+            return
+          }
         }
 
         activeConnection = true
@@ -237,11 +245,9 @@ export const useWebSocketStore = create<WebSocketState>()(
           }
 
           ws.onclose = (event) => {
+            // Log with timestamp for debugging timing issues
             console.log(
-              '[WS] Socket closed - code:',
-              event.code,
-              'reason:',
-              event.reason
+              `[WS] Socket closed at ${new Date().toISOString()} - code: ${event.code}, reason: "${event.reason}", wasClean: ${event.wasClean}`
             )
             set({ connected: false })
             activeConnection = false

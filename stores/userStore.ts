@@ -167,13 +167,8 @@ export const useUserStore = create<UserState>()(
       },
 
       logout: async () => {
-        try {
-          await authLogout()
-          get().reset()
-        } catch (err) {
-          console.error('[ERROR] Failed to logout:', err)
-          throw err
-        }
+        await authLogout()
+        get().reset()
       },
 
       reset: () => {

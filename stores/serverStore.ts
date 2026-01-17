@@ -228,8 +228,12 @@ export const useServerStore = create<ServerState>()(
             return serverInfo
           }
 
-          set({ server: serverInfo, error: null, loading: false })
-          get().updateConflictState()
+          // Clear restoring_backup status if it was set from a previous conflict
+          // The actual live status will be set by WebSocket
+          const currentStatus = get().status
+          const newStatus = currentStatus === 'restoring_backup' ? null : currentStatus
+          
+          set({ server: serverInfo, error: null, loading: false, status: newStatus, inConflictState: false })
 
           // Fetch extended server data and subdomain asynchronously
           if (serverInfo.internalId) {

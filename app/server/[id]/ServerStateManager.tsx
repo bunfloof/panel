@@ -25,17 +25,18 @@ export function useServerStateManager() {
   // Check if current tab is console
   const isConsoleTab = pathname?.endsWith('/console')
 
-  // Get store hooks
-  const {
-    fetchServer,
-    server,
-    loading,
-    error,
-    inConflictState,
-    status,
-    setPermissions,
-  } = useServerStore()
-  const { connect, disconnect } = useWebSocketStore()
+  // Get store hooks with individual selectors to prevent unnecessary re-renders
+  // Destructuring the entire store would cause re-renders on any state change
+  const fetchServer = useServerStore((state) => state.fetchServer)
+  const server = useServerStore((state) => state.server)
+  const loading = useServerStore((state) => state.loading)
+  const error = useServerStore((state) => state.error)
+  const inConflictState = useServerStore((state) => state.inConflictState)
+  const status = useServerStore((state) => state.status)
+  const setPermissions = useServerStore((state) => state.setPermissions)
+  
+  const connect = useWebSocketStore((state) => state.connect)
+  const disconnect = useWebSocketStore((state) => state.disconnect)
 
   // References for timers and state tracking
   const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null)

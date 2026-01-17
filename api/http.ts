@@ -9,6 +9,9 @@ const http: AxiosInstance = axios.create({
     Accept: 'application/json',
     'Content-Type': 'application/json',
   },
+  // Explicitly configure XSRF token handling for Laravel Sanctum
+  xsrfCookieName: 'XSRF-TOKEN',
+  xsrfHeaderName: 'X-XSRF-TOKEN',
 })
 
 // Simple request/response interceptors without dependency on state

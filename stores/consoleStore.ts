@@ -61,6 +61,9 @@ function batchAddLine(
 // Track last log request time to prevent duplicates
 let lastLogRequestTime = 0
 
+// Track last status to prevent duplicate status messages
+let lastKnownStatus: string | null = null
+
 export const useConsoleStore = create<ConsoleState>()(
   devtools(
     (set, get) => ({
@@ -205,8 +208,17 @@ export const useConsoleStore = create<ConsoleState>()(
 
         const handleStatusChange = (status: any) => {
           if (!status) return
+
+          // Only print status message if the status actually changed
+          // This prevents spam when token is refreshed (auth triggers status event)
+          if (status === lastKnownStatus) {
+            console.log('[DEBUG] Skipping duplicate status message:', status)
+            return
+          }
+
+          lastKnownStatus = status
           batchAddLine(
-            'Server detected as ' + status + '...\u001b[0m',
+            'Server marked as ' + status + '...\u001b[0m',
             get().addConsoleLines
           )
         }
@@ -256,14 +268,17 @@ export const useConsoleStore = create<ConsoleState>()(
         set({ command: '' })
       },
 
-      reset: () =>
+      reset: () => {
+        // Reset the last known status tracker when console is reset
+        lastKnownStatus = null
         set({
           command: '',
           commandHistory: [],
           historyIndex: -1,
           consoleLines: [],
           logsRequested: false,
-        }),
+        })
+      },
     }),
     { name: 'console-store' }
   )

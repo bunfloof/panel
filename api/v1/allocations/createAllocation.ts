@@ -42,8 +42,10 @@ export default async ({
   )
 
   // Transform the response to match Allocation interface
+  // NOTE: This API doesn't return the allocation ID, so we use a placeholder.
+  // Callers should refetch allocations from the server to get the real ID.
   return {
-    id: Date.now(), // Temporary ID, will be replaced by server response
+    id: -1, // Placeholder - API doesn't return the real ID
     ip: data.allocation.ip,
     port: data.allocation.port,
     alias: null,
@@ -51,6 +53,3 @@ export default async ({
     isDefault: false,
   }
 }
-
-
-

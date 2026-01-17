@@ -1,14 +1,13 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, Suspense } from 'react'
 import { Spinner } from '@/components/ui/spinner'
 import { useSearchParams } from 'next/navigation'
 import { useServerStore } from '@/stores/serverStore'
 import { Button } from '@/components/ui/button'
-import { AlertCircle, X } from 'lucide-react'
+import { AlertCircle, X, ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import ActivityLogEntry from './components/ActivityLogEntry'
-import { Pagination } from './components/Pagination'
 import axios from 'axios'
 import { ActivityLog } from '@/api/server/activity'
 
@@ -77,21 +76,129 @@ const transformActivityLog = (data: ActivityLogResponse): ActivityLog => ({
             data.attributes.relationships.actor.attributes.created_at
           ),
           updatedAt: new Date(
-            data.attributes.relationships.actor.attributes.created_at
+            data.attributes.relationships.actor.attributes.updated_at
           ),
         }
       : null,
   },
 })
 
-export default function ActivityPage() {
+interface PaginationData {
+  total: number
+  count: number
+  perPage: number
+  currentPage: number
+  totalPages: number
+}
+
+interface PaginationFooterProps {
+  pagination: PaginationData
+  onPageSelect: (page: number) => void
+}
+
+function PaginationFooter({ pagination, onPageSelect }: PaginationFooterProps) {
+  const start = (pagination.currentPage - 1) * pagination.perPage
+  const end = start + pagination.count
+
+  const { currentPage: current, totalPages: total } = pagination
+
+  // Calculate previous and next page numbers (up to 2 each)
+  const pages = { previous: [] as number[], next: [] as number[] }
+  for (let i = 1; i <= 2; i++) {
+    if (current - i >= 1) {
+      pages.previous.push(current - i)
+    }
+    if (current + i <= total) {
+      pages.next.push(current + i)
+    }
+  }
+
+  if (pagination.total === 0) {
+    return null
+  }
+
+  return (
+    <div className="flex items-center justify-between mt-4">
+      <p className="text-sm text-muted-foreground">
+        Showing&nbsp;
+        <span className="font-semibold text-foreground">
+          {Math.max(start + 1, Math.min(pagination.total, 1))}
+        </span>
+        &nbsp;to&nbsp;
+        <span className="font-semibold text-foreground">{end}</span> of&nbsp;
+        <span className="font-semibold text-foreground">
+          {pagination.total}
+        </span>{' '}
+        results.
+      </p>
+      {pagination.totalPages > 1 && (
+        <div className="flex space-x-1">
+          {/* First page button */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => onPageSelect(1)}
+            disabled={pages.previous.length !== 2}
+            className="h-8 w-8 p-0"
+          >
+            <ChevronsLeft className="w-4 h-4" />
+          </Button>
+
+          {/* Previous pages */}
+          {pages.previous.reverse().map((value) => (
+            <Button
+              key={`previous-${value}`}
+              variant="ghost"
+              size="sm"
+              onClick={() => onPageSelect(value)}
+              className="h-8 w-8 p-0"
+            >
+              {value}
+            </Button>
+          ))}
+
+          {/* Current page */}
+          <Button variant="default" size="sm" className="h-8 w-8 p-0">
+            {current}
+          </Button>
+
+          {/* Next pages */}
+          {pages.next.map((value) => (
+            <Button
+              key={`next-${value}`}
+              variant="ghost"
+              size="sm"
+              onClick={() => onPageSelect(value)}
+              className="h-8 w-8 p-0"
+            >
+              {value}
+            </Button>
+          ))}
+
+          {/* Last page button */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => onPageSelect(total)}
+            disabled={pages.next.length !== 2}
+            className="h-8 w-8 p-0"
+          >
+            <ChevronsRight className="w-4 h-4" />
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ActivityPageContent() {
   const { server } = useServerStore()
   const serverId = server?.uuid as string
   const searchParams = useSearchParams()
   const eventFilter = searchParams?.get('event')
 
   const [activities, setActivities] = useState<ActivityLog[]>([])
-  const [pagination, setPagination] = useState({
+  const [pagination, setPagination] = useState<PaginationData>({
     total: 0,
     count: 0,
     perPage: 25,
@@ -148,32 +255,39 @@ export default function ActivityPage() {
 
   // Fetch when component mounts or when filters/page change
   useEffect(() => {
-    fetchActivityLogs()
-  }, [fetchActivityLogs])
+    if (serverId) {
+      fetchActivityLogs()
+    }
+  }, [fetchActivityLogs, serverId])
 
   // Update filters when search params change
   useEffect(() => {
     setFilters({
       event: eventFilter || undefined,
     })
+    setPage(1) // Reset to first page when filters change
   }, [eventFilter])
 
   const clearFilters = () => {
     setFilters({
       event: undefined,
     })
-    // You would normally update URL here with router.push
+    setPage(1)
+    // Clear the URL params by navigating to the base URL
+    window.history.replaceState(null, '', window.location.pathname)
   }
 
   const hasFilters = !!filters.event
 
   return (
-    <div className="container mx-auto p-4">
-      <h1 className="text-3xl font-bold mb-4">Activity Logs</h1>
-      <div className="flex justify-between items-center">
-        {hasFilters && (
+    <div className="p-4 max-w-5xl mx-auto">
+      <h1 className="text-2xl font-semibold mb-4">Activity</h1>
+
+      {/* Clear filters button - positioned on the right like Pterodactyl */}
+      {hasFilters && (
+        <div className="flex justify-end mb-2">
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={clearFilters}
             className="gap-2"
@@ -181,8 +295,8 @@ export default function ActivityPage() {
             Clear Filters
             <X className="h-4 w-4" />
           </Button>
-        )}
-      </div>
+        </div>
+      )}
 
       {error && (
         <Alert variant="destructive" className="mb-6">
@@ -197,29 +311,38 @@ export default function ActivityPage() {
           <Spinner className="w-8 h-8" />
         </div>
       ) : !activities.length ? (
-        <div className="text-center py-16 text-muted-foreground">
-          <p>No activity logs available for this server.</p>
-        </div>
+        <p className="text-sm text-center text-muted-foreground py-8">
+          No activity logs available for this server.
+        </p>
       ) : (
-        <div className="rounded-md border mb-6 overflow-hidden">
-          <div className="bg-muted/50 px-4 py-3 text-sm font-medium">
-            Activity History
-          </div>
-          <div className="divide-y">
-            {activities.map((activity) => (
-              <ActivityLogEntry key={activity.id} activity={activity} />
-            ))}
-          </div>
+        <div className="bg-card rounded-lg border overflow-hidden">
+          {activities.map((activity) => (
+            <ActivityLogEntry key={activity.id} activity={activity} />
+          ))}
         </div>
       )}
 
-      {pagination.totalPages > 1 && (
-        <Pagination
-          totalPages={pagination.totalPages}
-          currentPage={pagination.currentPage}
-          onPageChange={(newPage) => setPage(newPage)}
-        />
-      )}
+      {/* Pagination footer - Pterodactyl style */}
+      <PaginationFooter
+        pagination={pagination}
+        onPageSelect={(newPage) => setPage(newPage)}
+      />
     </div>
+  )
+}
+
+function LoadingFallback() {
+  return (
+    <div className="flex justify-center items-center py-20">
+      <Spinner className="w-8 h-8" />
+    </div>
+  )
+}
+
+export default function ActivityPage() {
+  return (
+    <Suspense fallback={<LoadingFallback />}>
+      <ActivityPageContent />
+    </Suspense>
   )
 }

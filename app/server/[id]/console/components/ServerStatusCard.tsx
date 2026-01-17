@@ -182,7 +182,7 @@ export default function ServerStatusCard() {
 
   // Get limits from server or from received stats
   const memoryLimit = server?.limits?.memory || stats.memoryLimit || 1000 // in MB
-  const cpuLimit = server?.limits?.cpu || 100 // percentage
+  const cpuLimit = server?.limits?.cpu || Infinity // percentage
   const diskLimit = server?.limits?.disk || 1000 // in MB
 
   // Convert disk bytes to MB for comparison with limit
@@ -269,7 +269,7 @@ export default function ServerStatusCard() {
               State
               {defaultIpPort && (
                 <span
-                  className="ml-1 text-xs text-muted-foreground hover:text-primary cursor-pointer select-none"
+                  className="ml-1 text-xs text-muted-foreground hover:text-primary transition-colors cursor-pointer select-none"
                   onClick={() => {
                     navigator.clipboard.writeText(defaultIpPort)
                     toast.success(`Copied ${defaultIpPort} to clipboard`)
@@ -306,7 +306,7 @@ export default function ServerStatusCard() {
               {stats.cpu.toFixed(2)}%
             </span>
             <span className="ml-1 font-semibold text-xs text-muted-foreground truncate">
-              / {cpuLimit}%
+              / {cpuLimit === Infinity ? '∞' : `${cpuLimit}%`}
             </span>
           </div>
         </StatWithChartBackground>
