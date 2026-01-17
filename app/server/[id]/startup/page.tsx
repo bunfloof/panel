@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import getServerStartup from '@/api/server/startup/getServerStartup'
 import setSelectedDockerImage from '@/api/server/startup/setSelectedDockerImage'
+import updateDockerImage from '@/api/v1/application/updateDockerImage'
 import VariableTable from './components/VariableTable'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -14,16 +15,19 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useServerStore } from '@/stores/serverStore'
+import { useUserStore } from '@/stores/userStore'
 
 export default function StartupPage() {
   const { server } = useServerStore()
+  const { data: user } = useUserStore()
   const serverId = server?.uuid as string
   const [loading, setLoading] = useState(false)
+  const [adminLoading, setAdminLoading] = useState(false)
 
   // Fetch startup data
   const { data, error, isLoading, mutate } = getServerStartup(serverId)
 
-  // Handle Docker image change
+  // Handle Docker image change (normal)
   const handleDockerImageChange = async (value: string) => {
     try {
       setLoading(true)
@@ -35,6 +39,30 @@ export default function StartupPage() {
       console.error(error)
     } finally {
       setLoading(false)
+    }
+  }
+
+  // Handle Docker image change (admin override for locked images)
+  const handleAdminDockerImageChange = async (value: string) => {
+    if (!user?.token || !server?.internalId) return
+    try {
+      setAdminLoading(true)
+      await updateDockerImage(user.token, {
+        server_id: server.internalId as number,
+        dockerImage: value,
+      })
+      toast.success('Docker image updated successfully')
+      // Update the server store with the new docker image so the UI updates
+      useServerStore.getState().setServer({
+        ...server,
+        dockerImage: value,
+      })
+      mutate()
+    } catch (error) {
+      toast.error('Failed to update Docker image')
+      console.error(error)
+    } finally {
+      setAdminLoading(false)
     }
   }
 
@@ -113,17 +141,68 @@ export default function StartupPage() {
           </div>
         ) : (
           <div className="space-y-2 max-w-md">
-            <div className="p-3 border rounded bg-muted/50">
-              {currentDockerImage || 'No image selected'}
-            </div>
-            {isCustomImage && (
-              <p className="text-xs text-muted-foreground">
-                This server’s Docker image has been manually set by an
-                administrator and cannot be changed.
-              </p>
+            {isCustomImage ? (
+              <>
+                <div className="p-3 border rounded bg-muted/50">
+                  {currentDockerImage || 'No image selected'}
+                </div>
+
+                <p className="text-xs text-muted-foreground">
+                  This server&apos;s Docker image has been manually set.
+                </p>
+                {data && Object.keys(data.dockerImages).length > 0 && (
+                  <>
+                    <h2 className="text-lg font-medium">Change Docker Image</h2>
+                    <Select
+                      disabled={adminLoading}
+                      onValueChange={handleAdminDockerImageChange}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Select Docker image" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(data.dockerImages).map(
+                          ([key, value]) => (
+                            <SelectItem key={value} value={value}>
+                              {key}
+                            </SelectItem>
+                          )
+                        )}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      Select a Docker image to use when running this server
+                      instance.
+                    </p>
+                  </>
+                )}
+              </>
+            ) : (
+              <div className="p-3 border rounded bg-muted/50">
+                {currentDockerImage || 'No image selected'}
+              </div>
             )}
           </div>
         )}
+        <div className="text-sm text-muted-foreground">
+          <p>
+            Please select the correct Java version for your server:
+            <br />
+            <span>Java 8 = Minecraft/Forge/Fabric version 1.16 and below</span>
+            <br />
+            <span>
+              Java 11 = Minecraft/Paper/Vanilla version 1.16 and below
+            </span>
+            <br />
+            <span>
+              Java 17 = Minecraft/Vanilla/Forge/Fabric version 1.18 and above
+            </span>
+            <br />
+            <span>
+              Java 21 = Minecraft/Vanilla/Forge/Fabric version 1.20.5 and above
+            </span>
+          </p>
+        </div>
       </div>
 
       {/* Variables Section */}
