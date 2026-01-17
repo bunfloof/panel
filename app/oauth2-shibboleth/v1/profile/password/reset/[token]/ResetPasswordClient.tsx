@@ -31,7 +31,7 @@ export function ResetPasswordClient({ token }: { token: string }) {
 
   if (!email) {
     if (typeof window !== 'undefined') {
-      router.replace('/auth/password/reset')
+      router.replace('/oauth2-shibboleth/v1/profile/password/reset')
     }
     return null
   }
@@ -79,7 +79,7 @@ export function ResetPasswordClient({ token }: { token: string }) {
         }
       } else if (response.sendToLogin) {
         setTimeout(() => {
-          router.push('/auth/login')
+          router.push('/oauth2-shibboleth/v1/profile')
         }, 1500)
       }
     } catch (error) {
@@ -140,7 +140,7 @@ export function ResetPasswordClient({ token }: { token: string }) {
 
           <div className="text-center">
             <Link
-              href="/auth/login"
+              href="/oauth2-shibboleth/v1/profile"
               className="text-xs text-muted-foreground hover:text-primary"
             >
               Return to Login

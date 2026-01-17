@@ -131,7 +131,7 @@ export default function RequestPasswordResetPage() {
 
           <div className="text-center">
             <Link
-              href="/auth/login"
+              href="/oauth2-shibboleth/v1/profile"
               className="text-xs text-muted-foreground hover:text-primary"
             >
               Return to Login

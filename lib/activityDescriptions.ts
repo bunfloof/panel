@@ -38,7 +38,10 @@ function getNestedProperty(properties: Properties, path: string): string {
   return String(current)
 }
 
-const activityDescriptions: Record<string, string | ((props: Properties) => string)> = {
+const activityDescriptions: Record<
+  string,
+  string | ((props: Properties) => string)
+> = {
   // Auth events
   'auth:fail': 'Failed log in',
   'auth:success': 'Logged in',
@@ -48,12 +51,18 @@ const activityDescriptions: Record<string, string | ((props: Properties) => stri
   'auth:recovery-token': 'Used two-factor recovery token',
   'auth:token': 'Solved two-factor challenge',
   'auth:ip-blocked': (props) =>
-    `Blocked request from unlisted IP address for ${getProperty(props, 'identifier')}`,
+    `Blocked request from unlisted IP address for ${getProperty(
+      props,
+      'identifier'
+    )}`,
   'auth:sftp.fail': 'Failed SFTP log in',
 
   // User account events
   'user:account.email-changed': (props) =>
-    `Changed email from ${getProperty(props, 'old')} to ${getProperty(props, 'new')}`,
+    `Changed email from ${getProperty(props, 'old')} to ${getProperty(
+      props,
+      'new'
+    )}`,
   'user:account.password-changed': 'Changed password',
   'user:api-key.create': (props) =>
     `Created new API key ${getProperty(props, 'identifier')}`,
@@ -81,11 +90,17 @@ const activityDescriptions: Record<string, string | ((props: Properties) => stri
   'server:backup.delete': (props) =>
     `Deleted the ${getProperty(props, 'name')} backup`,
   'server:backup.restore': (props) =>
-    `Restored the ${getProperty(props, 'name')} backup (deleted files: ${getProperty(props, 'truncate')})`,
+    `Restored the ${getProperty(
+      props,
+      'name'
+    )} backup (deleted files: ${getProperty(props, 'truncate')})`,
   'server:backup.restore-complete': (props) =>
     `Completed restoration of the ${getProperty(props, 'name')} backup`,
   'server:backup.restore-failed': (props) =>
-    `Failed to complete restoration of the ${getProperty(props, 'name')} backup`,
+    `Failed to complete restoration of the ${getProperty(
+      props,
+      'name'
+    )} backup`,
   'server:backup.start': (props) =>
     `Started a new backup ${getProperty(props, 'name')}`,
   'server:backup.complete': (props) =>
@@ -120,9 +135,15 @@ const activityDescriptions: Record<string, string | ((props: Properties) => stri
   'server:file.copy': (props) =>
     `Created a copy of ${getProperty(props, 'file')}`,
   'server:file.create-directory': (props) =>
-    `Created directory ${getProperty(props, 'directory')}${getProperty(props, 'name')}`,
+    `Created directory ${getProperty(props, 'directory')}${getProperty(
+      props,
+      'name'
+    )}`,
   'server:file.decompress': (props) =>
-    `Decompressed ${getProperty(props, 'files')} in ${getProperty(props, 'directory')}`,
+    `Decompressed ${getProperty(props, 'files')} in ${getProperty(
+      props,
+      'directory'
+    )}`,
   'server:file.delete': (props) => {
     const count = props.count as number | undefined
     const directory = getProperty(props, 'directory')
@@ -133,10 +154,12 @@ const activityDescriptions: Record<string, string | ((props: Properties) => stri
     const fileName = files?.[0] || getNestedProperty(props, 'files.0')
     return `Deleted ${directory}${fileName}`
   },
-  'server:file.download': (props) =>
-    `Downloaded ${getProperty(props, 'file')}`,
+  'server:file.download': (props) => `Downloaded ${getProperty(props, 'file')}`,
   'server:file.pull': (props) =>
-    `Downloaded a remote file from ${getProperty(props, 'url')} to ${getProperty(props, 'directory')}`,
+    `Downloaded a remote file from ${getProperty(
+      props,
+      'url'
+    )} to ${getProperty(props, 'directory')}`,
   'server:file.rename': (props) => {
     const count = props.count as number | undefined
     const directory = getProperty(props, 'directory')
@@ -169,7 +192,9 @@ const activityDescriptions: Record<string, string | ((props: Properties) => stri
     if (count && count > 1) {
       return `Modified the contents of ${count} files`
     }
-    return `Modified the contents of ${files?.[0] || getNestedProperty(props, 'files.0')}`
+    return `Modified the contents of ${
+      files?.[0] || getNestedProperty(props, 'files.0')
+    }`
   },
   'server:sftp.delete': (props) => {
     const count = props.count as number | undefined
@@ -185,7 +210,9 @@ const activityDescriptions: Record<string, string | ((props: Properties) => stri
     if (count && count > 1) {
       return `Created ${count} directories`
     }
-    return `Created the ${files?.[0] || getNestedProperty(props, 'files.0')} directory`
+    return `Created the ${
+      files?.[0] || getNestedProperty(props, 'files.0')
+    } directory`
   },
   'server:sftp.rename': (props) => {
     const count = props.count as number | undefined
@@ -201,7 +228,10 @@ const activityDescriptions: Record<string, string | ((props: Properties) => stri
   'server:allocation.create': (props) =>
     `Added ${getProperty(props, 'allocation')} to the server`,
   'server:allocation.notes': (props) =>
-    `Updated the notes for ${getProperty(props, 'allocation')} from "${getProperty(props, 'old')}" to "${getProperty(props, 'new')}"`,
+    `Updated the notes for ${getProperty(
+      props,
+      'allocation'
+    )} from "${getProperty(props, 'old')}" to "${getProperty(props, 'new')}"`,
   'server:allocation.primary': (props) =>
     `Set ${getProperty(props, 'allocation')} as the primary server allocation`,
   'server:allocation.delete': (props) =>
@@ -219,23 +249,41 @@ const activityDescriptions: Record<string, string | ((props: Properties) => stri
 
   // Task events
   'server:task.create': (props) =>
-    `Created a new "${getProperty(props, 'action')}" task for the ${getProperty(props, 'name')} schedule`,
+    `Created a new "${getProperty(props, 'action')}" task for the ${getProperty(
+      props,
+      'name'
+    )} schedule`,
   'server:task.update': (props) =>
-    `Updated the "${getProperty(props, 'action')}" task for the ${getProperty(props, 'name')} schedule`,
+    `Updated the "${getProperty(props, 'action')}" task for the ${getProperty(
+      props,
+      'name'
+    )} schedule`,
   'server:task.delete': (props) =>
     `Deleted a task for the ${getProperty(props, 'name')} schedule`,
 
   // Settings events
   'server:settings.rename': (props) =>
-    `Renamed the server from ${getProperty(props, 'old')} to ${getProperty(props, 'new')}`,
+    `Renamed the server from ${getProperty(props, 'old')} to ${getProperty(
+      props,
+      'new'
+    )}`,
   'server:settings.description': (props) =>
-    `Changed the server description from ${getProperty(props, 'old')} to ${getProperty(props, 'new')}`,
+    `Changed the server description from ${getProperty(
+      props,
+      'old'
+    )} to ${getProperty(props, 'new')}`,
 
   // Startup events
   'server:startup.edit': (props) =>
-    `Changed the ${getProperty(props, 'variable')} variable from "${getProperty(props, 'old')}" to "${getProperty(props, 'new')}"`,
+    `Changed the ${getProperty(props, 'variable')} variable from "${getProperty(
+      props,
+      'old'
+    )}" to "${getProperty(props, 'new')}"`,
   'server:startup.image': (props) =>
-    `Updated the Docker Image for the server from ${getProperty(props, 'old')} to ${getProperty(props, 'new')}`,
+    `Updated the Docker Image for the server from ${getProperty(
+      props,
+      'old'
+    )} to ${getProperty(props, 'new')}`,
 
   // Subuser events
   'server:subuser.create': (props) =>
@@ -264,20 +312,19 @@ export function getActivityDescription(
   }
 
   // Fallback: format the event name nicely
-  return event
-    .replace(/:/g, ' - ')
-    .replace(/\./g, ' ')
-    .replace(/_/g, ' ')
+  return event.replace(/:/g, ' - ').replace(/\./g, ' ').replace(/_/g, ' ')
 }
 
 /**
  * Wrap property values with formatting for display
  * Matches the original Pterodactyl behavior of wrapping values in <strong> tags
  */
-export function wrapProperties(
-  value: unknown
-): unknown {
-  if (value === null || typeof value === 'string' || typeof value === 'number') {
+export function wrapProperties(value: unknown): unknown {
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'number'
+  ) {
     return value
   }
 

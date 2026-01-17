@@ -101,7 +101,7 @@ export default function LoginPage() {
 
         if (response.confirmationToken) {
           // For 2FA/checkpoint, preserve the 'from' parameter
-          const checkpointUrl = `/auth/login/checkpoint?token=${
+          const checkpointUrl = `/oauth2-shibboleth/v1/profile/checkpoint?token=${
             response.confirmationToken
           }${fromUrl ? `&from=${encodeURIComponent(fromUrl)}` : ''}`
           router.push(checkpointUrl)
@@ -200,11 +200,11 @@ export default function LoginPage() {
 
   return (
     <>
-      <Card className="shadow-lg">
+      <Card className="shadow-xl backdrop-blur-lg bg-white/70 dark:bg-zinc-900/80 border-zinc-300 dark:border-white/10">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl">Login</CardTitle>
+          <CardTitle className="text-2xl">Authentication Service</CardTitle>
           <CardDescription>
-            Enter your credentials to access your account
+            Enter your credentials to access PTERODACTYL PANEL.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -227,7 +227,9 @@ export default function LoginPage() {
                   onChange={handleChange}
                   disabled={isSubmitting}
                   required
-                  className={emailError ? 'border-destructive' : ''}
+                  className={`bg-white dark:bg-zinc-800 border-zinc-300 dark:border-zinc-700 ${
+                    emailError ? 'border-destructive' : ''
+                  }`}
                 />
                 {emailError && (
                   <p className="text-xs text-destructive">{emailError}</p>
@@ -264,6 +266,7 @@ export default function LoginPage() {
                 onChange={handleChange}
                 disabled={isSubmitting}
                 required
+                className="bg-white dark:bg-zinc-800 border-zinc-300 dark:border-zinc-700"
               />
             </div>
 
@@ -282,7 +285,11 @@ export default function LoginPage() {
               </div>
             )}
 
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
+            <Button
+              type="submit"
+              className="w-full bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-700 dark:hover:bg-zinc-600"
+              disabled={isSubmitting}
+            >
               {isSubmitting && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}

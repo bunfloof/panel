@@ -49,7 +49,7 @@ export default function UpdatePasswordBox() {
 
       // Redirect to login after password change
       setTimeout(() => {
-        window.location.href = '/app/auth/login'
+        window.location.href = '/app/oauth2-shibboleth/v1/profile'
       }, 2000)
     } catch (error) {
       toast.error(httpErrorToHuman(error))

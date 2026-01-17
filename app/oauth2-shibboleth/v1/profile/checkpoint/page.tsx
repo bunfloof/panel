@@ -34,7 +34,7 @@ export default function CheckpointPage() {
   // Redirect to login if no token is present
   if (!token) {
     if (typeof window !== 'undefined') {
-      router.replace('/auth/login')
+      router.replace('/oauth2-shibboleth/v1/profile')
     }
     return null
   }
@@ -152,7 +152,7 @@ export default function CheckpointPage() {
 
             <div className="text-center">
               <Link
-                href="/auth/login"
+                href="/oauth2-shibboleth/v1/profile"
                 className="text-xs text-muted-foreground hover:text-primary"
               >
                 Return to Login

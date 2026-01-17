@@ -112,7 +112,7 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
     setIsLoggingOut(true)
     try {
       await userLogout()
-      router.push('/auth/login')
+      router.push('/oauth2-shibboleth/v1/profile')
       router.refresh()
     } catch (error) {
       toast.error('Failed to log out' + error)

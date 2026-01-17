@@ -33,7 +33,9 @@ function AuthGuardContent({ children }: AuthGuardProps) {
   const isCheckingRef = useRef(false)
 
   const navItems = useCurrentNavItems()
-  const isAuthPath = pathname?.startsWith('/auth/')
+  const isAuthPath =
+    pathname === '/oauth2-shibboleth/v1/profile' ||
+    pathname?.startsWith('/oauth2-shibboleth/v1/profile/')
 
   // Handle desktop/mobile detection
   useEffect(() => {
@@ -82,7 +84,7 @@ function AuthGuardContent({ children }: AuthGuardProps) {
         setAuthState('authenticated')
       } else {
         setAuthState('redirecting')
-        const redirectUrl = `/auth/login${
+        const redirectUrl = `/oauth2-shibboleth/v1/profile${
           pathname ? `?from=${encodeURIComponent(pathname)}` : ''
         }`
         await router.push(redirectUrl)
@@ -98,7 +100,7 @@ function AuthGuardContent({ children }: AuthGuardProps) {
 
       // For protected routes, redirect to login on error
       setAuthState('redirecting')
-      const redirectUrl = `/auth/login${
+      const redirectUrl = `/oauth2-shibboleth/v1/profile${
         pathname ? `?from=${encodeURIComponent(pathname)}` : ''
       }`
       await router.push(redirectUrl)

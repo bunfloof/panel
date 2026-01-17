@@ -103,7 +103,9 @@ export default function RecaptchaTestPage() {
         <Button
           variant="outline"
           className="w-full mt-4"
-          onClick={() => (window.location.href = '/app/auth/login')}
+          onClick={() =>
+            (window.location.href = '/app/oauth2-shibboleth/v1/profile')
+          }
         >
           Return to Login
         </Button>

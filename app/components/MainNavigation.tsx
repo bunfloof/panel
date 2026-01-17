@@ -79,7 +79,7 @@ export default function MainNavigation() {
     setIsLoggingOut(true)
     try {
       await userLogout()
-      router.push('/auth/login')
+      router.push('/oauth2-shibboleth/v1/profile')
       router.refresh()
     } catch (error) {
       toast.error('Failed to log out' + error)
@@ -170,15 +170,17 @@ export default function MainNavigation() {
             </>
           )}
 
-          {!isLoading && !user && !pathname?.startsWith('/auth') && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => router.push('/auth/login')}
-            >
-              Log in
-            </Button>
-          )}
+          {!isLoading &&
+            !user &&
+            !pathname?.startsWith('/oauth2-shibboleth/v1/profile') && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push('/oauth2-shibboleth/v1/profile')}
+              >
+                Log in
+              </Button>
+            )}
 
           {isLoading && (
             <div className="h-8 w-8 flex items-center justify-center">
