@@ -34,7 +34,7 @@ export function useServerStateManager() {
   const inConflictState = useServerStore((state) => state.inConflictState)
   const status = useServerStore((state) => state.status)
   const setPermissions = useServerStore((state) => state.setPermissions)
-  
+
   const connect = useWebSocketStore((state) => state.connect)
   const disconnect = useWebSocketStore((state) => state.disconnect)
 

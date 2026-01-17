@@ -1,15 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useServerStore } from '@/stores/serverStore'
 import { Button } from '@/components/ui/button'
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+  Modal,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+} from './Modal'
 import {
   Form,
   FormControl,
@@ -47,10 +47,25 @@ export default function ChmodFileModal({
   const { server } = useServerStore()
   const serverId = server?.uuid as string
   const [error, setError] = useState<string | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  // Focus input and place cursor at end when modal opens
+  useEffect(() => {
+    if (open) {
+      const timer = setTimeout(() => {
+        const input = inputRef.current
+        if (input) {
+          input.focus()
+          const len = input.value.length
+          input.setSelectionRange(len, len)
+        }
+      }, 50)
+      return () => clearTimeout(timer)
+    }
+  }, [open])
 
   const { directory, setSelectedFiles } = useFilesStore()
 
-  // Set up form validation
   const formSchema = z.object({
     mode: z
       .string()
@@ -76,11 +91,9 @@ export default function ChmodFileModal({
 
       await chmodFiles(serverId, directory, data)
 
-      // Clear selection and close modal
       setSelectedFiles([])
       onOpenChange(false)
 
-      // Call the completion callback instead of reloading
       if (onComplete) {
         onComplete()
       }
@@ -91,11 +104,11 @@ export default function ChmodFileModal({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Change File Permissions</DialogTitle>
-        </DialogHeader>
+    <Modal open={open} onOpenChange={onOpenChange}>
+      <ModalContent>
+        <ModalHeader>
+          <ModalTitle>Change File Permissions</ModalTitle>
+        </ModalHeader>
 
         {error && (
           <Alert variant="destructive" className="mb-4">
@@ -112,7 +125,14 @@ export default function ChmodFileModal({
                 <FormItem>
                   <FormLabel>File Mode (Octal)</FormLabel>
                   <FormControl>
-                    <Input {...field} placeholder="0755" autoFocus />
+                    <Input
+                      {...field}
+                      ref={(el) => {
+                        field.ref(el)
+                        inputRef.current = el
+                      }}
+                      placeholder="0755"
+                    />
                   </FormControl>
                   <p className="text-sm text-gray-500 mt-1">
                     Enter the file permissions in octal format (e.g., 0755 or
@@ -129,7 +149,7 @@ export default function ChmodFileModal({
               </p>
             )}
 
-            <DialogFooter>
+            <ModalFooter>
               <Button
                 type="button"
                 variant="outline"
@@ -138,10 +158,10 @@ export default function ChmodFileModal({
                 Cancel
               </Button>
               <Button type="submit">Update</Button>
-            </DialogFooter>
+            </ModalFooter>
           </form>
         </Form>
-      </DialogContent>
-    </Dialog>
+      </ModalContent>
+    </Modal>
   )
 }

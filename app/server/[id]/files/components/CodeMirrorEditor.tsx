@@ -5,6 +5,12 @@ import { EditorState } from '@codemirror/state'
 import { EditorView, keymap, lineNumbers } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import {
+  search,
+  searchKeymap,
+  highlightSelectionMatches,
+  openSearchPanel,
+} from '@codemirror/search'
+import {
   syntaxHighlighting,
   bracketMatching,
   HighlightStyle,
@@ -54,6 +60,8 @@ const lightTheme = EditorView.theme({
     backgroundColor: '#f5f5f5',
     color: '#6c6c6c',
     border: 'none',
+    paddingLeft: '8px',
+    paddingRight: '4px',
   },
   '.cm-activeLineGutter': {
     backgroundColor: '#e4e4e4',
@@ -63,6 +71,23 @@ const lightTheme = EditorView.theme({
   },
   '.cm-selectionMatch': {
     backgroundColor: 'rgba(180, 215, 255, 0.5)',
+  },
+  '.cm-panels': {
+    backgroundColor: '#f5f5f5',
+    borderBottom: '1px solid #ddd',
+  },
+  '.cm-panel.cm-search': {
+    padding: '8px 12px',
+  },
+  '.cm-panel.cm-search input': {
+    border: '1px solid #ccc',
+    borderRadius: '4px',
+    padding: '4px 8px',
+  },
+  '.cm-panel.cm-search button': {
+    padding: '4px 8px',
+    borderRadius: '4px',
+    marginLeft: '4px',
   },
 })
 
@@ -86,6 +111,8 @@ const darkTheme = EditorView.theme(
       backgroundColor: '#252526',
       color: '#858585',
       border: 'none',
+      paddingLeft: '8px',
+      paddingRight: '6px',
     },
     '.cm-activeLineGutter': {
       backgroundColor: '#2d2d2d',
@@ -101,6 +128,27 @@ const darkTheme = EditorView.theme(
     },
     '&.cm-focused .cm-selectionBackground': {
       backgroundColor: 'rgba(100, 150, 255, 0.3)',
+    },
+    '.cm-panels': {
+      backgroundColor: '#252526',
+      borderBottom: '1px solid #3c3c3c',
+    },
+    '.cm-panel.cm-search': {
+      padding: '8px 12px',
+    },
+    '.cm-panel.cm-search input': {
+      backgroundColor: '#3c3c3c',
+      color: '#d4d4d4',
+      border: '1px solid #555',
+      borderRadius: '4px',
+      padding: '4px 8px',
+    },
+    '.cm-panel.cm-search button': {
+      backgroundColor: '#3c3c3c',
+      color: '#d4d4d4',
+      padding: '4px 8px',
+      borderRadius: '4px',
+      marginLeft: '4px',
     },
   },
   { dark: true }
@@ -249,12 +297,30 @@ export default function CodeMirrorEditor({
     const staticExtensions = [
       lineNumbers(),
       history(),
+      search({ top: true }),
+      highlightSelectionMatches(),
       syntaxHighlighting(isDark ? darkHighlightStyle : lightHighlightStyle),
       bracketMatching(),
       closeBrackets(),
-      keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap]),
+      keymap.of([
+        ...searchKeymap,
+        ...closeBracketsKeymap,
+        ...defaultKeymap,
+        ...historyKeymap,
+      ]),
       isDark ? darkTheme : lightTheme,
       EditorView.lineWrapping,
+      // Explicitly handle Ctrl+F to prevent browser default
+      EditorView.domEventHandlers({
+        keydown: (event, view) => {
+          if ((event.ctrlKey || event.metaKey) && event.key === 'f') {
+            event.preventDefault()
+            openSearchPanel(view)
+            return true
+          }
+          return false
+        },
+      }),
     ]
 
     const view = new EditorView({
@@ -299,10 +365,13 @@ export default function CodeMirrorEditor({
     const extensions = [
       lineNumbers(),
       history(),
+      search({ top: true }),
+      highlightSelectionMatches(),
       syntaxHighlighting(isDark ? darkHighlightStyle : lightHighlightStyle),
       bracketMatching(),
       closeBrackets(),
       keymap.of([
+        ...searchKeymap,
         ...closeBracketsKeymap,
         ...defaultKeymap,
         ...historyKeymap,
@@ -317,6 +386,17 @@ export default function CodeMirrorEditor({
       isDark ? darkTheme : lightTheme,
       getLanguageExtension(mode),
       EditorView.lineWrapping,
+      // Explicitly handle Ctrl+F to prevent browser default
+      EditorView.domEventHandlers({
+        keydown: (event, view) => {
+          if ((event.ctrlKey || event.metaKey) && event.key === 'f') {
+            event.preventDefault()
+            openSearchPanel(view)
+            return true
+          }
+          return false
+        },
+      }),
     ]
 
     // Update state with new extensions but preserve content
@@ -343,9 +423,9 @@ export default function CodeMirrorEditor({
   // Simple container with just one div to hold the editor
   return (
     <div
-      className="border border-border rounded-md overflow-hidden"
+      className="border border-border rounded-md"
       style={{
-        height: '60vh',
+        height: '70vh',
         minHeight: '300px',
         ...style,
       }}

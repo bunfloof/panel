@@ -1,17 +1,17 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useServerStore } from '@/stores/serverStore'
 import { join } from 'path'
 import { Button } from '@/components/ui/button'
 import { FolderPlus } from 'lucide-react'
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+  Modal,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+} from './Modal'
 import { Input } from '@/components/ui/input'
 import { createDirectory } from '@/api/server/files'
 import { useFilesStore } from '@/stores/filesStore'
@@ -41,13 +41,23 @@ export default function NewDirectoryButton({
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   const { server } = useServerStore()
   const serverId = server?.uuid as string
 
   const { directory } = useFilesStore()
 
-  // Set up form validation
+  // Focus input when modal opens
+  useEffect(() => {
+    if (isDialogOpen) {
+      const timer = setTimeout(() => {
+        inputRef.current?.focus()
+      }, 50)
+      return () => clearTimeout(timer)
+    }
+  }, [isDialogOpen])
+
   const formSchema = z.object({
     directoryName: z.string().min(1, 'Directory name is required'),
   })
@@ -66,11 +76,9 @@ export default function NewDirectoryButton({
     try {
       await createDirectory(serverId, directory, values.directoryName)
 
-      // Reset and close
       form.reset()
       setIsDialogOpen(false)
 
-      // Trigger refresh callback instead of page reload
       if (onComplete) {
         onComplete()
       }
@@ -94,11 +102,11 @@ export default function NewDirectoryButton({
         Create Directory
       </Button>
 
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Create Directory</DialogTitle>
-          </DialogHeader>
+      <Modal open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <ModalContent>
+          <ModalHeader>
+            <ModalTitle>Create Directory</ModalTitle>
+          </ModalHeader>
 
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -117,8 +125,11 @@ export default function NewDirectoryButton({
                     <FormControl>
                       <Input
                         {...field}
+                        ref={(el) => {
+                          field.ref(el)
+                          inputRef.current = el
+                        }}
                         placeholder="Enter directory name"
-                        autoFocus
                       />
                     </FormControl>
                     <FormMessage />
@@ -139,7 +150,7 @@ export default function NewDirectoryButton({
                 </Code>
               </div>
 
-              <DialogFooter>
+              <ModalFooter>
                 <Button
                   type="button"
                   variant="outline"
@@ -151,11 +162,11 @@ export default function NewDirectoryButton({
                 <Button type="submit" disabled={isSubmitting}>
                   {isSubmitting ? 'Creating...' : 'Create'}
                 </Button>
-              </DialogFooter>
+              </ModalFooter>
             </form>
           </Form>
-        </DialogContent>
-      </Dialog>
+        </ModalContent>
+      </Modal>
     </>
   )
 }

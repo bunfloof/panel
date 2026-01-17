@@ -443,7 +443,10 @@ function FileObjectRow({ file, onAction }: FileObjectRowProps) {
             {fileRowContent}
           </div>
         </ContextMenuTrigger>
-        <ContextMenuContent className="w-56">
+        <ContextMenuContent
+          className="w-56"
+          onCloseAutoFocus={(e) => e.preventDefault()}
+        >
           <ContextMenuItem
             onClick={() => openModal(setShowRenameModal)}
             className="flex items-center gap-2"

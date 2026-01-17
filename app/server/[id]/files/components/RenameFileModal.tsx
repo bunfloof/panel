@@ -1,15 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useServerStore } from '@/stores/serverStore'
 import { Button } from '@/components/ui/button'
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+  Modal,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+} from './Modal'
 import {
   Form,
   FormControl,
@@ -44,11 +44,26 @@ export default function RenameFileModal({
 }: RenameFileModalProps) {
   const [error, setError] = useState<string | null>(null)
   const { server } = useServerStore()
+  const inputRef = useRef<HTMLInputElement>(null)
   const serverId = server?.uuid as string
+
+  // Focus input and place cursor at end when modal opens
+  useEffect(() => {
+    if (open) {
+      const timer = setTimeout(() => {
+        const input = inputRef.current
+        if (input) {
+          input.focus()
+          const len = input.value.length
+          input.setSelectionRange(len, len)
+        }
+      }, 50)
+      return () => clearTimeout(timer)
+    }
+  }, [open])
 
   const { directory, setSelectedFiles } = useFilesStore()
 
-  // Set up form validation
   const formSchema = z.object({
     name: z.string().min(1, 'Name is required'),
   })
@@ -68,7 +83,6 @@ export default function RenameFileModal({
     setError(null)
 
     try {
-      // Format data for the API
       const data = files.map((file) => ({
         from: file,
         to: useMoveTerminology
@@ -78,11 +92,9 @@ export default function RenameFileModal({
 
       await renameFiles(serverId, directory, data)
 
-      // Clear selection and close modal
       setSelectedFiles([])
       onOpenChange(false)
 
-      // Call the completion callback instead of reloading
       if (onComplete) {
         onComplete()
       }
@@ -101,15 +113,14 @@ export default function RenameFileModal({
     : 'Rename Files'
 
   const label = useMoveTerminology ? 'New Location' : 'New Name'
-
   const buttonText = useMoveTerminology ? 'Move' : 'Rename'
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
+    <Modal open={open} onOpenChange={onOpenChange}>
+      <ModalContent>
+        <ModalHeader>
+          <ModalTitle>{title}</ModalTitle>
+        </ModalHeader>
 
         {error && (
           <Alert variant="destructive" className="mb-4">
@@ -128,12 +139,15 @@ export default function RenameFileModal({
                   <FormControl>
                     <Input
                       {...field}
+                      ref={(el) => {
+                        field.ref(el)
+                        inputRef.current = el
+                      }}
                       placeholder={
                         useMoveTerminology
                           ? '/path/to/directory'
                           : 'filename.ext'
                       }
-                      autoFocus
                     />
                   </FormControl>
                   <FormMessage />
@@ -147,7 +161,7 @@ export default function RenameFileModal({
               </p>
             )}
 
-            <DialogFooter>
+            <ModalFooter>
               <Button
                 type="button"
                 variant="outline"
@@ -156,10 +170,10 @@ export default function RenameFileModal({
                 Cancel
               </Button>
               <Button type="submit">{buttonText}</Button>
-            </DialogFooter>
+            </ModalFooter>
           </form>
         </Form>
-      </DialogContent>
-    </Dialog>
+      </ModalContent>
+    </Modal>
   )
 }

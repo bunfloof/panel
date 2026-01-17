@@ -1,14 +1,15 @@
 'use client'
 
+import { useRef, useEffect } from 'react'
 import { join } from 'path'
 import { Button } from '@/components/ui/button'
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+  Modal,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+} from './Modal'
 import {
   Form,
   FormControl,
@@ -36,8 +37,18 @@ export default function FileNameModal({
   onFileNamed,
 }: FileNameModalProps) {
   const { directory } = useFilesStore()
+  const inputRef = useRef<HTMLInputElement>(null)
 
-  // Set up form validation
+  // Focus input when modal opens
+  useEffect(() => {
+    if (open) {
+      const timer = setTimeout(() => {
+        inputRef.current?.focus()
+      }, 50)
+      return () => clearTimeout(timer)
+    }
+  }, [open])
+
   const formSchema = z.object({
     fileName: z.string().min(1, 'Filename is required'),
   })
@@ -50,23 +61,18 @@ export default function FileNameModal({
   })
 
   const onSubmit = (values: z.infer<typeof formSchema>) => {
-    // Combine directory with file name
     const fullPath = join(directory, values.fileName)
-
-    // Call the parent callback
     onFileNamed(fullPath)
-
-    // Reset form and close modal
     form.reset()
     onOpenChange(false)
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Save File</DialogTitle>
-        </DialogHeader>
+    <Modal open={open} onOpenChange={onOpenChange}>
+      <ModalContent>
+        <ModalHeader>
+          <ModalTitle>Save File</ModalTitle>
+        </ModalHeader>
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -77,7 +83,14 @@ export default function FileNameModal({
                 <FormItem>
                   <FormLabel>File Name</FormLabel>
                   <FormControl>
-                    <Input {...field} placeholder="filename.ext" autoFocus />
+                    <Input
+                      {...field}
+                      ref={(el) => {
+                        field.ref(el)
+                        inputRef.current = el
+                      }}
+                      placeholder="filename.ext"
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -97,7 +110,7 @@ export default function FileNameModal({
               </Code>
             </div>
 
-            <DialogFooter>
+            <ModalFooter>
               <Button
                 type="button"
                 variant="outline"
@@ -106,10 +119,10 @@ export default function FileNameModal({
                 Cancel
               </Button>
               <Button type="submit">Save File</Button>
-            </DialogFooter>
+            </ModalFooter>
           </form>
         </Form>
-      </DialogContent>
-    </Dialog>
+      </ModalContent>
+    </Modal>
   )
 }

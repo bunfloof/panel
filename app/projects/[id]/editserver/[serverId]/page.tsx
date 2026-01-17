@@ -75,6 +75,7 @@ export default function EditServerPage() {
     EnvironmentVariable[]
   >([])
   const [reinstall, setReinstall] = useState(false)
+  const [keepStartupCommand, setKeepStartupCommand] = useState(false)
 
   // Original values to track changes
   const [originalValues, setOriginalValues] = useState<any>(null)
@@ -92,6 +93,9 @@ export default function EditServerPage() {
   const [nests, setNests] = useState<any[]>([])
   const [eggs, setEggs] = useState<any[]>([])
   const [selectedEggDetails, setSelectedEggDetails] = useState<any>(null)
+  const [originalEggStartup, setOriginalEggStartup] = useState<string | null>(
+    null
+  )
   const [error, setError] = useState<string | null>(null)
 
   // Resource allocation data
@@ -150,6 +154,7 @@ export default function EditServerPage() {
           egg: server.egg,
           dockerImage: server.container.image,
           environment: server.container.environment,
+          startupCommand: server.container.startup_command,
         })
 
         // Calculate total allocated resources across all servers
@@ -266,6 +271,14 @@ export default function EditServerPage() {
 
         setSelectedEggDetails(eggDetailsRes.attributes)
 
+        // Store the original egg's default startup command (only once, for the original egg)
+        if (
+          selectedEggId === originalValues?.egg &&
+          originalEggStartup === null
+        ) {
+          setOriginalEggStartup(eggDetailsRes.attributes.startup || '')
+        }
+
         // Set docker image - use current server's image if it's one of the available options
         const availableImages = Object.values(
           eggDetailsRes.attributes.docker_images
@@ -325,6 +338,35 @@ export default function EditServerPage() {
       }
     }
   }, [selectedNestId, selectedEggId, user?.token, eggs, originalValues])
+
+  // Determine if the user has a custom startup command (different from their original egg's default)
+  const hasCustomStartupCommand =
+    originalValues?.startupCommand &&
+    originalEggStartup !== null &&
+    originalValues.startupCommand !== originalEggStartup
+
+  // Handle keepStartupCommand checkbox state based on egg changes
+  useEffect(() => {
+    if (!selectedEggDetails || !originalValues || !hasCustomStartupCommand)
+      return
+
+    // If the user changed the egg type, reset the checkbox
+    if (selectedEggId !== originalValues.egg) {
+      setKeepStartupCommand(false)
+      return
+    }
+
+    // If the egg is the same as original and they have a custom startup command,
+    // auto-check the keepStartupCommand checkbox
+    if (selectedEggId === originalValues.egg && hasCustomStartupCommand) {
+      setKeepStartupCommand(true)
+    }
+  }, [
+    selectedEggDetails,
+    selectedEggId,
+    originalValues,
+    hasCustomStartupCommand,
+  ])
 
   const updateEnvironmentVariable = (envVariable: string, value: string) => {
     setEnvironmentVariables((prev) =>
@@ -458,6 +500,11 @@ export default function EditServerPage() {
         request.reinstall = true
       }
 
+      // Include keep_startup_command if checked
+      if (keepStartupCommand) {
+        request.keep_startup_command = true
+      }
+
       const response = await editServer(user.token, request)
 
       if (response.success) {
@@ -519,6 +566,12 @@ export default function EditServerPage() {
       selectedDockerImage &&
       selectedDockerImage !== originalValues.dockerImage
     ) {
+      return true
+    }
+
+    // Check if keepStartupCommand state differs from expected default
+    // If user has a custom startup command and unchecked the box, it's a change
+    if (hasCustomStartupCommand && !keepStartupCommand) {
       return true
     }
 
@@ -902,9 +955,45 @@ export default function EditServerPage() {
                       <h2 className="text-xl font-medium">
                         Startup Command Preview
                       </h2>
+
+                      {/* Keep Current Startup Command Checkbox - only show if user has a custom startup command */}
+                      {hasCustomStartupCommand && (
+                        <div className="p-4 border border-blue-500/50 bg-blue-500/10 dark:bg-blue-500/20 rounded-lg">
+                          <div className="flex items-start space-x-3">
+                            <input
+                              type="checkbox"
+                              id="keepStartupCommand"
+                              checked={keepStartupCommand}
+                              onChange={(e) =>
+                                setKeepStartupCommand(e.target.checked)
+                              }
+                              className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-border rounded"
+                              disabled={updating}
+                            />
+                            <div className="flex-1">
+                              <Label
+                                htmlFor="keepStartupCommand"
+                                className="text-blue-800 dark:text-blue-300 font-medium cursor-pointer"
+                              >
+                                Keep current startup command
+                              </Label>
+                              <p className="text-sm text-blue-700 dark:text-blue-400 mt-1">
+                                Your server has a custom startup command that
+                                differs from the default. Check this option to
+                                retain your current startup command instead of
+                                using the egg&apos;s default.
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
                       <pre className="p-4 bg-muted/50 border rounded-lg overflow-x-auto font-mono text-sm whitespace-pre-wrap">
                         {(() => {
-                          let command = selectedEggDetails.startup || ''
+                          // Use the original startup command if keepStartupCommand is checked
+                          let command = keepStartupCommand
+                            ? originalValues?.startupCommand || ''
+                            : selectedEggDetails.startup || ''
                           environmentVariables.forEach((variable) => {
                             const placeholder = `{{${variable.env_variable}}}`
                             const value =

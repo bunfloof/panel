@@ -172,7 +172,7 @@ export default function FileEditPage() {
         />
 
         {/* Editor */}
-        <div className="relative border rounded-md h-[60vh]">
+        <div className="relative border rounded-md h-[70vh]">
           <div
             className={`absolute inset-0 bg-black/50 flex items-center justify-center z-10 rounded-md transition-opacity duration-300 ${
               loading || isSaving

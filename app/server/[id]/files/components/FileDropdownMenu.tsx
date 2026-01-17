@@ -305,6 +305,7 @@ export default function FileDropdownMenu({
         <DropdownMenuContent
           align="end"
           className="w-56 p-1" // Added p-1 for consistent padding with ContextMenu
+          onCloseAutoFocus={(e) => e.preventDefault()} // Prevent focus returning to trigger
         >
           <DropdownMenuItem
             onClick={() => openModal('rename')}

@@ -9,65 +9,68 @@ export interface IPGeoData {
 
 // US State name to abbreviation mapping
 const US_STATE_ABBREVIATIONS: Record<string, string> = {
-  'Alabama': 'AL',
-  'Alaska': 'AK',
-  'Arizona': 'AZ',
-  'Arkansas': 'AR',
-  'California': 'CA',
-  'Colorado': 'CO',
-  'Connecticut': 'CT',
-  'Delaware': 'DE',
-  'Florida': 'FL',
-  'Georgia': 'GA',
-  'Hawaii': 'HI',
-  'Idaho': 'ID',
-  'Illinois': 'IL',
-  'Indiana': 'IN',
-  'Iowa': 'IA',
-  'Kansas': 'KS',
-  'Kentucky': 'KY',
-  'Louisiana': 'LA',
-  'Maine': 'ME',
-  'Maryland': 'MD',
-  'Massachusetts': 'MA',
-  'Michigan': 'MI',
-  'Minnesota': 'MN',
-  'Mississippi': 'MS',
-  'Missouri': 'MO',
-  'Montana': 'MT',
-  'Nebraska': 'NE',
-  'Nevada': 'NV',
+  Alabama: 'AL',
+  Alaska: 'AK',
+  Arizona: 'AZ',
+  Arkansas: 'AR',
+  California: 'CA',
+  Colorado: 'CO',
+  Connecticut: 'CT',
+  Delaware: 'DE',
+  Florida: 'FL',
+  Georgia: 'GA',
+  Hawaii: 'HI',
+  Idaho: 'ID',
+  Illinois: 'IL',
+  Indiana: 'IN',
+  Iowa: 'IA',
+  Kansas: 'KS',
+  Kentucky: 'KY',
+  Louisiana: 'LA',
+  Maine: 'ME',
+  Maryland: 'MD',
+  Massachusetts: 'MA',
+  Michigan: 'MI',
+  Minnesota: 'MN',
+  Mississippi: 'MS',
+  Missouri: 'MO',
+  Montana: 'MT',
+  Nebraska: 'NE',
+  Nevada: 'NV',
   'New Hampshire': 'NH',
   'New Jersey': 'NJ',
   'New Mexico': 'NM',
   'New York': 'NY',
   'North Carolina': 'NC',
   'North Dakota': 'ND',
-  'Ohio': 'OH',
-  'Oklahoma': 'OK',
-  'Oregon': 'OR',
-  'Pennsylvania': 'PA',
+  Ohio: 'OH',
+  Oklahoma: 'OK',
+  Oregon: 'OR',
+  Pennsylvania: 'PA',
   'Rhode Island': 'RI',
   'South Carolina': 'SC',
   'South Dakota': 'SD',
-  'Tennessee': 'TN',
-  'Texas': 'TX',
-  'Utah': 'UT',
-  'Vermont': 'VT',
-  'Virginia': 'VA',
-  'Washington': 'WA',
+  Tennessee: 'TN',
+  Texas: 'TX',
+  Utah: 'UT',
+  Vermont: 'VT',
+  Virginia: 'VA',
+  Washington: 'WA',
   'West Virginia': 'WV',
-  'Wisconsin': 'WI',
-  'Wyoming': 'WY',
+  Wisconsin: 'WI',
+  Wyoming: 'WY',
   'District of Columbia': 'DC',
   'Puerto Rico': 'PR',
-  'Guam': 'GU',
+  Guam: 'GU',
   'American Samoa': 'AS',
   'U.S. Virgin Islands': 'VI',
   'Northern Mariana Islands': 'MP',
 }
 
-export function getStateAbbreviation(stateName: string, country: string): string {
+export function getStateAbbreviation(
+  stateName: string,
+  country: string
+): string {
   if (country !== 'US') return stateName
   return US_STATE_ABBREVIATIONS[stateName] || stateName
 }
@@ -201,11 +204,13 @@ export async function getIPLocation(ip: string): Promise<IPGeoData | null> {
         })
 
         // Send request
-        ws!.send(JSON.stringify({
-          api: 'ipinfo',
-          ip: ip,
-          id: requestId,
-        }))
+        ws!.send(
+          JSON.stringify({
+            api: 'ipinfo',
+            ip: ip,
+            id: requestId,
+          })
+        )
 
         // Timeout after 10 seconds
         setTimeout(() => {

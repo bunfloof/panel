@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Upload,
@@ -114,6 +114,21 @@ export default function UploadOverlay() {
   const hasFailedUploads = failedUploads.length > 0
   const hasAnyUploads =
     hasActiveUploads || hasCompletedUploads || hasFailedUploads
+
+  // Track previous active uploads state to detect when all uploads finish
+  const prevHasActiveUploads = useRef(hasActiveUploads)
+
+  useEffect(() => {
+    // If we had active uploads before but now we don't, switch to completed tab
+    if (
+      prevHasActiveUploads.current &&
+      !hasActiveUploads &&
+      hasCompletedUploads
+    ) {
+      setActiveTab('completed')
+    }
+    prevHasActiveUploads.current = hasActiveUploads
+  }, [hasActiveUploads, hasCompletedUploads])
 
   // Limit visible items to prevent performance issues with large uploads
   const visibleUploads = useMemo(
