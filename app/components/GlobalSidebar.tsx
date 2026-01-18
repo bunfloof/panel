@@ -30,6 +30,7 @@ export interface NavItem {
   exact?: boolean
   permission?: string | null
   openInNewTab?: boolean
+  icon?: string // Font Awesome icon class (e.g., "fa-solid fa-house")
 }
 
 interface GlobalSidebarProps {
@@ -162,13 +163,14 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
               href={item.path}
               target={item.openInNewTab ? '_blank' : undefined}
               rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
-              className={`py-2 px-4 rounded-md transition-colors duration-150 ${
+              className={`py-2 px-4 rounded-md transition-colors duration-150 flex items-center gap-3 ${
                 isActive(item)
                   ? 'bg-sidebar-accent text-sidebar-accent-foreground font-medium'
                   : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
               }`}
               onClick={handleSidebarItemClick}
             >
+              {item.icon && <i className={`${item.icon} w-4 text-center`} />}
               {item.name}
             </Link>
           ))}
@@ -193,7 +195,7 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
                     {user.username.substring(0, 2).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
-                <div className="grid flex-1 text-left text-sm leading-tight ml-2">
+                <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">
                     {user.username === 'adm' ? 'Bun' : user.username}
                   </span>

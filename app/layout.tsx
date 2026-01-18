@@ -35,6 +35,29 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Font Awesome Pro v7.1.0 */}
+        <link
+          rel="stylesheet"
+          href="https://site-assets.fontawesome.com/releases/v7.1.0/css/all.css"
+        />
+        <link
+          rel="stylesheet"
+          href="https://site-assets.fontawesome.com/releases/v7.1.0/css/sharp-solid.css"
+        />
+        <link
+          rel="stylesheet"
+          href="https://site-assets.fontawesome.com/releases/v7.1.0/css/sharp-regular.css"
+        />
+        <link
+          rel="stylesheet"
+          href="https://site-assets.fontawesome.com/releases/v7.1.0/css/sharp-light.css"
+        />
+        <link
+          rel="stylesheet"
+          href="https://site-assets.fontawesome.com/releases/v7.1.0/css/duotone.css"
+        />
+      </head>
       <body
         suppressHydrationWarning
         className={`${geistSans.variable} ${geistMono.variable} antialiased font-sans`}

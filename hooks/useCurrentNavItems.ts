@@ -27,76 +27,91 @@ export function useCurrentNavItems(): NavItem[] {
           path: `/server/${serverId}/overview`,
           exact: true,
           permission: null,
+          icon: 'fa-sharp fa-solid fa-gauge-high',
         },
         {
           name: 'Console',
           path: `/server/${serverId}/console`,
           permission: 'websocket.connect',
+          icon: 'fa-sharp fa-solid fa-terminal',
         },
         {
           name: 'Files',
           path: `/server/${serverId}/files`,
           permission: 'file.read',
+          icon: 'fa-sharp fa-solid fa-folder-open',
         },
         {
           name: 'Mods',
           path: `/server/${serverId}/mods/curseforge`,
           permission: 'file.read',
+          icon: 'fa-sharp fa-solid fa-puzzle-piece',
         },
         {
           name: 'Jars',
           path: `/server/${serverId}/jars`,
           permission: 'file.read',
+          icon: 'fa-sharp fa-solid fa-box',
         },
         {
           name: 'Databases',
           path: `/server/${serverId}/databases`,
           permission: 'database.read',
+          icon: 'fa-sharp fa-solid fa-database',
         },
         {
           name: 'Schedules',
           path: `/server/${serverId}/schedules`,
           permission: 'schedule.read',
+          icon: 'fa-sharp fa-solid fa-calendar-clock',
         },
         {
           name: 'Users',
           path: `/server/${serverId}/users`,
           permission: 'user.read',
+          icon: 'fa-sharp fa-solid fa-users',
         },
         {
           name: 'Backups',
           path: `/server/${serverId}/backups`,
           permission: 'backup.read',
+          icon: 'fa-sharp fa-solid fa-cloud-arrow-up',
         },
         {
           name: 'BeroBackups',
           path: `/server/${serverId}/berobackups`,
           permission: 'backup.read',
+          icon: 'fa-sharp fa-solid fa-clock-rotate-left',
         },
         {
           name: 'BorgBackups',
           path: `/server/${serverId}/borgbackups`,
           permission: 'backup.read',
+          icon: 'fa-sharp fa-solid fa-vault',
         },
         {
           name: 'Network',
           path: `/server/${serverId}/network`,
           permission: 'allocation.read',
+          icon: 'fa-sharp fa-solid fa-network-wired',
         },
         {
           name: 'Startup',
           path: `/server/${serverId}/startup`,
           permission: 'startup.read',
+          icon: 'fa-sharp fa-solid fa-rocket-launch',
         },
         {
           name: 'Settings',
           path: `/server/${serverId}/settings`,
           permission: 'startup.read',
+          icon: 'fa-sharp fa-solid fa-gear',
         },
         {
           name: 'Activity',
           path: `/server/${serverId}/activity`,
           permission: 'activity.read',
+          icon: 'fa-sharp fa-solid fa-chart-line',
         },
       ]
 
@@ -107,6 +122,7 @@ export function useCurrentNavItems(): NavItem[] {
           path: adminUrl,
           permission: null, // No permission check needed since we're already checking rootAdmin
           openInNewTab: true,
+          icon: 'fa-sharp fa-solid fa-shield-halved',
         })
       }
 
@@ -119,27 +135,32 @@ export function useCurrentNavItems(): NavItem[] {
         name: 'Projects',
         path: '/projects',
         permission: null,
+        icon: 'fa-sharp fa-solid fa-folder-tree',
       },
       {
         name: 'Dashboard',
         path: '/',
         exact: true,
         permission: null,
+        icon: 'fa-sharp fa-solid fa-house',
       },
       {
         name: 'Account',
         path: '/account',
         permission: null,
+        icon: 'fa-sharp fa-solid fa-user',
       },
       {
         name: 'Support',
         path: '/support',
         permission: null,
+        icon: 'fa-sharp fa-solid fa-life-ring',
       },
       {
         name: 'About',
         path: '/about',
         permission: null,
+        icon: 'fa-sharp fa-solid fa-circle-info',
       },
     ]
   }, [pathname, server?.internalId, userData?.rootAdmin])
