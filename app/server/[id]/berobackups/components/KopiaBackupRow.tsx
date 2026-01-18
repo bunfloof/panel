@@ -82,51 +82,56 @@ export function KopiaBackupRow({
   // Description editing state
   const [description, setDescription] = useState(snapshot.description || '')
   const [isSavingDescription, setIsSavingDescription] = useState(false)
-  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const isFocusedRef = useRef(false)
+  const pendingValueRef = useRef<string | null>(null)
 
-  // Update local description when snapshot changes
+  // Update local description when snapshot changes (only if not focused)
   useEffect(() => {
-    setDescription(snapshot.description || '')
+    if (!isFocusedRef.current) {
+      setDescription(snapshot.description || '')
+    }
   }, [snapshot.description])
 
-  // Auto-save description with debounce
-  const handleDescriptionChange = (value: string) => {
-    setDescription(value)
+  // Save description to server
+  const saveDescription = async (value: string) => {
+    if (!server?.uuid || !user?.token) return
+    if (value === snapshot.description) return
 
-    // Clear previous timeout
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current)
-    }
-
-    // Set new timeout to save
-    saveTimeoutRef.current = setTimeout(async () => {
-      if (!server?.uuid || !user?.token) return
-      if (value === snapshot.description) return
-
-      setIsSavingDescription(true)
-      try {
-        await updateBackup(server.uuid, snapshot.id, value, user.token)
-        // After update, the snapshot ID changes, so we need to refresh
-        onRefresh()
-      } catch (error) {
-        console.error('Failed to update description:', error)
-        toast.error('Failed to save description')
-        // Revert on error
+    setIsSavingDescription(true)
+    pendingValueRef.current = value
+    try {
+      await updateBackup(server.uuid, snapshot.id, value, user.token)
+      // After update, the snapshot ID changes, so we need to refresh
+      onRefresh()
+    } catch (error) {
+      console.error('Failed to update description:', error)
+      toast.error('Failed to save description')
+      // Revert on error only if user hasn't changed it since
+      if (pendingValueRef.current === value) {
         setDescription(snapshot.description || '')
-      } finally {
-        setIsSavingDescription(false)
       }
-    }, 8000) // 800ms debounce
+    } finally {
+      setIsSavingDescription(false)
+      pendingValueRef.current = null
+    }
   }
 
-  // Cleanup timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current)
-      }
+  // Handle description input change
+  const handleDescriptionChange = (value: string) => {
+    setDescription(value)
+  }
+
+  // Save on blur (when user clicks away)
+  const handleDescriptionBlur = () => {
+    isFocusedRef.current = false
+    if (description !== snapshot.description) {
+      saveDescription(description)
     }
-  }, [])
+  }
+
+  const handleDescriptionFocus = () => {
+    isFocusedRef.current = true
+  }
 
   const handlePin = async () => {
     if (!server?.uuid || !user?.token) return
@@ -231,6 +236,8 @@ export function KopiaBackupRow({
               <Input
                 value={description}
                 onChange={(e) => handleDescriptionChange(e.target.value)}
+                onBlur={handleDescriptionBlur}
+                onFocus={handleDescriptionFocus}
                 placeholder="Add description..."
                 className="h-7 text-xs"
                 disabled={isOperationRunning}
