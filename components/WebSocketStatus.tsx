@@ -5,16 +5,12 @@ import { useWebSocketStore } from '@/stores/websocketStore'
 import { motion, AnimatePresence } from 'framer-motion'
 
 export default function WebSocketStatus() {
-  const { connected, error } = useWebSocketStore()
+  const { error } = useWebSocketStore()
 
-  // Match Pterodactyl's behavior: show banner immediately when there's an error
-  // The error is set to 'connecting' during reconnection attempts, or a specific
-  // error message after max attempts are exhausted
-  // Clear the error banner as soon as we're connected
-
-  // Match Pterodactyl: show when error exists and not connected
+  // Match Pterodactyl's behavior: show banner when error exists
+  // The error is cleared when connected (set({ connected: true, error: null }))
   // Original uses: error ? <banner> : null
-  const showBanner = !connected && error
+  const showBanner = !!error
 
   return (
     <AnimatePresence>
