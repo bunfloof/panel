@@ -7,12 +7,50 @@ import { ChevronRightIcon, ArrowDown } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
 import { useServerStore } from '@/stores/serverStore'
 import { useConsoleStore } from '@/stores/consoleStore'
-import { useRouter } from 'next/navigation'
-import styles from './console.module.css'
+import {
+  useConsoleSettingsStore,
+  ThemeColors,
+} from '@/stores/consoleSettingsStore'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { ConsoleToolbar } from './ConsoleToolbar'
 import Anser from 'anser'
 
 // URL regex pattern to detect URLs in console output
 const URL_REGEX = /(https?:\/\/[^\s]+)/g
+
+// Helper function to generate ANSI color style based on theme
+const getAnsiColorStyle = (
+  colorName: string,
+  themeColors: ThemeColors,
+  isBg: boolean = false
+): React.CSSProperties => {
+  const colorMap: Record<string, keyof ThemeColors> = {
+    'ansi-black': 'black',
+    'ansi-red': 'red',
+    'ansi-green': 'green',
+    'ansi-yellow': 'yellow',
+    'ansi-blue': 'blue',
+    'ansi-magenta': 'magenta',
+    'ansi-cyan': 'cyan',
+    'ansi-white': 'white',
+    'ansi-bright-black': 'brightBlack',
+    'ansi-bright-red': 'brightRed',
+    'ansi-bright-green': 'brightGreen',
+    'ansi-bright-yellow': 'brightYellow',
+    'ansi-bright-blue': 'brightBlue',
+    'ansi-bright-magenta': 'brightMagenta',
+    'ansi-bright-cyan': 'brightCyan',
+    'ansi-bright-white': 'brightWhite',
+  }
+
+  const colorKey = colorMap[colorName]
+  if (colorKey && themeColors[colorKey]) {
+    return isBg
+      ? { backgroundColor: themeColors[colorKey] as string }
+      : { color: themeColors[colorKey] as string }
+  }
+  return {}
+}
 
 // Helper function to render text with clickable URLs
 const renderTextWithLinks = (
@@ -23,7 +61,6 @@ const renderTextWithLinks = (
   const parts = text.split(URL_REGEX)
 
   return parts.map((part, i) => {
-    // Check if this part is a URL
     if (part.match(/^https?:\/\//)) {
       return (
         <a
@@ -31,15 +68,20 @@ const renderTextWithLinks = (
           href={part}
           target="_blank"
           rel="noopener noreferrer"
-          className={styles.consoleLink}
-          style={style}
+          style={{
+            ...style,
+            textDecoration: 'underline',
+            cursor: 'pointer',
+            transition: 'opacity 0.2s',
+          }}
+          onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.8')}
+          onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
         >
           {part}
         </a>
       )
     }
 
-    // Regular text
     return part ? (
       <span key={`${key}-${i}`} style={style}>
         {part}
@@ -49,64 +91,78 @@ const renderTextWithLinks = (
 }
 
 // Memoized console line component for performance
-const ConsoleLine = memo(({ line }: { line: string; index: number }) => {
-  try {
-    const anserOutput = Anser.ansiToJson(line, {
-      use_classes: true,
-      remove_empty: true,
-    })
+const ConsoleLine = memo(
+  ({
+    line,
+    themeColors,
+  }: {
+    line: string
+    index: number
+    themeColors: ThemeColors
+  }) => {
+    try {
+      const anserOutput = Anser.ansiToJson(line, {
+        use_classes: true,
+        remove_empty: true,
+      })
 
-    return (
-      <div className={styles.consoleLine}>
-        {anserOutput.map((part, i) => {
-          const style: React.CSSProperties = {}
-          const classNames: string[] = []
+      return (
+        <div
+          style={{
+            userSelect: 'text',
+            WebkitUserSelect: 'text',
+            padding: 0,
+            margin: 0,
+            cursor: 'text',
+          }}
+        >
+          {anserOutput.map((part, i) => {
+            const style: React.CSSProperties = {}
 
-          // Add color classes if present
-          if (part.fg && styles[part.fg]) {
-            classNames.push(styles[part.fg])
-          }
-          if (part.bg && styles[part.bg]) {
-            classNames.push(styles[part.bg])
-          }
-
-          // Add decoration classes
-          if (part.decorations && part.decorations.length > 0) {
-            part.decorations.forEach((d: string) => {
-              if (styles[`ansi-${d}`]) {
-                classNames.push(styles[`ansi-${d}`])
-              }
-            })
-          }
-
-          // Apply inline styles for decorations as fallback
-          if (part.decoration) {
-            if (part.decoration === 'bold') {
-              style.fontWeight = 'bold'
-            } else if (part.decoration === 'italic') {
-              style.fontStyle = 'italic'
-            } else if (part.decoration === 'underline') {
-              style.textDecoration = 'underline'
+            // Apply theme-based colors
+            if (part.fg) {
+              Object.assign(
+                style,
+                getAnsiColorStyle(part.fg, themeColors, false)
+              )
             }
-          }
+            if (part.bg) {
+              Object.assign(
+                style,
+                getAnsiColorStyle(part.bg, themeColors, true)
+              )
+            }
 
-          // Render text with clickable links
-          const className =
-            classNames.length > 0 ? classNames.join(' ') : undefined
-          return (
-            <span key={`part-${i}`} className={className} style={style}>
-              {renderTextWithLinks(part.content, style, `part-${i}`)}
-            </span>
-          )
-        })}
-      </div>
-    )
-  } catch (error) {
-    // Fallback: render plain text if parsing fails
-    console.error('[DEBUG] Error parsing ANSI line:', error)
-    return <div className={styles.consoleLine}>{line}</div>
+            // Apply inline styles for decorations
+            if (part.decoration) {
+              if (part.decoration === 'bold') style.fontWeight = 'bold'
+              else if (part.decoration === 'italic') style.fontStyle = 'italic'
+              else if (part.decoration === 'underline')
+                style.textDecoration = 'underline'
+            }
+
+            if (part.decorations && part.decorations.length > 0) {
+              part.decorations.forEach((d: string) => {
+                if (d === 'bold') style.fontWeight = 'bold'
+                else if (d === 'italic') style.fontStyle = 'italic'
+                else if (d === 'underline') style.textDecoration = 'underline'
+              })
+            }
+
+            return (
+              <span key={`part-${i}`} style={style}>
+                {renderTextWithLinks(part.content, style, `part-${i}`)}
+              </span>
+            )
+          })}
+        </div>
+      )
+    } catch (error) {
+      console.error('[DEBUG] Error parsing ANSI line:', error)
+      return <div style={{ color: themeColors.foreground }}>{line}</div>
+    }
   }
-})
+)
 
 ConsoleLine.displayName = 'ConsoleLine'
 
@@ -121,8 +177,24 @@ function ConsoleClientInner() {
     setServerId,
   } = useConsoleStore()
 
+  const { fontSize, zoom, isFullscreen, getThemeColors, setFullscreen } =
+    useConsoleSettingsStore()
+
+  const themeColors = getThemeColors()
+
   const router = useRouter()
+  const searchParams = useSearchParams()
   const serverId = server?.uuid as string
+
+  // Check if this is a popup window (opened with ?popup=true)
+  const isPopupWindow = searchParams?.get('popup') === 'true'
+
+  // Auto-enable fullscreen in popup mode
+  useEffect(() => {
+    if (isPopupWindow && !isFullscreen) {
+      setFullscreen(true)
+    }
+  }, [isPopupWindow, isFullscreen, setFullscreen])
 
   // Load server-specific command history from localStorage
   useEffect(() => {
@@ -135,6 +207,7 @@ function ConsoleClientInner() {
   const consoleRef = useRef<HTMLDivElement>(null)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const refreshTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const consoleWrapperRef = useRef<HTMLDivElement>(null)
 
   // State tracking
   const [isAtBottom, setIsAtBottom] = useState(true)
@@ -150,8 +223,6 @@ function ConsoleClientInner() {
   // Scroll to bottom
   const scrollToBottom = useCallback(() => {
     if (scrollContainerRef.current) {
-      // Use double requestAnimationFrame to ensure text wrapping is calculated
-      // First RAF ensures DOM is updated, second ensures layout is complete
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           if (scrollContainerRef.current) {
@@ -173,10 +244,7 @@ function ConsoleClientInner() {
     const scrollHeight = scrollContainerRef.current.scrollHeight
     const clientHeight = scrollContainerRef.current.clientHeight
 
-    // Consider at bottom if within 20 pixels
-    const isAtBottom = scrollTop + clientHeight >= scrollHeight - 20
-
-    return isAtBottom
+    return scrollTop + clientHeight >= scrollHeight - 20
   }, [])
 
   // Handle scroll
@@ -191,7 +259,6 @@ function ConsoleClientInner() {
     if (shouldAutoScrollRef.current && consoleLines.length > 0) {
       scrollToBottom()
     } else {
-      // Still check scroll position after new content
       handleScroll()
     }
   }, [consoleLines.length, scrollToBottom, handleScroll])
@@ -201,7 +268,6 @@ function ConsoleClientInner() {
     if (!consoleRef.current) return
 
     const resizeObserver = new ResizeObserver(() => {
-      // Only auto-scroll if we're supposed to be at the bottom
       if (shouldAutoScrollRef.current && scrollContainerRef.current) {
         scrollContainerRef.current.scrollTop =
           scrollContainerRef.current.scrollHeight
@@ -269,35 +335,138 @@ function ConsoleClientInner() {
       navigateHistory('down')
     } else if (e.key === 'Enter' && command.length > 0) {
       sendCommand()
+    } else if (e.key === 'Escape' && isFullscreen) {
+      setFullscreen(false)
     }
   }
 
+  // Handle fullscreen toggle with escape key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullscreen) {
+        setFullscreen(false)
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isFullscreen, setFullscreen])
+
+  // Popup window handler - opens the same page in a new window with fullscreen mode
+  const handlePopout = useCallback(() => {
+    const width = 1000
+    const height = 700
+    const left = window.screenX + (window.outerWidth - width) / 2
+    const top = window.screenY + (window.outerHeight - height) / 2
+
+    // Open the same console URL with ?popup=true to trigger fullscreen mode
+    const currentUrl = window.location.pathname
+    window.open(
+      `${currentUrl}?popup=true`,
+      'ConsolePopup',
+      `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=no,status=no,toolbar=no,menubar=no,location=no`
+    )
+  }, [])
+
   const { isInstalling, isTransferring, isNodeUnderMaintenance } = server || {}
+
+  // Calculate effective font size with zoom
+  const effectiveFontSize = fontSize * (zoom / 100)
+
+  // Fullscreen styles
+  const fullscreenStyles: React.CSSProperties = isFullscreen
+    ? {
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 50,
+        margin: 0,
+        borderRadius: 0,
+      }
+    : {}
+
+  // Scrollbar styles for the current theme
+  const scrollbarStyles = `
+    .console-scroll-container::-webkit-scrollbar {
+      background: none;
+      width: 10px;
+      height: 10px;
+    }
+    .console-scroll-container::-webkit-scrollbar-thumb {
+      border: solid 0 rgb(0 0 0 / 0%);
+      border-right-width: 1px;
+      border-left-width: 1px;
+      border-radius: 4px;
+      box-shadow: inset 0 0 0 1px ${themeColors.border}, inset 0 0 0 4px ${themeColors.buttonBg};
+    }
+    .console-scroll-container::-webkit-scrollbar-thumb:hover {
+      box-shadow: inset 0 0 0 1px ${themeColors.buttonHover}, inset 0 0 0 4px ${themeColors.border};
+    }
+    .console-scroll-container::-webkit-scrollbar-track-piece {
+      margin: 4px 0;
+    }
+    .console-scroll-container::-webkit-scrollbar-thumb:horizontal {
+      border-right-width: 0;
+      border-left-width: 0;
+      border-top-width: 4px;
+      border-bottom-width: 4px;
+      border-radius: 4px 9px;
+    }
+    .console-scroll-container::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    .console-input::placeholder {
+      color: ${themeColors.comment};
+    }
+  `
 
   return (
     <div className="flex w-full">
+      <style>{scrollbarStyles}</style>
       <div className="w-full">
         {/* Alert for server state */}
-        {(isNodeUnderMaintenance || isInstalling || isTransferring) && (
-          <Alert className="mb-4">
-            <AlertDescription>
-              {isNodeUnderMaintenance
-                ? 'This servers node is under maintenance – all actions unavailable.'
-                : isInstalling
-                ? 'Server is installing – most actions are unavailable.'
-                : 'Server is transferring – all actions are unavailable.'}
-            </AlertDescription>
-          </Alert>
-        )}
+        {!isFullscreen &&
+          (isNodeUnderMaintenance || isInstalling || isTransferring) && (
+            <Alert className="mb-4">
+              <AlertDescription>
+                {isNodeUnderMaintenance
+                  ? 'This servers node is under maintenance – all actions unavailable.'
+                  : isInstalling
+                  ? 'Server is installing – most actions are unavailable.'
+                  : 'Server is transferring – all actions are unavailable.'}
+              </AlertDescription>
+            </Alert>
+          )}
 
         {/* Console container */}
         <div
-          className={`${styles.consoleWrapper} border border-gray-700 rounded-lg overflow-hidden relative`}
-          style={{ backgroundColor: '#282A36' }}
+          ref={consoleWrapperRef}
+          className="border rounded-lg overflow-hidden relative"
+          style={{
+            backgroundColor: themeColors.background,
+            borderColor: themeColors.border,
+            ...fullscreenStyles,
+          }}
         >
+          {/* Toolbar */}
+          <ConsoleToolbar
+            isConnected={isConnected}
+            themeColors={themeColors}
+            onPopout={!isPopupWindow ? handlePopout : undefined}
+            isPopupWindow={isPopupWindow}
+          />
+
           {/* Loading overlay */}
           {!isConnected && (
-            <div className="absolute inset-0 bg-black/50 flex items-center justify-center z-10 rounded-lg">
+            <div
+              className="absolute inset-0 flex items-center justify-center z-10 rounded-lg"
+              style={{
+                backgroundColor: 'rgba(0,0,0,0.5)',
+                top: '40px', // Below toolbar
+              }}
+            >
               <Spinner size="lg" className="text-gray-300" />
             </div>
           )}
@@ -307,19 +476,36 @@ function ConsoleClientInner() {
             <div
               ref={scrollContainerRef}
               onScroll={handleScroll}
-              className={styles.consoleScrollContainer}
+              className="console-scroll-container overflow-y-auto overflow-x-auto p-2"
+              style={{
+                height: isFullscreen ? 'calc(100vh - 88px)' : '600px',
+                backgroundColor: themeColors.background,
+              }}
             >
-              <div ref={consoleRef} className={styles.consoleContent}>
+              <div
+                ref={consoleRef}
+                style={{
+                  fontFamily:
+                    'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+                  fontSize: `${effectiveFontSize}px`,
+                  lineHeight: 1.1,
+                  color: themeColors.foreground,
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                }}
+              >
                 {consoleLines.length === 0 ? (
-                  <div
-                    className={styles.consoleLine}
-                    style={{ color: '#6b7280' }}
-                  >
+                  <div style={{ color: themeColors.comment }}>
                     Waiting for console output...
                   </div>
                 ) : (
                   consoleLines.map((line, index) => (
-                    <ConsoleLine key={index} line={line} index={index} />
+                    <ConsoleLine
+                      key={index}
+                      line={line}
+                      index={index}
+                      themeColors={themeColors}
+                    />
                   ))
                 )}
               </div>
@@ -333,17 +519,18 @@ function ConsoleClientInner() {
                 className="absolute bottom-4 right-4 h-8 w-8 p-0 shadow-lg z-20"
                 variant="outline"
                 style={{
-                  backgroundColor: '#44475a',
-                  borderColor: '#4b5563',
-                  color: '#F8F8F2',
+                  backgroundColor: themeColors.buttonBg,
+                  borderColor: themeColors.border,
+                  color: themeColors.foreground,
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = '#4b5563'
-                  e.currentTarget.style.borderColor = '#6b7280'
+                  e.currentTarget.style.backgroundColor =
+                    themeColors.buttonHover
+                  e.currentTarget.style.borderColor = themeColors.buttonHover
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = '#44475a'
-                  e.currentTarget.style.borderColor = '#4b5563'
+                  e.currentTarget.style.backgroundColor = themeColors.buttonBg
+                  e.currentTarget.style.borderColor = themeColors.border
                 }}
               >
                 <ArrowDown className="h-4 w-4" />
@@ -354,19 +541,24 @@ function ConsoleClientInner() {
           {/* Command input */}
           <div
             className="border-t flex items-stretch"
-            style={{ backgroundColor: '#282a36', borderTopColor: '#6272A4' }}
+            style={{
+              backgroundColor: themeColors.inputBg,
+              borderTopColor: themeColors.border,
+            }}
           >
             <div className="flex-1 p-2 flex items-center space-x-2">
               <div
                 className="flex items-center font-mono text-sm"
                 style={{
-                  color: isInputFocused ? '#1ef956' : '#6272a4',
+                  color: isInputFocused
+                    ? themeColors.accentColor
+                    : themeColors.comment,
                   transition: 'color 0.2s ease-in-out',
                 }}
               >
                 <ChevronRightIcon
                   className={`h-4 w-4 mr-1 ${
-                    isInputFocused ? styles.chevronPulsing : ''
+                    isInputFocused ? 'animate-pulse' : ''
                   }`}
                 />
               </div>
@@ -381,16 +573,12 @@ function ConsoleClientInner() {
                 onBlur={() => setIsInputFocused(false)}
                 autoCorrect="off"
                 autoCapitalize="none"
-                className="flex-1 bg-transparent font-mono text-sm outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                className="console-input flex-1 bg-transparent font-mono text-sm outline-none disabled:opacity-50 disabled:cursor-not-allowed"
                 style={{
-                  color: '#F8F8F2',
+                  color: themeColors.foreground,
+                  fontSize: `${effectiveFontSize}px`,
                 }}
               />
-              <style jsx>{`
-                input::placeholder {
-                  color: #6272a4;
-                }
-              `}</style>
             </div>
             <Button
               onClick={sendCommand}
@@ -399,21 +587,26 @@ function ConsoleClientInner() {
               }
               className="hidden sm:block font-mono text-sm px-4 rounded-none border-l"
               style={{
-                backgroundColor: command.length > 0 ? '#44475a' : '#282a36',
-                borderColor: command.length > 0 ? '#4b5563' : '#6272A4',
-                color: command.length > 0 ? '#1ef956' : '#6272a4',
+                backgroundColor:
+                  command.length > 0
+                    ? themeColors.buttonBg
+                    : themeColors.inputBg,
+                borderColor: themeColors.border,
+                color:
+                  command.length > 0
+                    ? themeColors.accentColor
+                    : themeColors.comment,
                 transition: 'all 0.2s ease-in-out',
               }}
               onMouseEnter={(e) => {
                 if (command.length > 0) {
-                  e.currentTarget.style.backgroundColor = '#4b5563'
-                  e.currentTarget.style.borderColor = '#6b7280'
+                  e.currentTarget.style.backgroundColor =
+                    themeColors.buttonHover
                 }
               }}
               onMouseLeave={(e) => {
                 if (command.length > 0) {
-                  e.currentTarget.style.backgroundColor = '#44475a'
-                  e.currentTarget.style.borderColor = '#4b5563'
+                  e.currentTarget.style.backgroundColor = themeColors.buttonBg
                 }
               }}
             >
