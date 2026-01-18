@@ -21,21 +21,27 @@ import {
 } from '@/components/ui/select'
 import { useServerStore } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
+import { useExtendedServerStore } from '@/stores/extendedServerStore'
 import { RotateCcw, Terminal, FileCode, Loader2 } from 'lucide-react'
 import MiniCodeEditor from './components/MiniCodeEditor'
 
 export default function StartupPage() {
   const { server } = useServerStore()
   const { data: user } = useUserStore()
+  const { extendedServer } = useExtendedServerStore()
   const serverId = server?.uuid as string
   const [loading, setLoading] = useState(false)
   const [adminLoading, setAdminLoading] = useState(false)
   const [startupLoading, setStartupLoading] = useState(false)
+  const [pendingStartupCommand, setPendingStartupCommand] = useState<
+    string | null
+  >(null)
   const [scriptContent, setScriptContent] = useState<string | null>(null)
   const [scriptLoading, setScriptLoading] = useState(false)
   const [scriptSaving, setScriptSaving] = useState(false)
   const [showScriptEditor, setShowScriptEditor] = useState(false)
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const previousInvocationRef = useRef<string | null>(null)
 
   // Fetch startup data
   const { data, error, isLoading, mutate } = getServerStartup(serverId)
@@ -84,6 +90,7 @@ export default function StartupPage() {
     if (!user?.token || !server?.internalId) return
     try {
       setStartupLoading(true)
+      setPendingStartupCommand(command)
       await updateStartupCommand(user.token, {
         server_id: server.internalId as number,
         startup_command: command,
@@ -102,6 +109,7 @@ export default function StartupPage() {
     } catch (error: any) {
       toast.error(error?.message || 'Failed to update startup command')
       console.error(error)
+      setPendingStartupCommand(null)
     } finally {
       setStartupLoading(false)
     }
@@ -166,6 +174,19 @@ export default function StartupPage() {
       loadStartScript()
     }
   }, [data?.invocation, loadStartScript])
+
+  // Clear pending startup command when invocation actually changes
+  useEffect(() => {
+    const currentInvocation = data?.invocation?.trim() ?? null
+    if (
+      pendingStartupCommand &&
+      previousInvocationRef.current !== null &&
+      currentInvocation !== previousInvocationRef.current
+    ) {
+      setPendingStartupCommand(null)
+    }
+    previousInvocationRef.current = currentInvocation
+  }, [data?.invocation, pendingStartupCommand])
 
   // Cleanup timeout on unmount
   useEffect(() => {
@@ -281,9 +302,14 @@ export default function StartupPage() {
               variant="outline"
               size="sm"
               onClick={() => handleStartupCommandChange('default')}
-              disabled={startupLoading}
+              disabled={
+                startupLoading ||
+                pendingStartupCommand === 'default' ||
+                (data?.invocation?.trim() !== 'sh' &&
+                  data?.invocation?.trim() !== 'bash start.sh')
+              }
             >
-              {startupLoading ? (
+              {startupLoading || pendingStartupCommand === 'default' ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
               ) : (
                 <RotateCcw className="w-4 h-4 mr-2" />
@@ -294,9 +320,13 @@ export default function StartupPage() {
               variant="outline"
               size="sm"
               onClick={() => handleStartupCommandChange('sh')}
-              disabled={startupLoading}
+              disabled={
+                startupLoading ||
+                pendingStartupCommand === 'sh' ||
+                data?.invocation?.trim() === 'sh'
+              }
             >
-              {startupLoading ? (
+              {startupLoading || pendingStartupCommand === 'sh' ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
               ) : (
                 <Terminal className="w-4 h-4 mr-2" />
@@ -307,9 +337,13 @@ export default function StartupPage() {
               variant="outline"
               size="sm"
               onClick={() => handleStartupCommandChange('bash start.sh')}
-              disabled={startupLoading}
+              disabled={
+                startupLoading ||
+                pendingStartupCommand === 'bash start.sh' ||
+                data?.invocation?.trim() === 'bash start.sh'
+              }
             >
-              {startupLoading ? (
+              {startupLoading || pendingStartupCommand === 'bash start.sh' ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
               ) : (
                 <FileCode className="w-4 h-4 mr-2" />
@@ -390,25 +424,30 @@ export default function StartupPage() {
             )}
           </div>
         )}
-        <div className="text-sm text-muted-foreground">
-          <p>
-            Please select the correct Java version for your server:
-            <br />
-            <span>Java 8 = Minecraft/Forge/Fabric version 1.16 and below</span>
-            <br />
-            <span>
-              Java 11 = Minecraft/Paper/Vanilla version 1.16 and below
-            </span>
-            <br />
-            <span>
-              Java 17 = Minecraft/Vanilla/Forge/Fabric version 1.18 and above
-            </span>
-            <br />
-            <span>
-              Java 21 = Minecraft/Vanilla/Forge/Fabric version 1.20.5 and above
-            </span>
-          </p>
-        </div>
+        {extendedServer?.nestId === 1 && (
+          <div className="text-sm text-muted-foreground">
+            <p>
+              Please select the correct Java version for your server:
+              <br />
+              <span>
+                Java 8 = Minecraft/Forge/Fabric version 1.16 and below
+              </span>
+              <br />
+              <span>
+                Java 11 = Minecraft/Paper/Vanilla version 1.16 and below
+              </span>
+              <br />
+              <span>
+                Java 17 = Minecraft/Vanilla/Forge/Fabric version 1.18 and above
+              </span>
+              <br />
+              <span>
+                Java 21 = Minecraft/Vanilla/Forge/Fabric version 1.20.5 and
+                above
+              </span>
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Variables Section */}
