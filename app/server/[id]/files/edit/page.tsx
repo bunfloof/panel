@@ -31,7 +31,8 @@ export default function FileEditPage() {
   const serverId = server?.uuid as string
 
   // Determine if we're editing or creating a new file
-  const isNewFile = !searchParams?.get('dir')
+  // Use the explicit 'new' param to determine mode, not the absence of 'dir'
+  const isNewFile = searchParams?.get('new') === 'true'
   const filePath = searchParams?.get('dir') || '/'
 
   const [error, setError] = useState<string | null>(null)
@@ -49,8 +50,8 @@ export default function FileEditPage() {
   // Set directory for both new and existing files
   useEffect(() => {
     if (isNewFile) {
-      // For new files, set directory to root
-      setDirectory('/')
+      // For new files, use the directory from the URL param (preserves current directory)
+      setDirectory(filePath)
     } else {
       // For existing files, set directory to the file's directory
       const path = filePath

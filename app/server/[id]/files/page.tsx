@@ -389,7 +389,7 @@ export default function FilesPage() {
                 {files.length > 250 && (
                   <div className="rounded bg-amber-50 mb-4 p-3">
                     <p className="text-amber-800 text-sm text-center">
-                      This directory is too large to display in the browser,
+                      Please use an SFTP client like FileZilla or WinSCP. This directory is too large to display in the browser,
                       limiting the output to the first 250 files.
                     </p>
                   </div>
