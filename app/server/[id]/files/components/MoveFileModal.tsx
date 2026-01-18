@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useServerStore } from '@/stores/serverStore'
 import { Button } from '@/components/ui/button'
 import {
@@ -57,38 +57,70 @@ export default function MoveFileModal({
   const [isCreatingDir, setIsCreatingDir] = useState(false)
   const [newDirParentPath, setNewDirParentPath] = useState('/')
   const [manualPath, setManualPath] = useState('')
+  const [initialLoadComplete, setInitialLoadComplete] = useState(false)
+
+  const treeContainerRef = useRef<HTMLDivElement>(null)
 
   const { server } = useServerStore()
   const serverId = server?.uuid as string
 
   const { directory: currentDirectory, setSelectedFiles } = useFilesStore()
 
+  // Scroll to the selected directory in the tree
+  const scrollToSelectedDirectory = (path: string) => {
+    // Use requestAnimationFrame to ensure DOM has updated
+    requestAnimationFrame(() => {
+      if (treeContainerRef.current) {
+        const selectedElement = treeContainerRef.current.querySelector(
+          `[data-dir-path="${CSS.escape(path)}"]`
+        )
+        if (selectedElement) {
+          selectedElement.scrollIntoView({
+            block: 'center',
+            behavior: 'instant',
+          })
+        }
+      }
+    })
+  }
+
   // Load current directory content and initialize with file's directory
   useEffect(() => {
     if (open) {
-      loadDirectoryContents('/')
+      // Reset initial load state
+      setInitialLoadComplete(false)
 
-      // Set current path to match current directory first
-      setCurrentPath(currentDirectory)
+      const initializeTree = async () => {
+        await loadDirectoryContents('/')
 
-      // Initialize manualPath immediately for the correct view
-      if (files.length === 1) {
-        // For a single file, default to filename
-        setManualPath(basename(files[0]))
-      } else {
-        // For multiple files, use "." for current directory
-        setManualPath('.')
-      }
+        // Set current path to match current directory first
+        setCurrentPath(currentDirectory)
 
-      // If this is a file from a non-root directory, expand to it
-      if (files.length > 0 && currentDirectory !== '/') {
-        // Extract directory path from current file
-        const fileDirPath = dirname(join(currentDirectory, files[0]))
-        if (fileDirPath !== '/') {
-          // Expand the directory tree to show the file's location
-          expandToPath(fileDirPath)
+        // Initialize manualPath immediately for the correct view
+        if (files.length === 1) {
+          // For a single file, default to filename
+          setManualPath(basename(files[0]))
+        } else {
+          // For multiple files, use "." for current directory
+          setManualPath('.')
         }
+
+        // If this is a file from a non-root directory, expand to it
+        if (files.length > 0 && currentDirectory !== '/') {
+          // Expand the directory tree to show the file's location
+          await expandToPath(currentDirectory)
+          // Scroll to the current directory after expansion
+          scrollToSelectedDirectory(currentDirectory)
+        }
+
+        // Mark initial load as complete
+        setInitialLoadComplete(true)
       }
+
+      initializeTree()
+    } else {
+      // Reset when modal closes
+      setInitialLoadComplete(false)
     }
   }, [open, files, currentDirectory]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -364,12 +396,15 @@ export default function MoveFileModal({
       <div
         key={itemPath}
         className="select-none"
+        data-dir-path={itemPath}
         // Prevent right-click browser menu to avoid confusion
         onContextMenu={(e) => e.preventDefault()}
       >
         <div
           className={`flex items-center py-1.5 px-2 hover:bg-muted rounded cursor-pointer ${
-            isSelected ? 'bg-primary/10 text-primary font-medium' : ''
+            isSelected && initialLoadComplete
+              ? 'bg-primary/10 text-primary font-medium'
+              : ''
           }`}
           onClick={() => navigateToDirectory(itemPath)}
         >
@@ -386,7 +421,7 @@ export default function MoveFileModal({
           <FolderIcon size={16} className="mr-2 text-blue-500" />
           <span className="truncate text-sm">{item.name}</span>
 
-          {isSelected && (
+          {isSelected && initialLoadComplete && (
             <div className="ml-auto flex items-center">
               <CheckCircleIcon size={14} className="text-green-500" />
               <span className="text-xs ml-1 text-green-600">
@@ -593,18 +628,20 @@ export default function MoveFileModal({
 
           {/* Directory tree */}
           <div
+            ref={treeContainerRef}
             className="p-2 h-[260px] overflow-auto"
             onContextMenu={(e) => e.preventDefault()}
           >
-            {isLoading && directories.length === 0 ? (
-              <div className="flex justify-center items-center h-32">
+            {!initialLoadComplete ? (
+              <div className="flex justify-center items-center h-full">
                 <Spinner size="md" />
               </div>
             ) : (
               <div className="directory-tree">
                 <div
+                  data-dir-path="/"
                   className={`flex items-center py-1.5 px-2 hover:bg-muted rounded cursor-pointer ${
-                    currentPath === '/'
+                    currentPath === '/' && initialLoadComplete
                       ? 'bg-primary/10 text-primary font-medium'
                       : ''
                   }`}
@@ -623,7 +660,7 @@ export default function MoveFileModal({
                   <HomeIcon size={16} className="mr-2 text-blue-500" />
                   <span className="truncate text-sm">home</span>
 
-                  {currentPath === '/' && (
+                  {currentPath === '/' && initialLoadComplete && (
                     <div className="ml-auto flex items-center">
                       <CheckCircleIcon size={14} className="text-green-500" />
                       <span className="text-xs ml-1 text-green-600">
@@ -713,8 +750,8 @@ export default function MoveFileModal({
                 </div>
               </form>
               <p className="text-xs mt-2 text-muted-foreground/70 break-all">
-                <strong className="text-muted-foreground">New location:</strong>&nbsp;
-                /home/container/
+                <strong className="text-muted-foreground">New location:</strong>
+                &nbsp; /home/container/
                 {join(currentDirectory, manualPath).replace(
                   /^(\.\.\/|\/)+/,
                   ''
@@ -723,14 +760,17 @@ export default function MoveFileModal({
             </div>
 
             <div className="mb-2">
-              <div className="text-xs text-muted-foreground mb-1">Files to move:</div>
-              <div className="bg-muted p-2 rounded text-xs max-h-[110px] overflow-auto border">
-                {files.map((file, i) => (
-                  <div key={i} className="mb-1 flex items-center">
-                    <ArrowRightIcon size={12} className="mr-1 text-muted-foreground" />
-                    <span className="truncate">{basename(file)}</span>
-                  </div>
-                ))}
+              <div className="text-xs text-muted-foreground mb-1">
+                Files to move:
+              </div>
+              <div className="p-2 rounded text-xs max-h-[110px] overflow-auto">
+                <ul className="list-disc pl-5 space-y-1 text-sm">
+                  {files.map((file, i) => (
+                    <li key={i}>
+                      <span className="truncate">{basename(file)}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
           </div>

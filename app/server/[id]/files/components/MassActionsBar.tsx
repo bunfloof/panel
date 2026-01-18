@@ -1,7 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useServerStore } from '@/stores/serverStore'
+import { useSidebarStore } from '@/stores/sidebarStore'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import {
@@ -30,11 +31,29 @@ export default function MassActionsBar({
   const [showMoveModal, setShowMoveModal] = useState(false)
   const [loading, setLoading] = useState(false)
   const [loadingMessage, setLoadingMessage] = useState('')
+  const [isDesktop, setIsDesktop] = useState(false)
 
   const { server } = useServerStore()
   const serverId = server?.uuid as string
+  const { isOpen: sidebarOpen, isClient } = useSidebarStore()
 
   const { directory, selectedFiles, setSelectedFiles } = useFilesStore()
+
+  // Track desktop state for sidebar offset calculation
+  useEffect(() => {
+    const checkDesktop = () => {
+      setIsDesktop(window.innerWidth >= 768)
+    }
+
+    if (isClient) {
+      checkDesktop()
+      window.addEventListener('resize', checkDesktop)
+      return () => window.removeEventListener('resize', checkDesktop)
+    }
+  }, [isClient])
+
+  // Calculate left offset to center within content area (accounting for sidebar)
+  const sidebarOffset = isClient && sidebarOpen && isDesktop ? '16rem' : '0'
 
   // Don't show if no files are selected
   if (selectedFiles.length === 0) {
@@ -104,7 +123,7 @@ export default function MassActionsBar({
             <DialogTitle>Delete Files</DialogTitle>
             <DialogDescription>
               Are you sure you want to delete{' '}
-              <span className="font-semibold text-gray-900">
+              <span className="font-semibold text-foreground">
                 {selectedFiles.length}{' '}
                 {selectedFiles.length === 1 ? 'file' : 'files'}
               </span>
@@ -152,7 +171,10 @@ export default function MassActionsBar({
       )}
 
       {/* Floating action bar */}
-      <div className="pointer-events-none fixed bottom-0 flex justify-center w-full z-40">
+      <div
+        className="pointer-events-none fixed bottom-0 right-0 flex justify-center z-40 transition-all duration-300 ease-in-out"
+        style={{ left: sidebarOffset }}
+      >
         <Transition
           show={selectedFiles.length > 0}
           enter="transition ease-out duration-200"
