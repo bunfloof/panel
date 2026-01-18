@@ -118,9 +118,18 @@ function ConsoleClientInner() {
     navigateHistory,
     sendCommand: originalSendCommand,
     consoleLines,
+    setServerId,
   } = useConsoleStore()
 
   const router = useRouter()
+  const serverId = server?.uuid as string
+
+  // Load server-specific command history from localStorage
+  useEffect(() => {
+    if (serverId) {
+      setServerId(serverId)
+    }
+  }, [serverId, setServerId])
 
   // Console refs
   const consoleRef = useRef<HTMLDivElement>(null)
@@ -137,8 +146,6 @@ function ConsoleClientInner() {
   useEffect(() => {
     shouldAutoScrollRef.current = shouldAutoScroll
   }, [shouldAutoScroll])
-
-  const serverId = server?.uuid as string
 
   // Scroll to bottom
   const scrollToBottom = useCallback(() => {

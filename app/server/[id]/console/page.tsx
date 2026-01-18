@@ -15,12 +15,12 @@ export default function ConsolePage() {
 
   // Request logs when console page is mounted if needed
   useEffect(() => {
-    console.log(
-      '[DEBUG] Console page mounted, connection status:',
-      isConnected,
-      'console lines:',
-      consoleLines.length
-    )
+    // console.log(
+    //   '[DEBUG] Console page mounted, connection status:',
+    //   isConnected,
+    //   'console lines:',
+    //   consoleLines.length
+    // )
 
     // If WebSocket is already connected and we have no console logs,
     // request logs. This handles the case where:

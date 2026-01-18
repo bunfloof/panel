@@ -324,7 +324,7 @@ export const useWebSocketStore = create<WebSocketState>()(
               const event = data.event
               const args = data.args || []
 
-              console.log(`[WS] Received socket event: ${event}`, args)
+              //console.log(`[WS] Received socket event: ${event}`, args)
 
               if (event === 'auth success') {
                 // Clear any pending error banner and reset state

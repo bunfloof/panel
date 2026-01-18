@@ -2,6 +2,42 @@ import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
 import { SocketEvent, SocketRequest, useWebSocketStore } from './websocketStore'
 
+// Constants
+const COMMAND_HISTORY_LIMIT = 200
+
+// Helper functions for localStorage persistence
+const getHistoryKey = (serverId: string) => `${serverId}:command_history`
+
+const loadHistoryFromStorage = (serverId: string): string[] => {
+  if (typeof window === 'undefined') return []
+  try {
+    const key = getHistoryKey(serverId)
+    const stored = localStorage.getItem(key)
+    if (stored) {
+      const parsed = JSON.parse(stored)
+      if (Array.isArray(parsed)) {
+        return parsed.slice(0, COMMAND_HISTORY_LIMIT)
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to load command history from localStorage:', e)
+  }
+  return []
+}
+
+const saveHistoryToStorage = (serverId: string, history: string[]) => {
+  if (typeof window === 'undefined') return
+  try {
+    const key = getHistoryKey(serverId)
+    localStorage.setItem(
+      key,
+      JSON.stringify(history.slice(0, COMMAND_HISTORY_LIMIT))
+    )
+  } catch (e) {
+    console.warn('Failed to save command history to localStorage:', e)
+  }
+}
+
 interface ConsoleState {
   // Console state
   command: string
@@ -9,9 +45,11 @@ interface ConsoleState {
   historyIndex: number
   consoleLines: string[]
   logsRequested: boolean
+  serverId: string | null
 
   // Actions
   setCommand: (command: string) => void
+  setServerId: (serverId: string) => void
   addToHistory: (command: string) => void
   navigateHistory: (direction: 'up' | 'down') => void
   addConsoleLine: (line: string) => void
@@ -73,17 +111,40 @@ export const useConsoleStore = create<ConsoleState>()(
       historyIndex: -1,
       consoleLines: [],
       logsRequested: false,
+      serverId: null,
 
       // Actions
       setCommand: (command: string) => set({ command }),
 
+      setServerId: (serverId: string) => {
+        // Always load history from localStorage to ensure we have the latest
+        // This handles cases where user navigates away and back without full page refresh
+        const history = loadHistoryFromStorage(serverId)
+        set({
+          serverId,
+          commandHistory: history,
+          historyIndex: -1,
+        })
+      },
+
       addToHistory: (command: string) => {
         if (!command) return
 
-        set((state) => ({
-          commandHistory: [command, ...state.commandHistory].slice(0, 32),
-          historyIndex: -1,
-        }))
+        const serverId = get().serverId
+        set((state) => {
+          const newHistory = [command, ...state.commandHistory].slice(
+            0,
+            COMMAND_HISTORY_LIMIT
+          )
+          // Persist to localStorage if we have a server ID
+          if (serverId) {
+            saveHistoryToStorage(serverId, newHistory)
+          }
+          return {
+            commandHistory: newHistory,
+            historyIndex: -1,
+          }
+        })
       },
 
       navigateHistory: (direction: 'up' | 'down') => {
@@ -271,9 +332,12 @@ export const useConsoleStore = create<ConsoleState>()(
       reset: () => {
         // Reset the last known status tracker when console is reset
         lastKnownStatus = null
+        // Note: We intentionally DON'T reset commandHistory and serverId here
+        // because command history is persisted in localStorage and should survive
+        // console resets. The setServerId function will load the correct history
+        // when switching servers.
         set({
           command: '',
-          commandHistory: [],
           historyIndex: -1,
           consoleLines: [],
           logsRequested: false,
