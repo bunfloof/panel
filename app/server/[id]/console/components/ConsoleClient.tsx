@@ -10,6 +10,8 @@ import { useConsoleStore } from '@/stores/consoleStore'
 import {
   useConsoleSettingsStore,
   ThemeColors,
+  ConsoleTheme,
+  CONSOLE_THEMES,
 } from '@/stores/consoleSettingsStore'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ConsoleToolbar } from './ConsoleToolbar'
@@ -177,10 +179,16 @@ function ConsoleClientInner() {
     setServerId,
   } = useConsoleStore()
 
-  const { fontSize, zoom, isFullscreen, getThemeColors, setFullscreen } =
+  const { fontSize, zoom, isFullscreen, getThemeColors, setFullscreen, theme } =
     useConsoleSettingsStore()
 
-  const themeColors = getThemeColors()
+  // Preview theme state for live preview when hovering over theme options
+  const [previewTheme, setPreviewTheme] = useState<ConsoleTheme | null>(null)
+
+  // Use preview theme colors if hovering, otherwise use the actual theme
+  const themeColors = previewTheme
+    ? CONSOLE_THEMES[previewTheme]
+    : getThemeColors()
 
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -458,6 +466,7 @@ function ConsoleClientInner() {
             themeColors={themeColors}
             onPopout={!isPopupWindow ? handlePopout : undefined}
             isPopupWindow={isPopupWindow}
+            onPreviewTheme={setPreviewTheme}
           />
 
           {/* Loading overlay */}

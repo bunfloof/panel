@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useCallback } from 'react'
+import { memo, useState, useEffect, useRef } from 'react'
 import {
   Minus,
   Plus,
@@ -16,8 +16,7 @@ import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
+  DropdownMenuItem,
   DropdownMenuTrigger,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -64,6 +63,7 @@ interface ConsoleToolbarProps {
   onPopout?: () => void
   themeColors: ThemeColors
   isPopupWindow?: boolean
+  onPreviewTheme?: (theme: ConsoleTheme | null) => void
 }
 
 // Connection status indicator
@@ -102,11 +102,70 @@ const ThemeSelector = memo(
     theme,
     onThemeChange,
     themeColors,
+    onPreviewTheme,
   }: {
     theme: ConsoleTheme
     onThemeChange: (theme: ConsoleTheme) => void
     themeColors: ThemeColors
+    onPreviewTheme?: (theme: ConsoleTheme | null) => void
   }) => {
+    const [isOpen, setIsOpen] = useState(false)
+    // Use ref for synchronous update - prevents preview after click before dropdown closes
+    const hasClickedRef = useRef(false)
+
+    // Handle dropdown close - reset preview and click state
+    const handleOpenChange = (open: boolean) => {
+      setIsOpen(open)
+      if (!open) {
+        onPreviewTheme?.(null)
+        hasClickedRef.current = false
+      }
+    }
+
+    // Lock previews on pointer down (fires before any mouse events)
+    const handlePointerDown = () => {
+      hasClickedRef.current = true
+      onPreviewTheme?.(null) // Reset preview immediately
+    }
+
+    // Handle theme selection
+    const handleThemeSelect = (themeKey: ConsoleTheme) => {
+      onThemeChange(themeKey)
+    }
+
+    // Handle hover preview - only if user hasn't clicked yet
+    const handleThemeHover = (themeKey: ConsoleTheme) => {
+      if (!hasClickedRef.current) {
+        onPreviewTheme?.(themeKey)
+      }
+    }
+
+    // Handle mouse leave - only reset preview if user hasn't clicked
+    const handleMouseLeave = () => {
+      if (!hasClickedRef.current) {
+        onPreviewTheme?.(null)
+      }
+    }
+
+    // Scroll to selected theme when dropdown opens
+    useEffect(() => {
+      if (isOpen) {
+        // Small delay to ensure the dropdown is fully rendered in the DOM
+        const timeoutId = setTimeout(() => {
+          const selectedItem = document.querySelector(
+            '[data-theme-selected="true"]'
+          )
+          if (selectedItem) {
+            selectedItem.scrollIntoView({
+              block: 'center',
+              behavior: 'instant',
+            })
+          }
+        }, 10)
+        return () => clearTimeout(timeoutId)
+      }
+    }, [isOpen])
+
     // Generate unique class for theme-specific hover styles
     const dropdownStyles = `
       .console-theme-dropdown [data-radix-collection-item]:hover,
@@ -114,15 +173,12 @@ const ThemeSelector = memo(
         background-color: ${themeColors.selection} !important;
         color: ${themeColors.foreground} !important;
       }
-      .console-theme-dropdown [data-radix-collection-item][data-state="checked"] {
-        background-color: ${themeColors.buttonBg} !important;
-      }
     `
 
     return (
       <>
         <style>{dropdownStyles}</style>
-        <DropdownMenu>
+        <DropdownMenu open={isOpen} onOpenChange={handleOpenChange}>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
@@ -138,11 +194,12 @@ const ThemeSelector = memo(
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="start"
-            className="w-44 console-theme-dropdown"
+            className="w-44 max-h-80 overflow-y-auto console-theme-dropdown"
             style={{
               backgroundColor: themeColors.background,
               borderColor: themeColors.border,
             }}
+            onMouseLeave={handleMouseLeave}
           >
             <DropdownMenuLabel
               className="text-xs"
@@ -153,32 +210,32 @@ const ThemeSelector = memo(
             <DropdownMenuSeparator
               style={{ backgroundColor: themeColors.border }}
             />
-            <DropdownMenuRadioGroup
-              value={theme}
-              onValueChange={(value) => onThemeChange(value as ConsoleTheme)}
-            >
-              {(Object.keys(THEME_NAMES) as ConsoleTheme[]).map((themeKey) => (
-                <DropdownMenuRadioItem
-                  key={themeKey}
-                  value={themeKey}
-                  className="text-xs cursor-pointer"
-                  style={{
-                    color: themeColors.foreground,
-                  }}
-                >
-                  <div className="flex items-center gap-2">
-                    <div
-                      className="h-3 w-3 rounded-sm border"
-                      style={{
-                        backgroundColor: CONSOLE_THEMES[themeKey].background,
-                        borderColor: CONSOLE_THEMES[themeKey].border,
-                      }}
-                    />
-                    {THEME_NAMES[themeKey]}
-                  </div>
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
+            {(Object.keys(THEME_NAMES) as ConsoleTheme[]).map((themeKey) => (
+              <DropdownMenuItem
+                key={themeKey}
+                data-theme-selected={theme === themeKey ? 'true' : undefined}
+                className="text-xs cursor-pointer"
+                style={{
+                  color: themeColors.foreground,
+                  backgroundColor:
+                    theme === themeKey ? themeColors.buttonBg : undefined,
+                }}
+                onPointerDown={handlePointerDown}
+                onSelect={() => handleThemeSelect(themeKey)}
+                onMouseEnter={() => handleThemeHover(themeKey)}
+              >
+                <div className="flex items-center gap-2">
+                  <div
+                    className="h-3 w-3 rounded-sm border"
+                    style={{
+                      backgroundColor: CONSOLE_THEMES[themeKey].background,
+                      borderColor: CONSOLE_THEMES[themeKey].border,
+                    }}
+                  />
+                  {THEME_NAMES[themeKey]}
+                </div>
+              </DropdownMenuItem>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
       </>
@@ -407,6 +464,7 @@ export const ConsoleToolbar = memo(
     onPopout,
     themeColors,
     isPopupWindow,
+    onPreviewTheme,
   }: ConsoleToolbarProps) => {
     const {
       theme,
@@ -472,6 +530,7 @@ export const ConsoleToolbar = memo(
               theme={theme}
               onThemeChange={setTheme}
               themeColors={themeColors}
+              onPreviewTheme={onPreviewTheme}
             />
           </div>
 

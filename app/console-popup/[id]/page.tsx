@@ -9,7 +9,7 @@ import { PopupConsole } from '@/app/server/[id]/console/components/PopupConsole'
 
 export default function ConsolePopupPage() {
   const params = useParams()
-  const serverId = params.id as string
+  const serverId = params?.id as string
 
   const { fetchServer, server, isConnected } = useServerStore()
   const { connect } = useWebSocketStore()

@@ -9,6 +9,8 @@ import { useConsoleStore } from '@/stores/consoleStore'
 import {
   useConsoleSettingsStore,
   ThemeColors,
+  ConsoleTheme,
+  CONSOLE_THEMES,
 } from '@/stores/consoleSettingsStore'
 import { ConsoleToolbar } from './ConsoleToolbar'
 import Anser from 'anser'
@@ -87,7 +89,14 @@ const renderTextWithLinks = (
 
 // Memoized console line component for performance
 const ConsoleLine = memo(
-  ({ line, themeColors }: { line: string; index: number; themeColors: ThemeColors }) => {
+  ({
+    line,
+    themeColors,
+  }: {
+    line: string
+    index: number
+    themeColors: ThemeColors
+  }) => {
     try {
       const anserOutput = Anser.ansiToJson(line, {
         use_classes: true,
@@ -101,10 +110,16 @@ const ConsoleLine = memo(
 
             // Apply theme-based colors
             if (part.fg) {
-              Object.assign(style, getAnsiColorStyle(part.fg, themeColors, false))
+              Object.assign(
+                style,
+                getAnsiColorStyle(part.fg, themeColors, false)
+              )
             }
             if (part.bg) {
-              Object.assign(style, getAnsiColorStyle(part.bg, themeColors, true))
+              Object.assign(
+                style,
+                getAnsiColorStyle(part.bg, themeColors, true)
+              )
             }
 
             // Apply inline styles for decorations
@@ -145,13 +160,15 @@ export function PopupConsole({ onClose }: PopupConsoleProps) {
     setServerId,
   } = useConsoleStore()
 
-  const {
-    fontSize,
-    zoom,
-    getThemeColors,
-  } = useConsoleSettingsStore()
+  const { fontSize, zoom, getThemeColors } = useConsoleSettingsStore()
 
-  const themeColors = getThemeColors()
+  // Preview theme state for live preview when hovering over theme options
+  const [previewTheme, setPreviewTheme] = useState<ConsoleTheme | null>(null)
+
+  // Use preview theme colors if hovering, otherwise use the actual theme
+  const themeColors = previewTheme
+    ? CONSOLE_THEMES[previewTheme]
+    : getThemeColors()
   const serverId = server?.uuid as string
 
   // Load server-specific command history from localStorage
@@ -270,6 +287,7 @@ export function PopupConsole({ onClose }: PopupConsoleProps) {
       <ConsoleToolbar
         isConnected={isConnected}
         themeColors={themeColors}
+        onPreviewTheme={setPreviewTheme}
       />
 
       {/* Console container */}
@@ -351,7 +369,9 @@ export function PopupConsole({ onClose }: PopupConsoleProps) {
             <div
               className="flex items-center font-mono text-sm"
               style={{
-                color: isInputFocused ? themeColors.accentColor : themeColors.comment,
+                color: isInputFocused
+                  ? themeColors.accentColor
+                  : themeColors.comment,
                 transition: 'color 0.2s ease-in-out',
               }}
             >
@@ -382,7 +402,9 @@ export function PopupConsole({ onClose }: PopupConsoleProps) {
           </div>
           <Button
             onClick={sendCommand}
-            disabled={!isConnected || isNodeUnderMaintenance || command.length === 0}
+            disabled={
+              !isConnected || isNodeUnderMaintenance || command.length === 0
+            }
             className="hidden sm:block font-mono text-sm px-4 rounded-none border-l"
             style={{
               backgroundColor:
@@ -390,7 +412,9 @@ export function PopupConsole({ onClose }: PopupConsoleProps) {
               borderColor:
                 command.length > 0 ? themeColors.border : themeColors.border,
               color:
-                command.length > 0 ? themeColors.accentColor : themeColors.comment,
+                command.length > 0
+                  ? themeColors.accentColor
+                  : themeColors.comment,
               transition: 'all 0.2s ease-in-out',
             }}
           >
