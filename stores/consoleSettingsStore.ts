@@ -352,7 +352,7 @@ export const CONSOLE_THEMES: Record<ConsoleTheme, ThemeColors> = {
   'multicraft-light': {
     background: '#ffffff',
     foreground: '#002b36',
-    selection: '#e0e0e0',
+    selection: '#e8e8e8',
     comment: '#93a1a1',
     black: '#002b36',
     red: '#dc322f',
@@ -371,9 +371,9 @@ export const CONSOLE_THEMES: Record<ConsoleTheme, ThemeColors> = {
     brightCyan: '#2aa198',
     brightWhite: '#fdf6e3',
     border: '#d0d0d0',
-    inputBg: '#f5f5f5',
-    buttonBg: '#e8e8e8',
-    buttonHover: '#d0d0d0',
+    inputBg: '#f8f8f8',
+    buttonBg: '#f0f0f0',
+    buttonHover: '#dedede',
     accentColor: '#859900',
   },
   // Multicraft Dark - Pure black background with Multicraft-style colors

@@ -75,14 +75,14 @@ const ConnectionStatus = memo(
     isConnected: boolean
     themeColors: ThemeColors
   }) => (
-    <div className="flex items-center gap-2 px-2 py-1">
+    <div className="flex items-center gap-1.5 px-2">
       <div
-        className="h-2.5 w-2.5 rounded-full animate-pulse"
+        className="h-2 w-2 rounded-full"
         style={{
           backgroundColor: isConnected ? '#22c55e' : '#ef4444',
           boxShadow: isConnected
-            ? '0 0 8px rgba(34, 197, 94, 0.6)'
-            : '0 0 8px rgba(239, 68, 68, 0.6)',
+            ? '0 0 6px rgba(34, 197, 94, 0.5)'
+            : '0 0 6px rgba(239, 68, 68, 0.5)',
         }}
       />
       <span
@@ -127,7 +127,7 @@ const ThemeSelector = memo(
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 gap-1.5 px-2 text-xs font-medium hover:bg-transparent"
+              className="h-7 gap-1.5 px-2 text-xs font-medium console-toolbar-btn"
               style={{
                 color: themeColors.comment,
               }}
@@ -213,7 +213,7 @@ const FontSizeControls = memo(
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 w-7 p-0 hover:bg-transparent"
+              className="h-7 w-7 p-0 console-toolbar-btn"
               onClick={onDecrease}
               disabled={fontSize <= 8}
               style={{ color: themeColors.foreground }}
@@ -238,7 +238,7 @@ const FontSizeControls = memo(
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 w-7 p-0 hover:bg-transparent"
+              className="h-7 w-7 p-0 console-toolbar-btn"
               onClick={onIncrease}
               disabled={fontSize >= 24}
               style={{ color: themeColors.foreground }}
@@ -284,7 +284,7 @@ const ZoomControls = memo(
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 w-7 p-0 hover:bg-transparent"
+              className="h-7 w-7 p-0 console-toolbar-btn"
               onClick={onDecrease}
               disabled={zoom <= 50}
               style={{ color: themeColors.foreground }}
@@ -300,7 +300,7 @@ const ZoomControls = memo(
         <Tooltip>
           <TooltipTrigger asChild>
             <button
-              className="min-w-[42px] text-center text-xs font-mono cursor-pointer hover:opacity-80"
+              className="min-w-[42px] text-center text-xs font-mono cursor-pointer console-toolbar-btn"
               style={{ color: themeColors.foreground }}
               onClick={onReset}
             >
@@ -317,7 +317,7 @@ const ZoomControls = memo(
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 w-7 p-0 hover:bg-transparent"
+              className="h-7 w-7 p-0 console-toolbar-btn"
               onClick={onIncrease}
               disabled={zoom >= 200}
               style={{ color: themeColors.foreground }}
@@ -359,7 +359,7 @@ const ActionButtons = memo(
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 w-7 p-0 hover:bg-transparent"
+                className="h-7 w-7 p-0 console-toolbar-btn"
                 onClick={onToggleFullscreen}
                 style={{ color: themeColors.foreground }}
               >
@@ -382,7 +382,7 @@ const ActionButtons = memo(
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 w-7 p-0 hover:bg-transparent"
+                className="h-7 w-7 p-0 console-toolbar-btn"
                 onClick={onPopout}
                 style={{ color: themeColors.foreground }}
               >
@@ -422,7 +422,7 @@ export const ConsoleToolbar = memo(
       toggleFullscreen,
     } = useConsoleSettingsStore()
 
-    // Global styles for themed tooltips (arrow styling)
+    // Global styles for themed tooltips (arrow styling), toolbar scrollbar, and button hovers
     const tooltipArrowStyles = `
       [data-slot="tooltip-content"] .fill-primary,
       [data-slot="tooltip-content"] .bg-primary {
@@ -430,20 +430,36 @@ export const ConsoleToolbar = memo(
         background-color: ${themeColors.buttonBg} !important;
         box-shadow: 1px 1px 0 0 ${themeColors.border} !important;
       }
+      .scrollbar-thin::-webkit-scrollbar {
+        height: 4px;
+      }
+      .scrollbar-thin::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .scrollbar-thin::-webkit-scrollbar-thumb {
+        background: ${themeColors.border};
+        border-radius: 2px;
+      }
+      .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+        background: ${themeColors.comment};
+      }
+      .console-toolbar-btn:hover {
+        background-color: ${themeColors.buttonHover} !important;
+      }
     `
 
     return (
       <>
         <style>{tooltipArrowStyles}</style>
         <div
-          className="flex items-center justify-between px-2 py-1.5 border-b"
+          className="flex items-center justify-between px-2 py-1 border-b overflow-x-auto scrollbar-thin"
           style={{
             backgroundColor: themeColors.buttonBg,
             borderColor: themeColors.border,
           }}
         >
           {/* Left side - Connection status & Theme selector */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 flex-shrink-0">
             <ConnectionStatus
               isConnected={isConnected}
               themeColors={themeColors}
@@ -460,7 +476,7 @@ export const ConsoleToolbar = memo(
           </div>
 
           {/* Right side - Font size, Zoom, Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-shrink-0">
             <FontSizeControls
               fontSize={fontSize}
               onDecrease={decreaseFontSize}

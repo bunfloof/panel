@@ -443,7 +443,9 @@ function ConsoleClientInner() {
         {/* Console container */}
         <div
           ref={consoleWrapperRef}
-          className="border rounded-lg overflow-hidden relative"
+          className={`border rounded-lg overflow-hidden relative ${
+            isFullscreen ? 'flex flex-col' : ''
+          }`}
           style={{
             backgroundColor: themeColors.background,
             borderColor: themeColors.border,
@@ -472,13 +474,13 @@ function ConsoleClientInner() {
           )}
 
           {/* Console output */}
-          <div className="relative">
+          <div className={`relative ${isFullscreen ? 'flex-1 min-h-0' : ''}`}>
             <div
               ref={scrollContainerRef}
               onScroll={handleScroll}
-              className="console-scroll-container overflow-y-auto overflow-x-auto p-2"
+              className="console-scroll-container overflow-y-auto overflow-x-auto p-2 h-full"
               style={{
-                height: isFullscreen ? 'calc(100vh - 88px)' : '600px',
+                height: isFullscreen ? '100%' : '600px',
                 backgroundColor: themeColors.background,
               }}
             >
