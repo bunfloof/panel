@@ -87,7 +87,7 @@ export default function OverviewPage() {
       </div>
 
       {/* Info Cards */}
-      <InfoCards />
+      {/* <InfoCards /> */}
     </div>
   )
 }
