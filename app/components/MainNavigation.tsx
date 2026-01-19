@@ -119,7 +119,7 @@ export default function MainNavigation() {
                     className="h-8 w-8 p-0 rounded-full"
                     aria-label="User menu"
                   >
-                    <Avatar className="h-8 w-8">
+                    <Avatar className="h-8 w-8 -mt-2">
                       <AvatarImage
                         src={getGravatarUrl(user.email, 64)}
                         alt={user.username}

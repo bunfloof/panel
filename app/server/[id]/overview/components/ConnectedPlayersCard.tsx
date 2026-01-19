@@ -116,14 +116,14 @@ export default function ConnectedPlayersCard() {
 
   return (
     <>
-      <div className="bg-white dark:bg-card rounded-lg border shadow-sm overflow-hidden">
+      <div className="bg-white dark:bg-card rounded-lg border overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-2.5 border-b">
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-muted-foreground" />
             <h3 className="font-semibold">Connected Players</h3>
             <span className="text-sm text-muted-foreground">
-              {isPingDisabled ? (
+              {isPingDisabled || !isServerOnline ? (
                 '--'
               ) : isLoadingPlayers ? (
                 <Loader2 className="w-3 h-3 animate-spin inline" />
@@ -150,7 +150,7 @@ export default function ConnectedPlayersCard() {
             )}
             <button
               onClick={() => setPingPrefsOpen(true)}
-              className="p-2 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+              className="p-2 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
               title="Ping settings"
             >
               <Settings className="w-4 h-4" />

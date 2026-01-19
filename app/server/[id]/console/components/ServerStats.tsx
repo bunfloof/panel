@@ -125,8 +125,8 @@ export default function ServerStats() {
         fill: true,
         label: 'CPU',
         data: cpuDataRef.current,
-        borderColor: 'rgba(16, 185, 129, 1)', // green-500
-        backgroundColor: 'rgba(16, 185, 129, 0.15)', // very light green
+        borderColor: 'rgba(59, 130, 246, 1)', // blue-500
+        backgroundColor: 'rgba(59, 130, 246, 0.15)', // very light blue
       },
     ],
   }
@@ -137,8 +137,8 @@ export default function ServerStats() {
         fill: true,
         label: 'Memory',
         data: memoryDataRef.current,
-        borderColor: 'rgba(59, 130, 246, 1)', // blue-500
-        backgroundColor: 'rgba(59, 130, 246, 0.15)', // very light blue
+        borderColor: 'rgba(16, 185, 129, 1)', // green-500
+        backgroundColor: 'rgba(16, 185, 129, 0.15)', // very light green
       },
     ],
   }
@@ -443,30 +443,30 @@ export default function ServerStats() {
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 ">
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-2 lg:gap-6">
       {/* CPU Chart */}
-      <Card className="p-4 bg-card shadow-none">
-        <h3 className="text-primary font-medium mb-2">CPU Load</h3>
+      <Card className="bg-card shadow-none py-0 gap-0">
+        <h3 className="text-primary font-medium mb-2 px-4 pt-4">CPU Load</h3>
         <div className="relative w-full" style={{ paddingBottom: '50%' }}>
-          <div className="absolute inset-0">
+          <div className="absolute inset-0 pl-1">
             <Line data={cpuData} options={cpuOptions} />
           </div>
         </div>
       </Card>
 
       {/* Memory Chart */}
-      <Card className="p-4 bg-card shadow-none">
-        <h3 className="text-primary font-medium mb-2">Memory</h3>
+      <Card className="bg-card shadow-none py-0 gap-0">
+        <h3 className="text-primary font-medium mb-2 px-4 pt-4">Memory</h3>
         <div className="relative w-full" style={{ paddingBottom: '50%' }}>
-          <div className="absolute inset-0">
+          <div className="absolute inset-0 pl-1">
             <Line data={memoryData} options={memoryOptions} />
           </div>
         </div>
       </Card>
 
       {/* Network Chart */}
-      <Card className="p-4 bg-card shadow-none">
-        <div className="flex items-center justify-between mb-2">
+      <Card className="bg-card shadow-none py-0 gap-0">
+        <div className="flex items-center justify-between mb-2 px-4 pt-4">
           <h3 className="text-primary font-medium">Network</h3>
           <div className="flex items-center gap-2">
             <TooltipProvider>
@@ -496,7 +496,7 @@ export default function ServerStats() {
           </div>
         </div>
         <div className="relative w-full" style={{ paddingBottom: '50%' }}>
-          <div className="absolute inset-0">
+          <div className="absolute inset-0 pl-1">
             <Line data={networkData} options={networkOptions} />
           </div>
         </div>

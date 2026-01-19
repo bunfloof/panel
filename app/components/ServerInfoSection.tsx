@@ -336,7 +336,7 @@ export default function ServerInfoSection() {
           <div className="flex items-center gap-1">
             <Users className="w-3 h-3 text-muted-foreground" />
             <span className="font-medium">
-              {isPingDisabled ? (
+              {isPingDisabled || status !== 'running' ? (
                 '--'
               ) : isLoadingPlayers ? (
                 <Loader2 className="w-3 h-3 animate-spin inline" />
@@ -346,7 +346,7 @@ export default function ServerInfoSection() {
             </span>
             <button
               onClick={() => setPingPrefsOpen(true)}
-              className="p-0.5 -mr-0.5 rounded hover:bg-sidebar-accent text-muted-foreground hover:text-sidebar-foreground transition-colors"
+              className="p-0.5 -mr-0.5 rounded hover:bg-sidebar-accent text-muted-foreground hover:text-sidebar-foreground transition-colors cursor-pointer"
               title="Ping settings"
             >
               <Settings className="w-3 h-3" />

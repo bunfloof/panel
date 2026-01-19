@@ -2,7 +2,12 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import { EditorState } from '@codemirror/state'
-import { EditorView, keymap, lineNumbers } from '@codemirror/view'
+import {
+  EditorView,
+  keymap,
+  lineNumbers,
+  type KeyBinding,
+} from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import {
   search,
@@ -303,10 +308,10 @@ export default function CodeMirrorEditor({
       bracketMatching(),
       closeBrackets(),
       keymap.of([
-        ...searchKeymap,
-        ...closeBracketsKeymap,
-        ...defaultKeymap,
-        ...historyKeymap,
+        ...(searchKeymap as KeyBinding[]),
+        ...(closeBracketsKeymap as KeyBinding[]),
+        ...(defaultKeymap as KeyBinding[]),
+        ...(historyKeymap as KeyBinding[]),
       ]),
       isDark ? darkTheme : lightTheme,
       EditorView.lineWrapping,
@@ -371,10 +376,10 @@ export default function CodeMirrorEditor({
       bracketMatching(),
       closeBrackets(),
       keymap.of([
-        ...searchKeymap,
-        ...closeBracketsKeymap,
-        ...defaultKeymap,
-        ...historyKeymap,
+        ...(searchKeymap as KeyBinding[]),
+        ...(closeBracketsKeymap as KeyBinding[]),
+        ...(defaultKeymap as KeyBinding[]),
+        ...(historyKeymap as KeyBinding[]),
         {
           key: 'Mod-s',
           run: () => {

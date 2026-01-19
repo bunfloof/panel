@@ -47,11 +47,10 @@ export default function PowerRow() {
           <div className="flex gap-2 min-w-fit flex-wrap sm:flex-nowrap">
             <Button
               size="sm"
-              className="bg-green-600 hover:bg-green-700 min-w-[70px] flex-1 sm:flex-none"
+              className="bg-green-600 hover:bg-green-600 text-white min-w-[70px] flex-1 sm:flex-none disabled:cursor-not-allowed disabled:pointer-events-auto"
               disabled={status !== 'offline' || server?.isNodeUnderMaintenance}
               onClick={() => handlePowerAction('start')}
             >
-              <Play className="w-4 h-4 mr-1 shrink-0" />
               <span className="truncate">Start</span>
             </Button>
             <Button
@@ -59,9 +58,8 @@ export default function PowerRow() {
               variant="destructive"
               disabled={status === 'offline' || server?.isNodeUnderMaintenance}
               onClick={() => handlePowerAction(killable ? 'kill' : 'stop')}
-              className="min-w-[70px] flex-1 sm:flex-none"
+              className="min-w-[70px] flex-1 sm:flex-none disabled:cursor-not-allowed disabled:pointer-events-auto"
             >
-              <Square className="w-4 h-4 mr-1 shrink-0" />
               <span className="truncate">
                 {killable ? 'Force Stop' : 'Stop'}
               </span>
@@ -71,9 +69,8 @@ export default function PowerRow() {
               variant="outline"
               disabled={!status || server?.isNodeUnderMaintenance}
               onClick={() => handlePowerAction('restart')}
-              className="min-w-[70px] flex-1 sm:flex-none"
+              className="min-w-[70px] flex-1 sm:flex-none disabled:cursor-not-allowed disabled:pointer-events-auto"
             >
-              <RotateCcw className="w-4 h-4 mr-1 shrink-0" />
               <span className="truncate">Restart</span>
             </Button>
           </div>

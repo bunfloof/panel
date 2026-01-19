@@ -164,8 +164,8 @@ export default function SubdomainRow() {
     }
   }
 
-  if (!isEditing) {
-    return (
+  return (
+    <>
       <tr className="border-b odd:bg-muted/20">
         <th className="p-4 text-left font-medium text-muted-foreground">
           Subdomain
@@ -199,7 +199,7 @@ export default function SubdomainRow() {
                     onClick={handleEdit}
                     className="h-8 px-2 shrink-0"
                   >
-                    Edit
+                    {isEditing ? 'Close' : 'Edit'}
                   </Button>
                 )}
               </div>
@@ -212,105 +212,82 @@ export default function SubdomainRow() {
         </td>
         <td className="p-4"></td>
       </tr>
-    )
-  }
-
-  return (
-    <>
-      <tr className="border-b odd:bg-muted/20">
-        <th className="p-4 text-left font-medium text-muted-foreground">
-          Subdomain
-        </th>
-        <td className="px-4">
-          <div className="flex items-center gap-2 flex-wrap">
-            <code className="px-2 py-1 bg-muted rounded text-sm font-mono break-all">
-              {currentSubdomain}
-            </code>
-            <div className="flex items-center gap-1 flex-wrap">
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() =>
-                  currentSubdomain && copyToClipboard(currentSubdomain)
-                }
-                className="h-8 w-8 p-0 shrink-0"
-              >
-                <Copy className="h-3 w-3" />
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleEdit}
-                className="h-8 px-2 shrink-0"
-              >
-                Close
-              </Button>
-            </div>
-          </div>
-        </td>
-        <td className="p-4"></td>
-      </tr>
-      <tr className="border-b bg-muted/30">
+      <tr className={isEditing ? 'border-b bg-muted/30' : ''}>
         <td colSpan={3} className="p-0">
-          <div className="p-4 relative overflow-x-auto">
-            {loading && (
-              <div className="absolute inset-0 bg-black/50 flex items-center justify-center z-10">
-                <Loader2 className="w-6 h-6 animate-spin text-white" />
-              </div>
-            )}
-            <div className="space-y-3 min-w-[400px]">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-sm font-medium block mb-1">Name</label>
-                  <Input
-                    value={editName}
-                    onChange={(e) => setEditName(e.target.value)}
-                    placeholder="subdomain name"
-                    disabled={loading}
-                    className="w-full bg-card"
-                  />
+          <div
+            className="grid transition-[grid-template-rows] duration-300 ease-out"
+            style={{
+              gridTemplateRows: isEditing ? '1fr' : '0fr',
+            }}
+          >
+            <div className="overflow-hidden">
+              <div className="p-4 relative overflow-x-auto">
+                {loading && (
+                  <div className="absolute inset-0 bg-black/50 flex items-center justify-center z-10">
+                    <Loader2 className="w-6 h-6 animate-spin text-white" />
+                  </div>
+                )}
+                <div className="space-y-3 min-w-[400px]">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-sm font-medium block mb-1">
+                        Name
+                      </label>
+                      <Input
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        placeholder="subdomain name"
+                        disabled={loading}
+                        className="w-full bg-card"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium block mb-1">
+                        Zone
+                      </label>
+                      <Select
+                        value={editZone}
+                        onValueChange={setEditZone}
+                        disabled={loading}
+                      >
+                        <SelectTrigger className="w-full bg-card">
+                          <SelectValue placeholder="Select zone" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {availableZones.map((zone) => (
+                            <SelectItem key={zone} value={zone}>
+                              {zone}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2 flex-wrap">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleCancel}
+                      disabled={loading}
+                      className="min-w-[80px]"
+                    >
+                      <X className="h-4 w-4 mr-1" />
+                      Cancel
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={handleSave}
+                      disabled={loading || !editName.trim() || !editZone.trim()}
+                      className="min-w-[80px]"
+                    >
+                      {loading && (
+                        <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                      )}
+                      <Save className="h-4 w-4 mr-1" />
+                      Save
+                    </Button>
+                  </div>
                 </div>
-                <div>
-                  <label className="text-sm font-medium block mb-1">Zone</label>
-                  <Select
-                    value={editZone}
-                    onValueChange={setEditZone}
-                    disabled={loading}
-                  >
-                    <SelectTrigger className="w-full bg-card">
-                      <SelectValue placeholder="Select zone" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {availableZones.map((zone) => (
-                        <SelectItem key={zone} value={zone}>
-                          {zone}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <div className="flex justify-end gap-2 flex-wrap">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleCancel}
-                  disabled={loading}
-                  className="min-w-[80px]"
-                >
-                  <X className="h-4 w-4 mr-1" />
-                  Cancel
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={handleSave}
-                  disabled={loading || !editName.trim() || !editZone.trim()}
-                  className="min-w-[80px]"
-                >
-                  {loading && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
-                  <Save className="h-4 w-4 mr-1" />
-                  Save
-                </Button>
               </div>
             </div>
           </div>

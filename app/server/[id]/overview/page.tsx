@@ -24,9 +24,9 @@ export default function OverviewPage() {
         <h1 className="text-3xl font-bold">Overview</h1>
       </div>
 
-      <div className="bg-white dark:bg-card rounded-lg border shadow-sm overflow-hidden">
+      <div className="bg-white dark:bg-card rounded-lg border overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <table className="w-full [&>tbody>tr:last-child]:border-b-0">
             <tbody>
               {/* Power Controls */}
               <PowerRow />

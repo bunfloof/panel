@@ -238,6 +238,7 @@ export default function ServerIconRow() {
           <div className="flex items-center gap-2 flex-wrap">
             <Button
               size="sm"
+              variant="outline"
               onClick={handleFileSelect}
               disabled={uploading || deleting}
               className="min-w-[120px]"

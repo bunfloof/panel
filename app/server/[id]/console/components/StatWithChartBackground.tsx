@@ -235,9 +235,9 @@ export default function StatWithChartBackground({
 
   // Color variations based on stat type
   if (statType === 'cpu') {
-    chartData.datasets[0].backgroundColor = 'rgba(16, 185, 129, 0.15)' // green
-  } else if (statType === 'memory') {
     chartData.datasets[0].backgroundColor = 'rgba(59, 130, 246, 0.15)' // blue
+  } else if (statType === 'memory') {
+    chartData.datasets[0].backgroundColor = 'rgba(16, 185, 129, 0.15)' // green
   }
 
   return (

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import { EditorState } from '@codemirror/state'
-import { EditorView, keymap } from '@codemirror/view'
+import { EditorView, keymap, type KeyBinding } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import {
   syntaxHighlighting,
@@ -117,9 +117,9 @@ export default function MiniCodeEditor({ content, onChange, height = '300px' }: 
       bracketMatching(),
       closeBrackets(),
       keymap.of([
-        ...closeBracketsKeymap,
-        ...defaultKeymap,
-        ...historyKeymap,
+        ...(closeBracketsKeymap as KeyBinding[]),
+        ...(defaultKeymap as KeyBinding[]),
+        ...(historyKeymap as KeyBinding[]),
       ]),
       isDark ? darkTheme : lightTheme,
       EditorView.lineWrapping,
