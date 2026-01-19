@@ -196,7 +196,7 @@ function VariableRow({
   }
 
   return (
-    <div className="p-4 bg-background">
+    <div className="p-4 bg-primary-foreground">
       {/* Mobile: Stacked layout */}
       <div className="block md:hidden space-y-3">
         <div className="flex items-center justify-between">

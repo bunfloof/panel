@@ -163,7 +163,7 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
               href={item.path}
               target={item.openInNewTab ? '_blank' : undefined}
               rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
-              className={`py-2 px-4 rounded-md transition-colors duration-150 flex items-center gap-3 ${
+              className={`py-2 px-4 rounded-md transition-colors duration-150 flex items-center gap-2 ${
                 isActive(item)
                   ? 'bg-sidebar-accent text-sidebar-accent-foreground font-medium'
                   : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'

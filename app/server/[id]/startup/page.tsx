@@ -364,7 +364,7 @@ export default function StartupPage() {
               defaultValue={currentDockerImage}
               onValueChange={handleDockerImageChange}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger className="w-full bg-white">
                 <SelectValue placeholder="Select Docker image" />
               </SelectTrigger>
               <SelectContent>
