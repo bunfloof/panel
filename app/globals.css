@@ -218,6 +218,23 @@
   }
 }
 
+/* Sonner toast styling for dark themes */
+:is(.dark, .springracks) [data-sonner-toaster] [data-sonner-toast] {
+  --normal-bg: var(--popover);
+  --normal-text: var(--popover-foreground);
+  --normal-border: var(--border);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border-color: var(--border);
+}
+
+:is(.dark, .springracks)
+  [data-sonner-toaster]
+  [data-sonner-toast]
+  [data-description] {
+  color: var(--muted-foreground);
+}
+
 @layer utilities {
   .line-clamp-1 {
     overflow: hidden;

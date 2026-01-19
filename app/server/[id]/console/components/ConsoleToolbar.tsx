@@ -81,8 +81,8 @@ const ConnectionStatus = memo(
         style={{
           backgroundColor: isConnected ? '#22c55e' : '#ef4444',
           boxShadow: isConnected
-            ? '0 0 6px rgba(34, 197, 94, 0.5)'
-            : '0 0 6px rgba(239, 68, 68, 0.5)',
+            ? '0 0 6px rgba(34, 197, 94, 0)'
+            : '0 0 6px rgba(239, 68, 68, 0)',
         }}
       />
       <span
