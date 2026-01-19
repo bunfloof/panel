@@ -13,6 +13,7 @@ import {
 import { useServerStore } from '@/stores/serverStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
 import { Button } from '@/components/ui/button'
+import { toast } from 'sonner'
 
 // Server stats interface
 interface ServerStats {
@@ -206,7 +207,19 @@ export default function ServerInfoSection() {
           <h3 className="font-medium text-sidebar-foreground truncate">
             {server.name}
           </h3>
-          <p className="text-xs text-muted-foreground">{getServerIP()}</p>
+          <p
+            className="text-xs text-muted-foreground hover:text-primary transition-colors cursor-pointer select-none"
+            onClick={() => {
+              const serverIP = getServerIP()
+              if (serverIP !== 'N/A') {
+                navigator.clipboard.writeText(serverIP)
+                toast.success(`Copied ${serverIP} to clipboard`)
+              }
+            }}
+            title="Click to copy IP:port"
+          >
+            {getServerIP()}
+          </p>
         </div>
       </div>
 
