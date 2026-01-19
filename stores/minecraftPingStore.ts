@@ -10,6 +10,13 @@ const KEEPALIVE_INTERVAL = 2 * 60 * 1000
 // Default Multicraft ping interval (10 seconds)
 const DEFAULT_MULTICRAFT_INTERVAL = 10
 
+// Reconnection settings
+const RECONNECT_DELAY = 3000 // 3 seconds
+const MAX_RECONNECT_ATTEMPTS = 10
+
+// Grace period for kicked players (don't show them in ping updates for this duration)
+const KICK_GRACE_PERIOD = 10000 // 10 seconds
+
 interface PlayerInfo {
   name: string
   id: string
@@ -51,6 +58,7 @@ interface MinecraftPingState {
   playerSample: PlayerInfo[]
   latency: number
   isPingDisabled: boolean
+  isLoadingPlayers: boolean // True until we receive first ping response
 
   // Preferences (stored on remote websocket)
   preferences: MinecraftPingPreferences
@@ -75,33 +83,69 @@ interface MinecraftPingState {
   setPingMethod: (method: PingMethod) => void
   setMulticraftInterval: (seconds: number) => void
   parseMulticraftOutput: (output: string) => void
-  startMulticraftPing: (sendCommand: (cmd: string) => void, isServerOnline: () => boolean) => void
+  startMulticraftPing: (
+    sendCommand: (cmd: string) => void,
+    isServerOnline: () => boolean
+  ) => void
   stopMulticraftPing: () => void
+  removePlayersOptimistically: (playerNames: string[]) => void
   reset: () => void
 }
 
 // Multicraft ping interval reference
 let multicraftPingInterval: NodeJS.Timeout | null = null
 
+// Reconnection state (outside store to persist across reconnects)
+let shouldReconnect = true
+let reconnectTimeout: NodeJS.Timeout | null = null
+let reconnectAttempts = 0
+let lastConnectedAddress: string | null = null
+let lastConnectedPort: number | null = null
+
+// Kicked players grace period tracking (player name lowercase -> kick timestamp)
+const kickedPlayersGrace: Map<string, number> = new Map()
+
+// Filter out recently kicked players from a player list
+function filterKickedPlayers<T extends { name: string }>(players: T[]): T[] {
+  const now = Date.now()
+  // Clean up expired entries
+  kickedPlayersGrace.forEach((kickTime, name) => {
+    if (now - kickTime > KICK_GRACE_PERIOD) {
+      kickedPlayersGrace.delete(name)
+    }
+  })
+  // Filter out players still in grace period
+  return players.filter((p) => !kickedPlayersGrace.has(p.name.toLowerCase()))
+}
+
 // Parse the minecraft:list console output
 // Example: "[14:40:12 INFO]: There are 2 of a max of 20 players online: Foxomy, furfest"
-function parseListOutput(output: string): { online: number; max: number; players: string[] } | null {
+function parseListOutput(
+  output: string
+): { online: number; max: number; players: string[] } | null {
   // Remove ANSI escape codes
-  const cleanOutput = output.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '').replace(/\r/g, '')
-  
+  const cleanOutput = output
+    .replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '')
+    .replace(/\r/g, '')
+
   // Match pattern: "There are X of a max of Y players online"
-  const match = cleanOutput.match(/There are (\d+) of a max of (\d+) players online(?::\s*(.*))?/i)
-  
+  const match = cleanOutput.match(
+    /There are (\d+) of a max of (\d+) players online(?::\s*(.*))?/i
+  )
+
   if (match) {
     const online = parseInt(match[1], 10)
     const max = parseInt(match[2], 10)
     const playerList = match[3]
-      ? match[3].split(',').map((p) => p.trim()).filter((p) => p.length > 0)
+      ? match[3]
+          .split(',')
+          .map((p) => p.trim())
+          .filter((p) => p.length > 0)
       : []
-    
+
     return { online, max, players: playerList }
   }
-  
+
   return null
 }
 
@@ -139,6 +183,7 @@ export const useMinecraftPingStore = create<MinecraftPingState>()(
           playerSample: [],
           latency: 0,
           isPingDisabled: false,
+          isLoadingPlayers: true,
           preferences: {
             pingEnabled: true,
             isBedrock: false,
@@ -149,33 +194,57 @@ export const useMinecraftPingStore = create<MinecraftPingState>()(
 
           connect: (address: string, port: number) => {
             const state = get()
-            
+
             // Don't connect if using multicraft ping
             if (state.pingMethod === 'multicraft') {
-              console.log('[MinecraftPing] Using Multicraft ping, skipping WebSocket connection')
+              console.log(
+                '[MinecraftPing] Using Multicraft ping, skipping WebSocket connection'
+              )
               return
             }
 
             const serverKey = `${address}:${port}`
 
             // Already connected to this server
-            if (state.ws && state.currentServer === serverKey) {
+            if (
+              state.ws &&
+              state.currentServer === serverKey &&
+              state.ws.readyState === WebSocket.OPEN
+            ) {
               console.log('[MinecraftPing] Already connected to', serverKey)
               return
+            }
+
+            // Clear any pending reconnect
+            if (reconnectTimeout) {
+              clearTimeout(reconnectTimeout)
+              reconnectTimeout = null
             }
 
             // Disconnect from previous server if any
             if (state.ws) {
               console.log('[MinecraftPing] Disconnecting from previous server')
-              state.disconnect()
+              // Temporarily disable reconnect for the disconnect
+              shouldReconnect = false
+              state.ws.close()
             }
 
-            console.log('[MinecraftPing] Connecting to WebSocket for', serverKey)
+            // Store connection params for reconnection
+            lastConnectedAddress = address
+            lastConnectedPort = port
+            shouldReconnect = true
+
+            console.log(
+              '[MinecraftPing] Connecting to WebSocket for',
+              serverKey
+            )
 
             const ws = new WebSocket(PING_WS_URL)
 
             ws.onopen = () => {
               console.log('[MinecraftPing] WebSocket connected')
+              // Reset reconnect attempts on successful connection
+              reconnectAttempts = 0
               set({ isConnected: true })
               startKeepalive(ws)
 
@@ -203,12 +272,15 @@ export const useMinecraftPingStore = create<MinecraftPingState>()(
                 const isPreferencesResponse =
                   (data.id && data.id.startsWith('pref-')) ||
                   data.message === 'No preferences found for this server' ||
-                  (data.pingDisabled !== undefined || data.isBedrock !== undefined)
+                  data.pingDisabled !== undefined ||
+                  data.isBedrock !== undefined
 
                 if (isPreferencesResponse) {
                   if (data.message === 'No preferences found for this server') {
                     // Default preferences - ping enabled, not bedrock
-                    console.log('[MinecraftPing] Default preferences (no custom settings)')
+                    console.log(
+                      '[MinecraftPing] Default preferences (no custom settings)'
+                    )
                     set({
                       preferences: { pingEnabled: true, isBedrock: false },
                       preferencesLoading: false,
@@ -232,7 +304,11 @@ export const useMinecraftPingStore = create<MinecraftPingState>()(
                 // Handle action responses (disablePing, enablePing, setBedrock, unsetBedrock)
                 // We don't need to refresh preferences since we optimistically update state
                 if (data.action && data.success !== undefined) {
-                  console.log('[MinecraftPing] Action response:', data.action, data.success)
+                  console.log(
+                    '[MinecraftPing] Action response:',
+                    data.action,
+                    data.success
+                  )
                   return
                 }
 
@@ -244,18 +320,24 @@ export const useMinecraftPingStore = create<MinecraftPingState>()(
                     maxPlayers: 0,
                     playerSample: [],
                     latency: 0,
+                    isLoadingPlayers: false,
                   })
                   return
                 }
 
                 // Handle regular ping response
                 if (data.players) {
+                  const rawSample = data.players.sample || []
+                  const filteredSample = filterKickedPlayers(rawSample)
+                  const kickedCount = rawSample.length - filteredSample.length
+
                   set({
-                    playerCount: data.players.online,
+                    playerCount: Math.max(0, data.players.online - kickedCount),
                     maxPlayers: data.players.max,
-                    playerSample: data.players.sample || [],
+                    playerSample: filteredSample,
                     latency: data.latency || 0,
                     isPingDisabled: false,
+                    isLoadingPlayers: false,
                   })
                 }
               } catch (e) {
@@ -269,9 +351,38 @@ export const useMinecraftPingStore = create<MinecraftPingState>()(
               set({
                 isConnected: false,
                 ws: null,
-                currentServer: null,
                 subscriptionId: null,
               })
+
+              // Auto-reconnect if we should
+              if (
+                shouldReconnect &&
+                lastConnectedAddress &&
+                lastConnectedPort
+              ) {
+                reconnectAttempts++
+
+                if (reconnectAttempts <= MAX_RECONNECT_ATTEMPTS) {
+                  console.log(
+                    `[MinecraftPing] Scheduling reconnect attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS} in ${RECONNECT_DELAY}ms`
+                  )
+                  reconnectTimeout = setTimeout(() => {
+                    if (
+                      shouldReconnect &&
+                      lastConnectedAddress &&
+                      lastConnectedPort
+                    ) {
+                      console.log('[MinecraftPing] Attempting reconnect...')
+                      get().connect(lastConnectedAddress, lastConnectedPort)
+                    }
+                  }, RECONNECT_DELAY)
+                } else {
+                  console.log(
+                    '[MinecraftPing] Max reconnect attempts reached, giving up'
+                  )
+                  reconnectAttempts = 0
+                }
+              }
             }
 
             ws.onerror = (error) => {
@@ -288,12 +399,26 @@ export const useMinecraftPingStore = create<MinecraftPingState>()(
               playerSample: [],
               latency: 0,
               isPingDisabled: false,
+              isLoadingPlayers: true,
               preferencesLoading: true,
             })
           },
 
           disconnect: () => {
             const { ws } = get()
+
+            // Disable auto-reconnect for manual disconnect
+            shouldReconnect = false
+            reconnectAttempts = 0
+            lastConnectedAddress = null
+            lastConnectedPort = null
+
+            // Clear any pending reconnect
+            if (reconnectTimeout) {
+              clearTimeout(reconnectTimeout)
+              reconnectTimeout = null
+            }
+
             clearKeepalive()
             if (ws) {
               ws.close()
@@ -308,14 +433,16 @@ export const useMinecraftPingStore = create<MinecraftPingState>()(
 
           subscribe: (address: string, port: number) => {
             const { ws, subscriptionId, pingMethod } = get()
-            
+
             // Don't subscribe if using multicraft ping
             if (pingMethod === 'multicraft') {
               return
             }
-            
+
             if (!ws || ws.readyState !== WebSocket.OPEN) {
-              console.log('[MinecraftPing] Cannot subscribe - WebSocket not ready')
+              console.log(
+                '[MinecraftPing] Cannot subscribe - WebSocket not ready'
+              )
               return
             }
 
@@ -335,17 +462,23 @@ export const useMinecraftPingStore = create<MinecraftPingState>()(
             get().disconnect()
           },
 
-          getPreferences: (address: string, port: number, showLoading = true) => {
+          getPreferences: (
+            address: string,
+            port: number,
+            showLoading = true
+          ) => {
             const { ws, pingMethod } = get()
-            
+
             // Don't fetch preferences if using multicraft ping
             if (pingMethod === 'multicraft') {
               set({ preferencesLoading: false })
               return
             }
-            
+
             if (!ws || ws.readyState !== WebSocket.OPEN) {
-              console.log('[MinecraftPing] Cannot get preferences - WebSocket not ready')
+              console.log(
+                '[MinecraftPing] Cannot get preferences - WebSocket not ready'
+              )
               return
             }
 
@@ -371,14 +504,16 @@ export const useMinecraftPingStore = create<MinecraftPingState>()(
             isBedrock: boolean
           ) => {
             const { ws, preferences, pingMethod } = get()
-            
+
             // Don't set preferences if using multicraft ping
             if (pingMethod === 'multicraft') {
               return
             }
-            
+
             if (!ws || ws.readyState !== WebSocket.OPEN) {
-              console.log('[MinecraftPing] Cannot set preferences - WebSocket not ready')
+              console.log(
+                '[MinecraftPing] Cannot set preferences - WebSocket not ready'
+              )
               return
             }
 
@@ -425,20 +560,29 @@ export const useMinecraftPingStore = create<MinecraftPingState>()(
 
           setPingMethod: (method: PingMethod) => {
             const currentMethod = get().pingMethod
-            
+
             if (method === currentMethod) return
-            
+
             console.log('[MinecraftPing] Switching ping method to:', method)
-            
+
             if (method === 'multicraft') {
               // Disconnect from dedicated websocket when switching to multicraft
+              // This also clears reconnect state
               get().disconnect()
             }
-            
+
             // Stop any running multicraft ping
             get().stopMulticraftPing()
-            
-            set({ 
+
+            // Clear reconnect state
+            shouldReconnect = false
+            reconnectAttempts = 0
+            if (reconnectTimeout) {
+              clearTimeout(reconnectTimeout)
+              reconnectTimeout = null
+            }
+
+            set({
               pingMethod: method,
               // Reset player data when switching methods
               playerCount: 0,
@@ -446,6 +590,7 @@ export const useMinecraftPingStore = create<MinecraftPingState>()(
               playerSample: [],
               latency: 0,
               isPingDisabled: false,
+              isLoadingPlayers: true,
             })
           },
 
@@ -457,36 +602,50 @@ export const useMinecraftPingStore = create<MinecraftPingState>()(
 
           parseMulticraftOutput: (output: string) => {
             const result = parseListOutput(output)
-            
+
             if (result) {
               console.log('[MinecraftPing] Parsed Multicraft output:', result)
+              const rawSample = result.players.map((name) => ({ name, id: '' }))
+              const filteredSample = filterKickedPlayers(rawSample)
+              const kickedCount = rawSample.length - filteredSample.length
+
               set({
-                playerCount: result.online,
+                playerCount: Math.max(0, result.online - kickedCount),
                 maxPlayers: result.max,
-                playerSample: result.players.map((name) => ({ name, id: '' })),
+                playerSample: filteredSample,
+                isLoadingPlayers: false,
               })
             }
           },
 
-          startMulticraftPing: (sendCommand: (cmd: string) => void, isServerOnline: () => boolean) => {
+          startMulticraftPing: (
+            sendCommand: (cmd: string) => void,
+            isServerOnline: () => boolean
+          ) => {
             const { pingMethod, multicraftInterval } = get()
-            
+
             if (pingMethod !== 'multicraft') {
               console.log('[MinecraftPing] Not using Multicraft ping, skipping')
               return
             }
-            
+
             // Clear any existing interval
             get().stopMulticraftPing()
-            
-            console.log('[MinecraftPing] Starting Multicraft ping with interval:', multicraftInterval, 'seconds')
-            
+
+            console.log(
+              '[MinecraftPing] Starting Multicraft ping with interval:',
+              multicraftInterval,
+              'seconds'
+            )
+
             // Send initial command if server is online
             if (isServerOnline()) {
-              console.log('[MinecraftPing] Sending initial minecraft:list command')
+              console.log(
+                '[MinecraftPing] Sending initial minecraft:list command'
+              )
               sendCommand('minecraft:list')
             }
-            
+
             // Set up interval
             multicraftPingInterval = setInterval(() => {
               if (isServerOnline()) {
@@ -504,7 +663,43 @@ export const useMinecraftPingStore = create<MinecraftPingState>()(
             }
           },
 
+          removePlayersOptimistically: (playerNames: string[]) => {
+            const { playerSample, playerCount } = get()
+            const now = Date.now()
+            const namesToRemove = new Set(
+              playerNames.map((n) => n.toLowerCase())
+            )
+
+            // Add kicked players to grace period map
+            playerNames.forEach((name) => {
+              kickedPlayersGrace.set(name.toLowerCase(), now)
+            })
+
+            const newPlayerSample = playerSample.filter(
+              (p) => !namesToRemove.has(p.name.toLowerCase())
+            )
+            const removedCount = playerSample.length - newPlayerSample.length
+
+            set({
+              playerSample: newPlayerSample,
+              playerCount: Math.max(0, playerCount - removedCount),
+            })
+          },
+
           reset: () => {
+            // Clear reconnect state
+            shouldReconnect = false
+            reconnectAttempts = 0
+            lastConnectedAddress = null
+            lastConnectedPort = null
+            if (reconnectTimeout) {
+              clearTimeout(reconnectTimeout)
+              reconnectTimeout = null
+            }
+
+            // Clear kicked players grace period
+            kickedPlayersGrace.clear()
+
             get().disconnect()
             get().stopMulticraftPing()
             set({
@@ -518,6 +713,7 @@ export const useMinecraftPingStore = create<MinecraftPingState>()(
               playerSample: [],
               latency: 0,
               isPingDisabled: false,
+              isLoadingPlayers: true,
             })
           },
         }

@@ -10,6 +10,7 @@ import ServerJarRow from './components/ServerJarRow'
 import ServerIconRow from './components/ServerIconRow'
 import KopiaBackupScheduleRow from './components/KopiaBackupScheduleRow'
 import InfoCards from './components/InfoCards'
+import ConnectedPlayersCard from './components/ConnectedPlayersCard'
 
 export default function OverviewPage() {
   const { server } = useServerStore()
@@ -85,6 +86,13 @@ export default function OverviewPage() {
           </table>
         </div>
       </div>
+
+      {/* Connected Players Card - Minecraft only */}
+      {isMinecraft && (
+        <div className="mt-6">
+          <ConnectedPlayersCard />
+        </div>
+      )}
 
       {/* Info Cards */}
       {/* <InfoCards /> */}

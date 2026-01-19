@@ -10,6 +10,7 @@ import {
   HardDrive,
   Users,
   Settings,
+  Loader2,
 } from 'lucide-react'
 import { useServerStore } from '@/stores/serverStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
@@ -75,6 +76,7 @@ export default function ServerInfoSection() {
     playerCount,
     maxPlayers,
     isPingDisabled,
+    isLoadingPlayers,
     pingMethod,
     connect: connectPing,
     disconnect: disconnectPing,
@@ -334,7 +336,13 @@ export default function ServerInfoSection() {
           <div className="flex items-center gap-1">
             <Users className="w-3 h-3 text-muted-foreground" />
             <span className="font-medium">
-              {isPingDisabled ? '--' : `${playerCount}/${maxPlayers}`}
+              {isPingDisabled ? (
+                '--'
+              ) : isLoadingPlayers ? (
+                <Loader2 className="w-3 h-3 animate-spin inline" />
+              ) : (
+                `${playerCount}/${maxPlayers}`
+              )}
             </span>
             <button
               onClick={() => setPingPrefsOpen(true)}
