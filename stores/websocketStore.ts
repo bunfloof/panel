@@ -307,7 +307,7 @@ export const useWebSocketStore = create<WebSocketState>()(
               const event = data.event
               const args = data.args || []
 
-              //console.log(`[WS] Received socket event: ${event}`, args)
+              console.log(`[WS] Received socket event: ${event}`, args)
 
               if (event === 'auth success') {
                 // Clear error and set connected (matching Pterodactyl's behavior)
