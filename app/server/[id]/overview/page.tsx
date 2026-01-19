@@ -22,9 +22,6 @@ export default function OverviewPage() {
     <div className="container mx-auto p-4">
       <div className="mb-6">
         <h1 className="text-3xl font-bold">Overview</h1>
-        <p className="text-muted-foreground">
-          Server information and control panel
-        </p>
       </div>
 
       <div className="bg-white dark:bg-card rounded-lg border shadow-sm overflow-hidden">
