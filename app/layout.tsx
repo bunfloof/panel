@@ -39,23 +39,23 @@ export default function RootLayout({
         {/* Font Awesome Pro v7.1.0 */}
         <link
           rel="stylesheet"
-          href="https://site-assets.fontawesome.com/releases/v7.1.0/css/all.css"
+          href="https://cdn.jsdelivr.net/gh/rizmyabdulla/fontawesome-pro@main/releases/v7.2.0/css/fontawesome.css"
         />
         <link
           rel="stylesheet"
-          href="https://site-assets.fontawesome.com/releases/v7.1.0/css/sharp-solid.css"
+          href="https://cdn.jsdelivr.net/gh/rizmyabdulla/fontawesome-pro@main/releases/v7.2.0/css/sharp-solid.css"
         />
         <link
           rel="stylesheet"
-          href="https://site-assets.fontawesome.com/releases/v7.1.0/css/sharp-regular.css"
+          href="https://cdn.jsdelivr.net/gh/rizmyabdulla/fontawesome-pro@main/releases/v7.2.0/css/sharp-regular.css"
         />
         <link
           rel="stylesheet"
-          href="https://site-assets.fontawesome.com/releases/v7.1.0/css/sharp-light.css"
+          href="https://cdn.jsdelivr.net/gh/rizmyabdulla/fontawesome-pro@main/releases/v7.2.0/css/sharp-light.css"
         />
         <link
           rel="stylesheet"
-          href="https://site-assets.fontawesome.com/releases/v7.1.0/css/duotone.css"
+          href="https://cdn.jsdelivr.net/gh/rizmyabdulla/fontawesome-pro@main/releases/v7.2.0/css/duotone.css"
         />
       </head>
       <body
