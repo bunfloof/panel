@@ -293,7 +293,7 @@ export function KopiaBackupTable() {
       <div className="flex items-center justify-center py-8">
         <div className="text-center">
           <p className="text-red-600 mb-4">
-            Failed to load Kopia backups. Please try again.
+            Failed to load Bero backups. Please try again.
           </p>
           <Button
             onClick={() => refreshBackups()}
@@ -658,9 +658,9 @@ function MobileBackupCard({
 
   const handleDownload = () => {
     if (!server?.uuid) return
-    // Format: backup_YYYY-MM-DD_rootentry.zip
+    // Format: backup_YYYY-MM-DD_rootentry.tar
     const date = new Date(snapshot.start_time).toISOString().split('T')[0]
-    const filename = `backup_${date}_${snapshot.root_entry.slice(0, 8)}.zip`
+    const filename = `backup_${date}_${snapshot.root_entry.slice(0, 8)}.tar`
     downloadFromSnapshot(
       server.uuid,
       snapshot.id,

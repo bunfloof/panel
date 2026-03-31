@@ -173,9 +173,9 @@ export function KopiaBackupRow({
 
   const handleDownload = () => {
     if (!server?.uuid) return
-    // Format: backup_YYYY-MM-DD_rootentry.zip
+    // Format: backup_YYYY-MM-DD_rootentry.tar
     const date = new Date(snapshot.start_time).toISOString().split('T')[0]
-    const filename = `backup_${date}_${snapshot.root_entry.slice(0, 8)}.zip`
+    const filename = `backup_${date}_${snapshot.root_entry.slice(0, 8)}.tar`
     downloadFromSnapshot(
       server.uuid,
       snapshot.id,

@@ -159,8 +159,8 @@ export default function KopiaBrowsePage() {
     if (downloadId) {
       // Use folder name if in subdirectory, otherwise use snapshot info
       const filename = pathParam
-        ? `${pathParam.split('/').pop()}.zip`
-        : `backup_${snapshotId.slice(0, 8)}.zip`
+        ? `${pathParam.split('/').pop()}.tar`
+        : `backup_${snapshotId.slice(0, 8)}.tar`
       downloadFromSnapshot(serverUuid, snapshotId, downloadId, filename)
       toast.success('Download started')
     }

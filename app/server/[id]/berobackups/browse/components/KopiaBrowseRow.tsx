@@ -125,8 +125,8 @@ export function KopiaBrowseRow({
 
   const handleDownload = () => {
     if (!server?.uuid) return
-    // Use original name for files, add .zip for directories
-    const filename = isDirectory ? `${entry.name}.zip` : entry.name
+    // Use original name for files, add .tar for directories
+    const filename = isDirectory ? `${entry.name}.tar` : entry.name
     downloadFromSnapshot(server.uuid, snapshotId, entry.object_id, filename)
     toast.success('Download started')
   }

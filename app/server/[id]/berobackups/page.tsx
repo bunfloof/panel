@@ -1,6 +1,8 @@
 'use client'
 
 import Image from 'next/image'
+import { AlertTriangle } from 'lucide-react'
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
 import { KopiaBackupTable } from './components/KopiaBackupTable'
 
 export default function KopiaBackupsPage() {
@@ -9,7 +11,7 @@ export default function KopiaBackupsPage() {
       <KopiaBackupTable />
 
       {/* Credits Section */}
-      <div className="mt-12 py-2">
+      {/* <div className="mt-12 py-2">
         <p className="text-center text-sm text-zinc-500 mb-6">
           Thanks to UCLA and Amazon for sponsoring this research project.
         </p>
@@ -43,7 +45,7 @@ export default function KopiaBackupsPage() {
             />
           </a>
         </div>
-      </div>
+      </div> */}
     </div>
   )
 }
