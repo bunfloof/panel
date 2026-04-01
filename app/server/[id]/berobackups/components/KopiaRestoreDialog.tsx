@@ -39,7 +39,10 @@ import {
   Square,
   Settings,
   Server,
+  CheckCircle2,
+  ExternalLink,
 } from 'lucide-react'
+import Link from 'next/link'
 import { toast } from 'sonner'
 import { formatDate } from './utils'
 
@@ -71,6 +74,10 @@ export function KopiaRestoreDialog({
 
   const [isLoading, setIsLoading] = useState(false)
   const [showAdvanced, setShowAdvanced] = useState(!!initialObjectId)
+  const [restoredToTarget, setRestoredToTarget] = useState<{
+    uuid: string
+    name: string
+  } | null>(null)
 
   // Advanced options
   const [objectId, setObjectId] = useState(initialObjectId || '')
@@ -145,14 +152,25 @@ export function KopiaRestoreDialog({
       )
 
       if (response.success) {
-        toast.success('Restore started successfully')
         onRestored?.()
-        onOpenChange(false)
-        // Reset form
-        setObjectId('')
-        setTargetPath('')
-        setTargetServerUuid('')
-        setShowAdvanced(false)
+
+        if (targetServerUuid.trim() && targetServerUuid !== server?.uuid) {
+          const targetServer = accessibleServers.find(
+            (s) => s.uuid === targetServerUuid
+          )
+          setRestoredToTarget({
+            uuid: targetServerUuid.trim(),
+            name: targetServer?.name || 'Target Server',
+          })
+          toast.success('Restore started on target server')
+        } else {
+          toast.success('Restore started successfully')
+          onOpenChange(false)
+          setObjectId('')
+          setTargetPath('')
+          setTargetServerUuid('')
+          setShowAdvanced(false)
+        }
       } else {
         toast.error(response.message || 'Failed to start restore')
       }
@@ -171,215 +189,270 @@ export function KopiaRestoreDialog({
     toast.info('Server stop command sent')
   }
 
+  const handleClose = (value: boolean) => {
+    if (!value) {
+      setRestoredToTarget(null)
+      setObjectId(initialObjectId || '')
+      setTargetPath('')
+      setTargetServerUuid('')
+      setShowAdvanced(!!initialObjectId)
+    }
+    onOpenChange(value)
+  }
+
+  const targetShortUuid = restoredToTarget?.uuid.substring(0, 8)
+
   return (
-    <Dialog open={open && !!snapshot} onOpenChange={onOpenChange}>
+    <Dialog open={open && !!snapshot} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <RotateCcw className="h-5 w-5" />
-            Restore Backup
+            {restoredToTarget ? (
+              <CheckCircle2 className="h-5 w-5 text-green-500" />
+            ) : (
+              <RotateCcw className="h-5 w-5" />
+            )}
+            {restoredToTarget ? 'Restore Started' : 'Restore Backup'}
           </DialogTitle>
-          <DialogDescription>
-            {snapshot
-              ? `Restore from backup created on ${formatDate(
-                  snapshot.start_time
-                )}`
-              : 'Restore backup'}
-          </DialogDescription>
+          {!restoredToTarget && (
+            <DialogDescription>
+              {snapshot
+                ? `Restore from backup created on ${formatDate(
+                    snapshot.start_time
+                  )}`
+                : 'Restore backup'}
+            </DialogDescription>
+          )}
         </DialogHeader>
 
-        <div className="space-y-4">
-          {/* Server Running Warning */}
-          {status && status !== 'offline' && (
-            <Alert variant="destructive">
-              <AlertTriangle className="h-4 w-4" />
-              <AlertDescription className="space-y-2">
+        {restoredToTarget ? (
+          <div className="space-y-4">
+            <Alert className="border-green-500/50 bg-green-500/10">
+              <CheckCircle2 className="h-4 w-4 text-green-500" />
+              <AlertDescription className="space-y-3">
                 <p>
-                  Your server is currently <strong>{status}</strong>. It's
-                  recommended to stop the server before restoring to prevent
-                  data corruption.
+                  The restore is now running on{' '}
+                  <strong>{restoredToTarget.name}</strong>. You can track its
+                  progress on that server's backup page.
                 </p>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={handleStopServer}
-                  disabled={
-                    status === 'stopping' || server?.isNodeUnderMaintenance
-                  }
-                >
-                  <Square className="h-4 w-4 mr-2" />
-                  Stop Server
+                <Button asChild variant="outline" size="sm">
+                  <Link
+                    href={`/server/${targetShortUuid}/berobackups`}
+                    onClick={() => handleClose(false)}
+                  >
+                    <ExternalLink className="h-4 w-4 mr-2" />
+                    View progress on {restoredToTarget.name}
+                  </Link>
                 </Button>
-                <p className="text-xs">
-                  Do not start the server until the restore completes.
-                </p>
               </AlertDescription>
             </Alert>
-          )}
 
-          {/* Backup Info */}
-          <div className="bg-muted/50 rounded-lg p-3 text-sm space-y-1">
-            <div className="flex justify-between">
-              <span>Snapshot ID</span>
-              <span className="font-mono text-xs">{snapshot?.id}</span>
-            </div>
-            {snapshot?.description && (
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Description</span>
-                <span>{snapshot.description}</span>
-              </div>
-            )}
+            <DialogFooter>
+              <Button variant="outline" onClick={() => handleClose(false)}>
+                Close
+              </Button>
+            </DialogFooter>
           </div>
-
-          {/* Restore Warning */}
-          <Alert>
-            <AlertTriangle className="h-4 w-4" />
-            <AlertDescription>
-              This will not delete any files before restoring. This will
-              overwrite your current server data.
-            </AlertDescription>
-          </Alert>
-
-          {/* Advanced Options */}
-          <Collapsible open={showAdvanced} onOpenChange={setShowAdvanced}>
-            <CollapsibleTrigger className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
-              {showAdvanced ? (
-                <ChevronDown className="h-4 w-4" />
-              ) : (
-                <ChevronRight className="h-4 w-4" />
+        ) : (
+          <>
+            <div className="space-y-4">
+              {/* Server Running Warning */}
+              {status && status !== 'offline' && (
+                <Alert variant="destructive">
+                  <AlertTriangle className="h-4 w-4" />
+                  <AlertDescription className="space-y-2">
+                    <p>
+                      Your server is currently <strong>{status}</strong>. It's
+                      recommended to stop the server before restoring to prevent
+                      data corruption.
+                    </p>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={handleStopServer}
+                      disabled={
+                        status === 'stopping' || server?.isNodeUnderMaintenance
+                      }
+                    >
+                      <Square className="h-4 w-4 mr-2" />
+                      Stop Server
+                    </Button>
+                    <p className="text-xs">
+                      Do not start the server until the restore completes.
+                    </p>
+                  </AlertDescription>
+                </Alert>
               )}
-              <Settings className="h-4 w-4" />
-              Advanced Options
-            </CollapsibleTrigger>
 
-            <CollapsibleContent className="space-y-4 mt-4 pl-6 border-l-2">
-              <div className="space-y-2">
-                <Label htmlFor="objectId">Object ID</Label>
-                <Input
-                  id="objectId"
-                  placeholder="k678565b12a66370b0da9ae310da1a199"
-                  value={objectId}
-                  onChange={(e) => setObjectId(e.target.value)}
-                  className="font-mono text-sm placeholder:text-muted-foreground/50"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Restore a specific file/directory from the browse endpoint.
-                  Leave empty to restore the full snapshot.
-                </p>
+              {/* Backup Info */}
+              <div className="bg-muted/50 rounded-lg p-3 text-sm space-y-1">
+                <div className="flex justify-between">
+                  <span>Snapshot ID</span>
+                  <span className="font-mono text-xs">{snapshot?.id}</span>
+                </div>
+                {snapshot?.description && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Description</span>
+                    <span>{snapshot.description}</span>
+                  </div>
+                )}
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="targetPath">Target Path</Label>
-                <Input
-                  id="targetPath"
-                  placeholder="plugins/MyPlugin"
-                  value={targetPath}
-                  onChange={(e) => setTargetPath(e.target.value)}
-                  className="placeholder:text-muted-foreground/50"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Relative path within the server (e.g., "config",
-                  "plugins/MyPlugin"). Leave empty to restore to server root.
-                </p>
-              </div>
+              {/* Restore Warning */}
+              <Alert>
+                <AlertTriangle className="h-4 w-4" />
+                <AlertDescription>
+                  This will not delete any files before restoring. This will
+                  overwrite your current server data.
+                </AlertDescription>
+              </Alert>
 
-              <div className="space-y-2">
-                <Label htmlFor="targetServerUuid">Target Server</Label>
-                <Select
-                  value={
-                    accessibleServers.find((s) => s.uuid === targetServerUuid)
-                      ? targetServerUuid
-                      : ''
-                  }
-                  onValueChange={(value) => setTargetServerUuid(value)}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select a server (optional)">
-                      {isLoadingServers ? (
-                        <span className="flex items-center gap-2 text-muted-foreground">
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                          Loading servers...
-                        </span>
-                      ) : targetServerUuid &&
+              {/* Advanced Options */}
+              <Collapsible open={showAdvanced} onOpenChange={setShowAdvanced}>
+                <CollapsibleTrigger className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  {showAdvanced ? (
+                    <ChevronDown className="h-4 w-4" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4" />
+                  )}
+                  <Settings className="h-4 w-4" />
+                  Advanced Options
+                </CollapsibleTrigger>
+
+                <CollapsibleContent className="space-y-4 mt-4 pl-6 border-l-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="objectId">Object ID</Label>
+                    <Input
+                      id="objectId"
+                      placeholder="k678565b12a66370b0da9ae310da1a199"
+                      value={objectId}
+                      onChange={(e) => setObjectId(e.target.value)}
+                      className="font-mono text-sm placeholder:text-muted-foreground/50"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Restore a specific file/directory from the browse
+                      endpoint. Leave empty to restore the full snapshot.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="targetPath">Target Path</Label>
+                    <Input
+                      id="targetPath"
+                      placeholder="plugins/MyPlugin"
+                      value={targetPath}
+                      onChange={(e) => setTargetPath(e.target.value)}
+                      className="placeholder:text-muted-foreground/50"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Relative path within the server (e.g., "config",
+                      "plugins/MyPlugin"). Leave empty to restore to server
+                      root.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="targetServerUuid">Target Server</Label>
+                    <Select
+                      value={
                         accessibleServers.find(
                           (s) => s.uuid === targetServerUuid
-                        ) ? (
-                        <span className="flex items-center gap-2">
-                          <Server className="h-3 w-3" />
-                          {
+                        )
+                          ? targetServerUuid
+                          : ''
+                      }
+                      onValueChange={(value) => setTargetServerUuid(value)}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Select a server (optional)">
+                          {isLoadingServers ? (
+                            <span className="flex items-center gap-2 text-muted-foreground">
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                              Loading servers...
+                            </span>
+                          ) : targetServerUuid &&
                             accessibleServers.find(
                               (s) => s.uuid === targetServerUuid
-                            )?.name
-                          }
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground">
-                          Select a server (optional)
-                        </span>
-                      )}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {accessibleServers
-                      .filter((s) => s.uuid !== server?.uuid)
-                      .map((s) => (
-                        <SelectItem key={s.uuid} value={s.uuid}>
-                          <span className="flex items-center gap-2">
-                            <Server className="h-3 w-3" />
-                            <span>{s.name}</span>
-                            <span className="text-xs text-muted-foreground font-mono">
-                              ({s.identifier})
+                            ) ? (
+                            <span className="flex items-center gap-2">
+                              <Server className="h-3 w-3" />
+                              {
+                                accessibleServers.find(
+                                  (s) => s.uuid === targetServerUuid
+                                )?.name
+                              }
                             </span>
-                          </span>
-                        </SelectItem>
-                      ))}
-                    {accessibleServers.filter((s) => s.uuid !== server?.uuid)
-                      .length === 0 &&
-                      !isLoadingServers && (
-                        <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                          No other servers available
-                        </div>
-                      )}
-                  </SelectContent>
-                </Select>
-                <Input
-                  id="targetServerUuid"
-                  placeholder="Or enter UUID manually..."
-                  value={targetServerUuid}
-                  onChange={(e) => setTargetServerUuid(e.target.value)}
-                  className="font-mono text-sm placeholder:text-muted-foreground/50"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Restore to a different server you own. Leave empty to restore
-                  to the current server.
-                </p>
-              </div>
-            </CollapsibleContent>
-          </Collapsible>
-        </div>
+                          ) : (
+                            <span className="text-muted-foreground">
+                              Select a server (optional)
+                            </span>
+                          )}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {accessibleServers
+                          .filter((s) => s.uuid !== server?.uuid)
+                          .map((s) => (
+                            <SelectItem key={s.uuid} value={s.uuid}>
+                              <span className="flex items-center gap-2">
+                                <Server className="h-3 w-3" />
+                                <span>{s.name}</span>
+                                <span className="text-xs text-muted-foreground font-mono">
+                                  ({s.identifier})
+                                </span>
+                              </span>
+                            </SelectItem>
+                          ))}
+                        {accessibleServers.filter(
+                          (s) => s.uuid !== server?.uuid
+                        ).length === 0 &&
+                          !isLoadingServers && (
+                            <div className="px-2 py-1.5 text-sm text-muted-foreground">
+                              No other servers available
+                            </div>
+                          )}
+                      </SelectContent>
+                    </Select>
+                    <Input
+                      id="targetServerUuid"
+                      placeholder="Or enter UUID manually..."
+                      value={targetServerUuid}
+                      onChange={(e) => setTargetServerUuid(e.target.value)}
+                      className="font-mono text-sm placeholder:text-muted-foreground/50"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Restore to a different server you own. Leave empty to
+                      restore to the current server.
+                    </p>
+                  </div>
+                </CollapsibleContent>
+              </Collapsible>
+            </div>
 
-        <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={isLoading}
-          >
-            Cancel
-          </Button>
-          <Button onClick={handleRestore} disabled={isLoading}>
-            {isLoading ? (
-              <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Restoring...
-              </>
-            ) : (
-              <>
-                <RotateCcw className="h-4 w-4 mr-2" />
-                Restore Backup
-              </>
-            )}
-          </Button>
-        </DialogFooter>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => handleClose(false)}
+                disabled={isLoading}
+              >
+                Cancel
+              </Button>
+              <Button onClick={handleRestore} disabled={isLoading}>
+                {isLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Restoring...
+                  </>
+                ) : (
+                  <>
+                    <RotateCcw className="h-4 w-4 mr-2" />
+                    Restore Backup
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   )

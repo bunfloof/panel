@@ -48,7 +48,6 @@ export function KopiaBackupPolicyModal({
   const { data: user } = useUserStore()
 
   const [isLoading, setIsLoading] = useState(true)
-  const [isSaving, setIsSaving] = useState(false)
   const [policy, setPolicy] = useState<KopiaPolicy | null>(null)
 
   // Form state
@@ -88,7 +87,7 @@ export function KopiaBackupPolicyModal({
   const pinnedCount = policy?.pinned_count ?? 0
   const maxKeepLatest = 30 - pinnedCount
 
-  const handleSave = async () => {
+  const handleSave = () => {
     if (!server?.uuid || !user?.token) return
 
     // Validation
@@ -111,32 +110,27 @@ export function KopiaBackupPolicyModal({
       return
     }
 
-    setIsSaving(true)
-    try {
-      const patterns = ignorePatterns
-        .split('\n')
-        .map((p) => p.trim())
-        .filter((p) => p.length > 0)
+    const patterns = ignorePatterns
+      .split('\n')
+      .map((p) => p.trim())
+      .filter((p) => p.length > 0)
 
-      await updatePolicy(
-        server.uuid,
-        {
-          snapshot_interval_seconds: scheduleEnabled ? intervalSeconds : 0,
-          keep_latest: keepLatest,
-          ignore_patterns: patterns,
-        },
-        user.token
-      )
-
-      toast.success('Backup policy updated')
-      onPolicyUpdated?.()
-      onOpenChange(false)
-    } catch (error) {
+    updatePolicy(
+      server.uuid,
+      {
+        snapshot_interval_seconds: scheduleEnabled ? intervalSeconds : 0,
+        keep_latest: keepLatest,
+        ignore_patterns: patterns,
+      },
+      user.token
+    ).catch((error) => {
       console.error('Failed to update policy:', error)
       toast.error('Failed to update backup policy')
-    } finally {
-      setIsSaving(false)
-    }
+    })
+
+    toast.success('Backup policy updated')
+    onPolicyUpdated?.()
+    onOpenChange(false)
   }
 
   return (
@@ -255,15 +249,8 @@ export function KopiaBackupPolicyModal({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={handleSave} disabled={isLoading || isSaving}>
-            {isSaving ? (
-              <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Saving...
-              </>
-            ) : (
-              'Save Policy'
-            )}
+          <Button onClick={handleSave} disabled={isLoading}>
+            Save Policy
           </Button>
         </DialogFooter>
       </DialogContent>
