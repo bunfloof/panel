@@ -69,16 +69,6 @@ const Clickable = memo(
     const canReadContents = true
     const canRead = true
 
-    // Function to handle folder clicks
-    const handleClick = (e: React.MouseEvent) => {
-      if (!file.isFile) {
-        e.preventDefault()
-        // Navigate to subdirectory
-        const newPath = join(directory, file.name)
-        onDirectoryClick(newPath)
-      }
-    }
-
     // If it's a file that's not editable or we don't have permission, or
     // it's a directory we can't read, don't make it clickable
     if (
@@ -92,7 +82,6 @@ const Clickable = memo(
       )
     }
 
-    // Using path parameters for files, query parameters for directories
     const path = encodePathSegments(join(directory, file.name))
 
     if (file.isFile) {
@@ -106,13 +95,19 @@ const Clickable = memo(
       )
     }
 
+    const handleClick = (e: React.MouseEvent) => {
+      e.preventDefault()
+      onDirectoryClick(join(directory, file.name))
+    }
+
     return (
-      <div
+      <Link
+        href={`/server/${params?.id}/files?dir=${path}`}
         onClick={handleClick}
-        className="flex flex-1 w-0 items-center px-2 py-2  cursor-pointer overflow-hidden"
+        className="flex flex-1 w-0 items-center px-2 py-2 cursor-pointer overflow-hidden"
       >
         {children}
-      </div>
+      </Link>
     )
   }
 )

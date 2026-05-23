@@ -5,6 +5,8 @@ import { useParams, usePathname } from 'next/navigation'
 import { useServerStore } from '@/stores/serverStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
 import { useConsoleStore } from '@/stores/consoleStore'
+import { useExtendedServerStore } from '@/stores/extendedServerStore'
+import { useMinecraftPingStore } from '@/stores/minecraftPingStore'
 import getServer from '@/api/server/getServer'
 
 /**
@@ -224,6 +226,81 @@ export function useServerStateManager() {
       reconnectWebsocket()
     }
   }, [inConflictState, serverId, fetchServer, connect, disconnect])
+
+  // Minecraft ping connection management
+  // This runs here (not in the sidebar) so pinging works regardless of sidebar visibility
+  const { isMinecraftNest } = useExtendedServerStore()
+  const isMinecraft = isMinecraftNest()
+  const {
+    pingMethod,
+    connect: connectPing,
+    disconnect: disconnectPing,
+    parseMulticraftOutput,
+    startMulticraftPing,
+    stopMulticraftPing,
+  } = useMinecraftPingStore()
+  const { sendCommand, addListener, removeListener } = useWebSocketStore()
+
+  useEffect(() => {
+    if (!isMinecraft || !server?.allocations?.length) {
+      return
+    }
+
+    if (pingMethod !== 'websocket') {
+      return
+    }
+
+    const defaultAllocation = server.allocations.find((a: { is_default: boolean }) => a.is_default)
+    const allocation = defaultAllocation || server.allocations[0]
+
+    connectPing(allocation.ip, allocation.port)
+
+    return () => {
+      disconnectPing()
+    }
+  }, [
+    isMinecraft,
+    server?.allocations,
+    server?.uuid,
+    pingMethod,
+    connectPing,
+    disconnectPing,
+  ])
+
+  useEffect(() => {
+    if (!isMinecraft || pingMethod !== 'multicraft') {
+      return
+    }
+
+    const handleConsoleOutput = (data: unknown) => {
+      if (Array.isArray(data) && data.length > 0) {
+        const output = typeof data[0] === 'string' ? data[0] : String(data[0])
+        if (output.includes('players online')) {
+          parseMulticraftOutput(output)
+        }
+      }
+    }
+
+    addListener('console output', handleConsoleOutput)
+
+    const isServerOnline = () => status === 'running'
+    startMulticraftPing(sendCommand, isServerOnline)
+
+    return () => {
+      removeListener('console output', handleConsoleOutput)
+      stopMulticraftPing()
+    }
+  }, [
+    isMinecraft,
+    pingMethod,
+    status,
+    addListener,
+    removeListener,
+    sendCommand,
+    parseMulticraftOutput,
+    startMulticraftPing,
+    stopMulticraftPing,
+  ])
 
   // Log server state for debugging
   useEffect(() => {

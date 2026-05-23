@@ -120,10 +120,22 @@ export default function SaveFileModal({
     }
   }
 
-  // Select a directory
-  const selectDirectory = (path: string) => {
+  // Select a directory and automatically expand it
+  const selectDirectory = async (path: string) => {
     setCurrentPath(path)
     setSelectedDirectory(path)
+
+    // Auto-expand the directory when clicked
+    if (!expandedDirs.has(path)) {
+      const newExpanded = new Set(expandedDirs)
+      newExpanded.add(path)
+      setExpandedDirs(newExpanded)
+
+      // Load contents if not already loaded
+      if (!directoryTree.has(path)) {
+        await loadDirectoryContents(path)
+      }
+    }
   }
 
   // Handle save to server
@@ -183,13 +195,13 @@ export default function SaveFileModal({
         onContextMenu={(e) => e.preventDefault()}
       >
         <div
-          className={`flex items-center py-1.5 px-2 hover:bg-gray-50 rounded cursor-pointer ${
-            isSelected ? 'bg-blue-50 text-blue-700 font-medium' : ''
+          className={`flex items-center py-1.5 px-2 hover:bg-muted rounded cursor-pointer ${
+            isSelected ? 'bg-primary/10 text-primary font-medium' : ''
           }`}
           onClick={() => selectDirectory(itemPath)}
         >
           <button
-            className="mr-1 p-0.5 hover:bg-gray-200 rounded"
+            className="mr-1 p-0.5 hover:bg-muted-foreground/20 rounded"
             onClick={(e) => toggleDirectory(itemPath, e)}
           >
             {isExpanded ? (
@@ -247,7 +259,7 @@ export default function SaveFileModal({
 
         {/* Directory Selection */}
         <div className="border rounded overflow-hidden">
-          <div className="p-2 bg-gray-50 border-b">
+          <div className="p-2 bg-muted border-b">
             <h3 className="text-sm font-medium">
               Select Destination Directory
             </h3>
@@ -265,15 +277,15 @@ export default function SaveFileModal({
             ) : (
               <div className="directory-tree">
                 <div
-                  className={`flex items-center py-1.5 px-2 hover:bg-gray-50 rounded cursor-pointer ${
+                  className={`flex items-center py-1.5 px-2 hover:bg-muted rounded cursor-pointer ${
                     currentPath === '/'
-                      ? 'bg-blue-50 text-blue-700 font-medium'
+                      ? 'bg-primary/10 text-primary font-medium'
                       : ''
                   }`}
                   onClick={() => selectDirectory('/')}
                 >
                   <button
-                    className="mr-1 p-0.5 hover:bg-gray-200 rounded"
+                    className="mr-1 p-0.5 hover:bg-muted-foreground/20 rounded"
                     onClick={(e) => toggleDirectory('/', e)}
                   >
                     {expandedDirs.has('/') ? (
@@ -331,7 +343,11 @@ export default function SaveFileModal({
           >
             Cancel
           </Button>
-          <Button onClick={handleSaveToServer} disabled={isSaving || isLoading}>
+          <Button
+            onClick={handleSaveToServer}
+            disabled={isSaving || isLoading}
+            className="bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-700 dark:hover:bg-zinc-600"
+          >
             {isSaving ? (
               <>
                 <Spinner className="mr-2" size="sm" />

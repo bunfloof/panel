@@ -784,7 +784,7 @@ export default function MoveFileModal({
           >
             Cancel
           </Button>
-          <Button onClick={handleMove} disabled={isLoading}>
+          <Button onClick={handleMove} disabled={isLoading} className="bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-700 dark:hover:bg-zinc-600">
             {isLoading ? <Spinner className="mr-2" size="sm" /> : null}
             Move to Selected Directory
           </Button>

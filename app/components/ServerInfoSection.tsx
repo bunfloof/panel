@@ -69,7 +69,7 @@ export default function ServerInfoSection() {
   const [pingPrefsOpen, setPingPrefsOpen] = useState(false)
 
   const { server, status, isConnected } = useServerStore()
-  const { sendPowerAction, sendCommand, addListener, removeListener } =
+  const { sendPowerAction, addListener, removeListener } =
     useWebSocketStore()
   const { isMinecraftNest } = useExtendedServerStore()
   const {
@@ -78,11 +78,6 @@ export default function ServerInfoSection() {
     isPingDisabled,
     isLoadingPlayers,
     pingMethod,
-    connect: connectPing,
-    disconnect: disconnectPing,
-    parseMulticraftOutput,
-    startMulticraftPing,
-    stopMulticraftPing,
   } = useMinecraftPingStore()
 
   const isMinecraft = isMinecraftNest()
@@ -118,79 +113,6 @@ export default function ServerInfoSection() {
       }))
     }
   }, [stats.state, status, isConnected])
-
-  // Connect to Minecraft ping WebSocket when it's a Minecraft server (websocket mode)
-  useEffect(() => {
-    if (!isMinecraft || !server?.allocations?.length) {
-      return
-    }
-
-    // Only connect via dedicated websocket if using websocket mode
-    if (pingMethod !== 'websocket') {
-      return
-    }
-
-    // Get the default allocation or first one
-    const defaultAllocation = server.allocations.find((a) => a.is_default)
-    const allocation = defaultAllocation || server.allocations[0]
-
-    // Use the actual IP (not alias) for pinging
-    const pingAddress = allocation.ip
-    const pingPort = allocation.port
-
-    connectPing(pingAddress, pingPort)
-
-    return () => {
-      console.log('[MinecraftPing] Disconnecting - component cleanup')
-      disconnectPing()
-    }
-  }, [
-    isMinecraft,
-    server?.allocations,
-    server?.uuid,
-    pingMethod,
-    connectPing,
-    disconnectPing,
-  ])
-
-  // Multicraft ping mode - listen for console output and send list command
-  useEffect(() => {
-    if (!isMinecraft || pingMethod !== 'multicraft') {
-      return
-    }
-
-    // Listen for console output to parse player list
-    const handleConsoleOutput = (data: unknown) => {
-      if (Array.isArray(data) && data.length > 0) {
-        const output = typeof data[0] === 'string' ? data[0] : String(data[0])
-        // Check if this is a list command response
-        if (output.includes('players online')) {
-          parseMulticraftOutput(output)
-        }
-      }
-    }
-
-    addListener('console output', handleConsoleOutput)
-
-    // Start the multicraft ping interval
-    const isServerOnline = () => status === 'running'
-    startMulticraftPing(sendCommand, isServerOnline)
-
-    return () => {
-      removeListener('console output', handleConsoleOutput)
-      stopMulticraftPing()
-    }
-  }, [
-    isMinecraft,
-    pingMethod,
-    status,
-    addListener,
-    removeListener,
-    sendCommand,
-    parseMulticraftOutput,
-    startMulticraftPing,
-    stopMulticraftPing,
-  ])
 
   // Listen for server stats updates
   useEffect(() => {
