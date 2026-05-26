@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useServerStore } from '@/stores/serverStore'
+import { useEffectiveBeroRegion } from '@/stores/beroRegionStore'
 import { KopiaBrowseEntry, getDownloadUrl } from '@/api/kopia'
 import { Button } from '@/components/ui/button'
 import {
@@ -111,6 +112,9 @@ export function KopiaBrowseRow({
   onRestore,
 }: KopiaBrowseRowProps) {
   const { server } = useServerStore()
+  // Subscribe to the active download region so the anchor `href` below
+  // re-renders whenever the user (or the auto-pick) changes regions.
+  const effectiveRegion = useEffectiveBeroRegion()
 
   const isDirectory = entry.type === 'directory'
   const serverId = server?.id
@@ -127,7 +131,13 @@ export function KopiaBrowseRow({
   // and users can right-click → "Copy link address".
   const downloadFilename = isDirectory ? `${entry.name}.tar` : entry.name
   const downloadUrl = server?.uuid
-    ? getDownloadUrl(server.uuid, snapshotId, entry.object_id, downloadFilename)
+    ? getDownloadUrl(
+        server.uuid,
+        snapshotId,
+        entry.object_id,
+        downloadFilename,
+        effectiveRegion.url
+      )
     : '#'
 
   const handleRestore = () => {

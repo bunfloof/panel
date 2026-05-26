@@ -18,18 +18,27 @@ const resolveDownloadBaseUrl = (): string => {
  * Build a direct download URL for a file/directory inside a snapshot.
  * The endpoint does not require auth headers, so the URL is safe to use as
  * the `href` of an `<a>` tag (which also lets users right-click → copy link).
+ *
+ * When `baseUrl` is omitted we read the current effective region from the
+ * store. That snapshot read is NOT reactive - if you need the `href` to
+ * update when the region changes (e.g. inside a React render), call
+ * `useEffectiveBeroRegion()` and pass its `.url` here so the component
+ * subscribes to store updates.
+ *
  * @param serverUuid - Server UUID
  * @param snapshotId - Snapshot ID
  * @param objectId - Object ID of the file/directory to download
  * @param filename - Optional filename hint for the Content-Disposition header
+ * @param baseUrl - Explicit base URL (use with `useEffectiveBeroRegion()`)
  */
 export const getDownloadUrl = (
   serverUuid: string,
   snapshotId: string,
   objectId: string,
-  filename?: string
+  filename?: string,
+  baseUrl?: string
 ): string => {
-  const base = resolveDownloadBaseUrl()
+  const base = baseUrl ?? resolveDownloadBaseUrl()
   let url = `${base}/api/v1/download/${serverUuid}/${snapshotId}?object_id=${objectId}`
   if (filename) {
     url += `&filename=${encodeURIComponent(filename)}`

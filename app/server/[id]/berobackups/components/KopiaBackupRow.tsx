@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useServerStore } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
+import { useEffectiveBeroRegion } from '@/stores/beroRegionStore'
 import Link from 'next/link'
 import {
   updateBackup,
@@ -74,6 +75,9 @@ export function KopiaBackupRow({
 }: KopiaBackupRowProps) {
   const { server } = useServerStore()
   const { data: user } = useUserStore()
+  // Subscribe to the active download region so the anchor `href` below
+  // re-renders whenever the user (or the auto-pick) changes regions.
+  const effectiveRegion = useEffectiveBeroRegion()
 
   const [isLoading, setIsLoading] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -185,7 +189,8 @@ export function KopiaBackupRow({
         server.uuid,
         snapshot.id,
         snapshot.root_entry,
-        downloadFilename
+        downloadFilename,
+        effectiveRegion.url
       )
     : '#'
 

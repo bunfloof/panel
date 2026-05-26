@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { useServerStore } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
+import { useEffectiveBeroRegion } from '@/stores/beroRegionStore'
 import useSWR from 'swr'
 import {
   getBackups,
@@ -566,6 +567,9 @@ function MobileBackupCard({
 }) {
   const { server } = useServerStore()
   const { data: user } = useUserStore()
+  // Subscribe to the active download region so the anchor `href` below
+  // re-renders whenever the user (or the auto-pick) changes regions.
+  const effectiveRegion = useEffectiveBeroRegion()
 
   const [showRestoreDialog, setShowRestoreDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -677,7 +681,8 @@ function MobileBackupCard({
         server.uuid,
         snapshot.id,
         snapshot.root_entry,
-        downloadFilename
+        downloadFilename,
+        effectiveRegion.url
       )
     : '#'
 
