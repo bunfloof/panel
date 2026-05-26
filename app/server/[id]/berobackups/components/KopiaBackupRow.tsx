@@ -9,7 +9,7 @@ import {
   pinBackup,
   unpinBackup,
   deleteBackup,
-  downloadFromSnapshot,
+  getDownloadUrl,
   KopiaSnapshot,
 } from '@/api/kopia'
 import { TableCell, TableRow } from '@/components/ui/table'
@@ -171,22 +171,23 @@ export function KopiaBackupRow({
     }
   }
 
-  const handleDownload = () => {
-    if (!server?.uuid) return
-    // Format: backup_YYYY-MM-DD_rootentry.tar
-    const date = new Date(snapshot.start_time).toISOString().split('T')[0]
-    const filename = `backup_${date}_${snapshot.root_entry.slice(0, 8)}.tar`
-    downloadFromSnapshot(
-      server.uuid,
-      snapshot.id,
-      snapshot.root_entry,
-      filename
-    )
-    toast.success('Download started')
-  }
-
   // Build browse URL
   const browseUrl = `/server/${server?.id}/berobackups/browse?snapshot=${snapshot.id}`
+
+  // Build the download URL ahead of time so the menu item is a real anchor
+  // and users can right-click → "Copy link address".
+  const downloadFilename = (() => {
+    const date = new Date(snapshot.start_time).toISOString().split('T')[0]
+    return `backup_${date}_${snapshot.root_entry.slice(0, 8)}.tar`
+  })()
+  const downloadUrl = server?.uuid
+    ? getDownloadUrl(
+        server.uuid,
+        snapshot.id,
+        snapshot.root_entry,
+        downloadFilename
+      )
+    : '#'
 
   return (
     <>
@@ -304,9 +305,19 @@ export function KopiaBackupRow({
                   Browse
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={handleDownload} disabled={isLoading}>
-                <Download className="h-4 w-4 mr-2" />
-                Download
+              <DropdownMenuItem
+                asChild
+                disabled={isLoading || !server?.uuid}
+              >
+                <a
+                  href={downloadUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => toast.success('Download started')}
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  Download
+                </a>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handlePin} disabled={isLoading}>

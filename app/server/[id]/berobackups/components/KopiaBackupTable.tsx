@@ -78,12 +78,13 @@ import {
   pinBackup,
   unpinBackup,
   deleteBackup,
-  downloadFromSnapshot,
+  getDownloadUrl,
 } from '@/api/kopia'
 import { KopiaBackupRow } from './KopiaBackupRow'
 import { KopiaBackupPolicyDialog } from './KopiaBackupPolicyDialog'
 import { KopiaTasksSection } from './KopiaTasksSection'
 import { KopiaRestoreDialog } from './KopiaRestoreDialog'
+import { BeroRegionSelector } from './BeroRegionSelector'
 import {
   formatBytes,
   formatDate,
@@ -376,6 +377,9 @@ export function KopiaBackupTable() {
             </Button>
           )}
 
+          {/* Download region selector */}
+          <BeroRegionSelector />
+
           {/* Schedule Button */}
           <Button variant="outline" onClick={() => setShowPolicyDialog(true)}>
             <Calendar className="h-4 w-4 mr-2" />
@@ -656,25 +660,26 @@ function MobileBackupCard({
     }
   }
 
-  const handleDownload = () => {
-    if (!server?.uuid) return
-    // Format: backup_YYYY-MM-DD_rootentry.tar
-    const date = new Date(snapshot.start_time).toISOString().split('T')[0]
-    const filename = `backup_${date}_${snapshot.root_entry.slice(0, 8)}.tar`
-    downloadFromSnapshot(
-      server.uuid,
-      snapshot.id,
-      snapshot.root_entry,
-      filename
-    )
-    toast.success('Download started')
-  }
-
   const openModal = (modalSetter: (value: boolean) => void) => {
     setTimeout(() => modalSetter(true), 50)
   }
 
   const browseUrl = `/server/${server?.id}/berobackups/browse?snapshot=${snapshot.id}`
+
+  // Build the download URL ahead of time so the menu item is a real anchor
+  // and users can right-click → "Copy link address".
+  const downloadFilename = (() => {
+    const date = new Date(snapshot.start_time).toISOString().split('T')[0]
+    return `backup_${date}_${snapshot.root_entry.slice(0, 8)}.tar`
+  })()
+  const downloadUrl = server?.uuid
+    ? getDownloadUrl(
+        server.uuid,
+        snapshot.id,
+        snapshot.root_entry,
+        downloadFilename
+      )
+    : '#'
 
   return (
     <div
@@ -728,11 +733,18 @@ function MobileBackupCard({
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem
-              onClick={handleDownload}
-              disabled={isOperationRunning || isLoading}
+              asChild
+              disabled={isOperationRunning || isLoading || !server?.uuid}
             >
-              <Download className="h-4 w-4 mr-2" />
-              Download
+              <a
+                href={downloadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => toast.success('Download started')}
+              >
+                <Download className="h-4 w-4 mr-2" />
+                Download
+              </a>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useServerStore } from '@/stores/serverStore'
-import { KopiaBrowseEntry, downloadFromSnapshot } from '@/api/kopia'
+import { KopiaBrowseEntry, getDownloadUrl } from '@/api/kopia'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -123,13 +123,12 @@ export function KopiaBrowseRow({
     }&path=${encodeURIComponent(newPath)}`
   }
 
-  const handleDownload = () => {
-    if (!server?.uuid) return
-    // Use original name for files, add .tar for directories
-    const filename = isDirectory ? `${entry.name}.tar` : entry.name
-    downloadFromSnapshot(server.uuid, snapshotId, entry.object_id, filename)
-    toast.success('Download started')
-  }
+  // Build the download URL ahead of time so the menu item is a real anchor
+  // and users can right-click → "Copy link address".
+  const downloadFilename = isDirectory ? `${entry.name}.tar` : entry.name
+  const downloadUrl = server?.uuid
+    ? getDownloadUrl(server.uuid, snapshotId, entry.object_id, downloadFilename)
+    : '#'
 
   const handleRestore = () => {
     onRestore?.(entry.object_id)
@@ -204,9 +203,16 @@ export function KopiaBrowseRow({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={handleDownload}>
-              <Download className="h-4 w-4 mr-2" />
-              Download {isDirectory ? 'Folder' : 'File'}
+            <DropdownMenuItem asChild disabled={!server?.uuid}>
+              <a
+                href={downloadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => toast.success('Download started')}
+              >
+                <Download className="h-4 w-4 mr-2" />
+                Download {isDirectory ? 'Folder' : 'File'}
+              </a>
             </DropdownMenuItem>
             {onRestore && (
               <>
