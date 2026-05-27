@@ -66,23 +66,50 @@ export function ConflictStateRenderer() {
     </Button>
   )
 
-  const isRestoringBackup = status === 'restoring_backup' || server?.isInstalling
+  const isRestoringBackup = status === 'restoring_backup'
   const isTransferring = server?.isTransferring ?? false
+  const isInstalling = (server?.isInstalling ?? false) && !isRestoringBackup
   const isNodeUnderMaintenance = server?.isNodeUnderMaintenance ?? false
 
-  // Restoring backup or transferring
-  if (isRestoringBackup || isTransferring) {
+  // Restoring from a backup
+  if (isRestoringBackup) {
     return (
       <ScreenBlock
-        title={isTransferring ? 'Transferring' : 'Restoring from Backup'}
+        title="Restoring from Backup"
         image={
           <RefreshCcw className="h-16 w-16 text-primary animate-[spin_2s_linear_infinite_reverse]" />
         }
-        message={
-          isTransferring
-            ? 'Your server is being transferred to a new node, please check back later.'
-            : 'Your server is currently being restored from a backup, please check back in a few minutes.'
+        message="Your server is currently being restored from a backup, please check back in a few minutes."
+      >
+        {refreshButton}
+      </ScreenBlock>
+    )
+  }
+
+  // Running installer
+  if (isInstalling) {
+    return (
+      <ScreenBlock
+        title="Running Installer"
+        image={
+          <ServerCog className="h-16 w-16 text-primary animate-pulse" />
         }
+        message="Your server should be ready soon, please try again in a few minutes."
+      >
+        {refreshButton}
+      </ScreenBlock>
+    )
+  }
+
+  // Transferring to a new node
+  if (isTransferring) {
+    return (
+      <ScreenBlock
+        title="Transferring"
+        image={
+          <RefreshCcw className="h-16 w-16 text-primary animate-[spin_2s_linear_infinite_reverse]" />
+        }
+        message="Your server is being transferred to a new node, please check back later."
       >
         {refreshButton}
       </ScreenBlock>
