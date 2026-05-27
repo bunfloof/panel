@@ -26,6 +26,7 @@ export enum SocketEvent {
 // Socket requests that can be sent
 export enum SocketRequest {
   SEND_LOGS = 'send logs',
+  SEND_STATS = 'send stats',
   SEND_COMMAND = 'send command',
   SET_STATE = 'set state',
 }
@@ -199,28 +200,51 @@ export const useWebSocketStore = create<WebSocketState>()(
         set({ currentServerInfo: serverInfo })
 
         try {
-          console.log('[WS] Fetching websocket token for:', serverInfo.uuid)
-          const tokenData = await fetchWebsocketToken(serverInfo.uuid)
+          // Reuse the cached websocket URL + token when reconnecting to the same
+          // server. This matches Pterodactyl's Sockette behavior: the panel token
+          // endpoint (`/api/client/servers/{uuid}/websocket`) is only called when
+          // we have no token yet, when switching servers, or when wings invalidates
+          // the JWT (handled below via `token expiring` / `token expired` / `jwt
+          // error` events on the existing socket). Without this short-circuit every
+          // dropped WebSocket flashes the "having some trouble connecting" banner
+          // because we'd refetch a token before each reconnect attempt.
+          const isSameServer =
+            !!existingServerInfo &&
+            existingServerInfo.uuid === serverInfo.uuid
+          let socketUrl = get().socketUrl
+          let token = get().currentToken
+          const hasCachedAuth = isSameServer && !!socketUrl && !!token
 
-          if (!tokenData || !shouldReconnect) {
+          if (!hasCachedAuth) {
+            console.log('[WS] Fetching websocket token for:', serverInfo.uuid)
+            const tokenData = await fetchWebsocketToken(serverInfo.uuid)
+
+            if (!tokenData || !shouldReconnect) {
+              console.log(
+                '[WS] Connection cancelled - no token data or reconnect disabled'
+              )
+              activeConnection = false
+              return
+            }
+
+            socketUrl = tokenData.socket
+            token = tokenData.token
+
+            // Store the socket URL and token for future reconnections
+            set({ socketUrl, currentToken: token })
+          } else {
             console.log(
-              '[WS] Connection cancelled - no token data or reconnect disabled'
+              '[WS] Reusing cached websocket token for same-server reconnect (skipping panel token request)'
             )
+          }
+
+          if (!shouldReconnect) {
             activeConnection = false
             return
           }
 
-          // Store the socket URL and token for future reconnections
-          set({
-            socketUrl: tokenData.socket,
-            currentToken: tokenData.token,
-          })
-
-          console.log(
-            '[WS] Creating new WebSocket connection to:',
-            tokenData.socket
-          )
-          const ws = new WebSocket(tokenData.socket)
+          console.log('[WS] Creating new WebSocket connection to:', socketUrl)
+          const ws = new WebSocket(socketUrl!)
 
           ws.onopen = () => {
             console.log('[WS] Socket open -> sending auth event')
@@ -270,7 +294,8 @@ export const useWebSocketStore = create<WebSocketState>()(
               reconnectAttempts++
 
               if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-                // After max attempts, show the hard error (matching Pterodactyl's SOCKET_CONNECT_ERROR)
+                // After max attempts, show the hard error (matches Pterodactyl's
+                // SOCKET_CONNECT_ERROR from Sockette's `onmaximum`).
                 console.log('[WS] Max reconnect attempts reached')
                 set({
                   error:
@@ -280,8 +305,20 @@ export const useWebSocketStore = create<WebSocketState>()(
                 return
               }
 
-              // Show "connecting" error state immediately (matching Pterodactyl's SOCKET_ERROR behavior)
-              set({ error: 'connecting' })
+              // IMPORTANT: do NOT set `error: 'connecting'` from onclose.
+              //
+              // Pterodactyl only flips the "connecting" banner on from its
+              // SOCKET_ERROR handler, which Sockette emits from the browser's
+              // `onerror` callback — i.e. only for actual connection failures.
+              // A routine `onclose` (e.g. wings closing an idle socket every
+              // ~60s for an offline server) fires SOCKET_CLOSE in Pterodactyl,
+              // which only clears `connected` and lets the console spinner
+              // show during the gap — no red banner.
+              //
+              // Setting `connected: false` above is enough to show the console
+              // loading spinner; we leave `error` untouched here so a silent
+              // idle-close + reconnect cycle stays silent at the page-banner
+              // level, matching the reference panel.
 
               console.log(
                 `[WS] Scheduling reconnect attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS} in ${RECONNECT_TIMEOUT}ms`
@@ -298,8 +335,10 @@ export const useWebSocketStore = create<WebSocketState>()(
 
           ws.onerror = (err) => {
             console.error('[WS] Socket error:', err)
-            // Match Pterodactyl's SOCKET_ERROR behavior - set error immediately
-            // The actual reconnection will be handled by onclose
+            // Match Pterodactyl's SOCKET_ERROR behavior: only the browser's
+            // `onerror` callback (actual connection failures — e.g. wings
+            // unreachable, TLS error) flips the banner on. The reconnect
+            // itself is still driven by onclose below.
             set({ error: 'connecting' })
           }
 
@@ -318,6 +357,25 @@ export const useWebSocketStore = create<WebSocketState>()(
                 // Reset reconnect attempts on successful connection
                 reconnectAttempts = 0
                 console.log('[WS] Authentication successful!')
+
+                // Tell wings to start streaming `stats` events for this server.
+                // Matches Pterodactyl's ServerDetailsBlock behavior. We send this
+                // on EVERY successful auth (including reconnects/token refreshes)
+                // so wings keeps pushing stats every ~2 seconds, which doubles as
+                // a keepalive — without it an idle WebSocket gets silently closed
+                // by network intermediaries / wings's read deadline after ~60s,
+                // causing the "connecting" banner to flash repeatedly.
+                try {
+                  ws.send(
+                    JSON.stringify({
+                      event: SocketRequest.SEND_STATS,
+                      args: [null],
+                    })
+                  )
+                  console.log('[WS] Requested stats stream after auth')
+                } catch (e) {
+                  console.warn('[WS] Failed to request stats stream:', e)
+                }
 
                 // Request logs after auth ONLY if we haven't requested them yet
                 setTimeout(() => {
@@ -382,7 +440,11 @@ export const useWebSocketStore = create<WebSocketState>()(
                     break
                   }
 
-                  // Force reconnection to connect to target node
+                  // Force reconnection to connect to target node. We need to
+                  // invalidate the cached socketUrl/currentToken here because the
+                  // target node has a different URL and a different JWT — the
+                  // connect() call below must hit the panel token endpoint again
+                  // to get fresh credentials for the new node.
                   console.log(
                     '[WS] Transfer status requires reconnection to target node'
                   )
@@ -390,7 +452,13 @@ export const useWebSocketStore = create<WebSocketState>()(
                   if (currentSocket) {
                     currentSocket.close()
                   }
-                  set({ error: 'connecting', connected: false, socket: null })
+                  set({
+                    error: 'connecting',
+                    connected: false,
+                    socket: null,
+                    socketUrl: null,
+                    currentToken: null,
+                  })
                   activeConnection = false
 
                   // Reconnect after a brief delay
