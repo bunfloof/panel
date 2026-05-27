@@ -12,6 +12,8 @@ export enum SocketEvent {
   STATUS = 'status',
   CONSOLE_OUTPUT = 'console output',
   INSTALL_OUTPUT = 'install output',
+  INSTALL_STARTED = 'install started',
+  INSTALL_COMPLETED = 'install completed',
   TRANSFER_LOGS = 'transfer logs',
   TRANSFER_STATUS = 'transfer status',
   DAEMON_MESSAGE = 'daemon message',

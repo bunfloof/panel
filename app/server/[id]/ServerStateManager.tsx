@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { useParams, usePathname } from 'next/navigation'
 import { useServerStore } from '@/stores/serverStore'
-import { useWebSocketStore } from '@/stores/websocketStore'
+import { SocketEvent, useWebSocketStore } from '@/stores/websocketStore'
 import { useConsoleStore } from '@/stores/consoleStore'
 import { useExtendedServerStore } from '@/stores/extendedServerStore'
 import { useMinecraftPingStore } from '@/stores/minecraftPingStore'
@@ -181,51 +181,80 @@ export function useServerStateManager() {
     setPermissions,
   ])
 
-  // Detect transitions from conflict to non-conflict state and reconnect websocket
+  // Detect transitions from conflict to non-conflict state and ensure websocket is connected.
+  // We intentionally do NOT call disconnect() here: tearing down the socket would clear the
+  // console store (see websocketStore.connect's "new server" reset path) and discard the
+  // install/restore output that an admin was already watching. The websocketStore's connect()
+  // is idempotent for the same server, so calling it on an already-open socket is a no-op.
   useEffect(() => {
     const wasInConflict = previousConflictStateRef.current
     const isNowInConflict = inConflictState
 
-    // Update the ref for next time
     previousConflictStateRef.current = isNowInConflict
 
-    // If we transitioned OUT of conflict state
     if (wasInConflict && !isNowInConflict) {
       console.log(
-        '[DEBUG] Server exited conflict state, reconnecting websocket'
+        '[DEBUG] Server exited conflict state, ensuring websocket is connected'
       )
 
-      // Fetch fresh server data
-      const reconnectWebsocket = async () => {
+      const ensureWebsocketConnected = async () => {
         try {
-          // Get fresh server info
           const serverInfo = await fetchServer(serverId)
+          if (!serverInfo) return
 
-          if (serverInfo) {
+          const alreadyConnected = useServerStore.getState().isConnected
+          if (alreadyConnected) {
             console.log(
-              '[DEBUG] Server info loaded, connecting to websocket after conflict resolution'
+              '[DEBUG] Websocket already connected, skipping reconnect to preserve console state'
             )
-
-            // First disconnect any existing connections
-            disconnect()
-
-            // Small delay before reconnecting
-            setTimeout(() => {
-              connect(serverInfo)
-              console.log('[DEBUG] Websocket reconnection initiated')
-            }, 500)
+            return
           }
+
+          connect(serverInfo)
         } catch (error) {
           console.error(
-            '[DEBUG] Error reconnecting after conflict resolution:',
+            '[DEBUG] Error ensuring websocket connection after conflict resolution:',
             error
           )
         }
       }
 
-      reconnectWebsocket()
+      ensureWebsocketConnected()
     }
-  }, [inConflictState, serverId, fetchServer, connect, disconnect])
+  }, [inConflictState, serverId, fetchServer, connect])
+
+  // Listen for daemon-emitted install lifecycle events so the screenblock + badge can
+  // automatically clear themselves when the install finishes (and so they show up
+  // immediately when it starts, e.g. on reinstall).
+  useEffect(() => {
+    const { addListener, removeListener } = useWebSocketStore.getState()
+
+    const handleInstallCompleted = () => {
+      console.log('[DEBUG] install completed event received, refreshing server data')
+      fetchServer(serverId).catch((error) =>
+        console.error('[DEBUG] Failed to refresh server after install completed:', error)
+      )
+    }
+
+    const handleInstallStarted = () => {
+      console.log('[DEBUG] install started event received, marking server as installing')
+      const { server: currentServer } = useServerStore.getState()
+      if (currentServer) {
+        useServerStore.getState().setServer({
+          ...currentServer,
+          isInstalling: true,
+        })
+      }
+    }
+
+    addListener(SocketEvent.INSTALL_COMPLETED, handleInstallCompleted)
+    addListener(SocketEvent.INSTALL_STARTED, handleInstallStarted)
+
+    return () => {
+      removeListener(SocketEvent.INSTALL_COMPLETED, handleInstallCompleted)
+      removeListener(SocketEvent.INSTALL_STARTED, handleInstallStarted)
+    }
+  }, [serverId, fetchServer])
 
   // Minecraft ping connection management
   // This runs here (not in the sidebar) so pinging works regardless of sidebar visibility

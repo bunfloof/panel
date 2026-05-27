@@ -13,7 +13,7 @@ import {
   ConsoleTheme,
   CONSOLE_THEMES,
 } from '@/stores/consoleSettingsStore'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { ConsoleToolbar } from './ConsoleToolbar'
 import Anser from 'anser'
 
@@ -190,7 +190,6 @@ function ConsoleClientInner() {
     ? CONSOLE_THEMES[previewTheme]
     : getThemeColors()
 
-  const router = useRouter()
   const searchParams = useSearchParams()
   const serverId = server?.uuid as string
 
@@ -296,7 +295,12 @@ function ConsoleClientInner() {
     setTimeout(() => scrollToBottom(), 50)
   }, [originalSendCommand, scrollToBottom])
 
-  // Auto-refresh logic
+  // Auto-refresh logic: while the server is in a conflict state and our websocket is
+  // not yet authenticated (e.g. non-admins getting 409 during install / restore), poll
+  // the REST API so the store's `isInstalling` / status flags update. The reactive store
+  // bindings will then automatically hide the screenblock / badge — we deliberately do
+  // NOT call router.refresh() here, which would tear down the whole route and wipe the
+  // console buffer.
   useEffect(() => {
     if (refreshTimerRef.current) {
       clearInterval(refreshTimerRef.current)
@@ -308,7 +312,7 @@ function ConsoleClientInner() {
 
     if ((isInstalling || isRestoringBackup) && !isConnected) {
       refreshTimerRef.current = setInterval(async () => {
-        if (isConnected) {
+        if (useServerStore.getState().isConnected) {
           clearInterval(refreshTimerRef.current!)
           refreshTimerRef.current = null
           return
@@ -316,12 +320,12 @@ function ConsoleClientInner() {
 
         const serverInfo = await fetchServer(serverId)
         const isNowInstalling = serverInfo?.isInstalling || false
-        const isNowRestoringBackup = status === 'restoring_backup'
+        const isNowRestoringBackup =
+          useServerStore.getState().status === 'restoring_backup'
 
-        if (!isNowInstalling && !isNowRestoringBackup && !isConnected) {
+        if (!isNowInstalling && !isNowRestoringBackup) {
           clearInterval(refreshTimerRef.current!)
           refreshTimerRef.current = null
-          router.refresh()
         }
       }, 5000)
     }
@@ -332,7 +336,7 @@ function ConsoleClientInner() {
         refreshTimerRef.current = null
       }
     }
-  }, [server?.isInstalling, status, serverId, fetchServer, router, isConnected])
+  }, [server?.isInstalling, status, serverId, fetchServer, isConnected])
 
   // Input handlers
   const handleCommandKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
