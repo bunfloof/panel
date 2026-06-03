@@ -98,6 +98,11 @@ export default function ServerSubNavigation({
       permission: 'startup.read',
     },
     {
+      name: 'Utilities',
+      path: `/server/${serverId}/utilities`,
+      permission: 'startup.read',
+    },
+    {
       name: 'Activity',
       path: `/server/${serverId}/activity`,
       permission: 'activity.read',

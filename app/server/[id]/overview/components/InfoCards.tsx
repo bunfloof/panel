@@ -68,7 +68,7 @@ export default function InfoCards() {
           <div className="flex items-center space-x-4 relative z-10">
             <Avatar className="h-16 w-16 opacity-30 hover:opacity-100 transition-all duration-200">
               <AvatarImage
-                src="https://cdn.discordapp.com/avatars/461311683634135041/0c46e7fdbf2f2944651628a5db70d6af.webp?size=1024"
+                src="app/images/IMG_0308.png"
                 alt="Administrator"
               />
               <AvatarFallback>BU</AvatarFallback>

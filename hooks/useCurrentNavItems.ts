@@ -108,6 +108,12 @@ export function useCurrentNavItems(): NavItem[] {
           icon: 'fa-sharp fa-solid fa-gear',
         },
         {
+          name: 'Utilities',
+          path: `/server/${serverId}/utilities`,
+          permission: 'file.read',
+          icon: 'fa-sharp fa-solid fa-wrench',
+        },
+        {
           name: 'Activity',
           path: `/server/${serverId}/activity`,
           permission: 'activity.read',

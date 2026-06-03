@@ -197,11 +197,11 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">
-                    {user.username === 'adm' ? 'Bun' : user.username}
+                    {user.username === 'adm' ? 'Cozmo' : user.username}
                   </span>
                   <span className="truncate text-xs text-muted-foreground">
                     {user.email === 'bun@foxomy.com'
-                      ? 'bun@furweb.com'
+                      ? 'cozmo@furweb.com'
                       : user.email}
                   </span>
                 </div>

@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   Download,
   Calendar,
@@ -408,9 +409,9 @@ export default function FileDetailsCard({
 
       {/* Warning Section for non-server packs (only show if it's actually a modpack) */}
       {file && isModpack && !file.isServerPack && (
-        <div className="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-yellow-600 mt-0.5 flex-shrink-0" />
-          <div className="text-sm text-yellow-800">
+        <Alert className="mt-6 border-amber-500/50 bg-amber-500/10 dark:bg-amber-500/20">
+          <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+          <AlertDescription className="text-amber-800 dark:text-amber-300">
             <p className="font-medium mb-1">Not a Server Pack</p>
             <p>
               This file is not marked as a server pack. It may not contain the
@@ -418,8 +419,8 @@ export default function FileDetailsCard({
               server pack exists for this modpack, you should install the server
               pack instead.
             </p>
-          </div>
-        </div>
+          </AlertDescription>
+        </Alert>
       )}
 
       {/* Download and Install Button Section */}
