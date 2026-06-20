@@ -248,7 +248,7 @@ export function CreateSubdomainDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-[500px] bg-card">
+      <DialogContent className="sm:max-w-[640px] max-h-[80vh] bg-card">
         <DialogHeader>
           <DialogTitle>Create Subdomain</DialogTitle>
           <DialogDescription>

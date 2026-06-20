@@ -1,8 +1,10 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import useSWR from 'swr'
 import { searchMods, getCategories } from '@/api/v1/curseforge'
+import { useServerStore } from '@/stores/serverStore'
 import type { SearchModsParams, SortOrder } from '@/api/v1/curseforge'
 import { ModsSearchSortField, ModLoaderType } from '@/api/v1/curseforge'
 import { Input } from '@/components/ui/input'
@@ -21,6 +23,8 @@ import SearchResults from './components/SearchResults'
 import SearchTags from './components/SearchTags'
 
 export default function CurseForgePage() {
+  const server = useServerStore((s) => s.server)
+
   // Search state - set defaults
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedClass, setSelectedClass] = useState<number | null>(4471) // Modpacks class ID
@@ -138,8 +142,16 @@ export default function CurseForgePage() {
     <div className="min-h-screen bg-background">
       {/* Header */}
       <div className="border-b">
-        <div className="container mx-auto px-4 py-6">
+        <div className="container mx-auto px-4 py-6 flex items-center justify-between gap-4">
           <h1 className="text-3xl font-bold">Browse CurseForge Mods</h1>
+          {server && (
+            <Button asChild variant="outline">
+              <Link href={`/server/${server.id}/utilities/cfpc`}>
+                <i className="fa-sharp fa-solid fa-flask-round-potion" />
+                Import from profile code
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
 

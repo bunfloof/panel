@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { ArrowRightLeft, ChevronRight } from 'lucide-react'
+import { ArrowRightLeft, ChevronRight, Gamepad2, Package } from 'lucide-react'
 
 interface UtilityItem {
   name: string
@@ -23,6 +23,20 @@ export default function UtilitiesPage() {
         'Transfer all of your files from an external host to this server.',
       href: `/server/${serverId}/utilities/servertransfer`,
       icon: ArrowRightLeft,
+    },
+    {
+      name: 'Import Curseforge Modpack From Profile Code',
+      description:
+        'Import a Curseforge modpack onto this server using a profile code.',
+      href: `/server/${serverId}/utilities/cfpc`,
+      icon: Package,
+    },
+    {
+      name: 'Install GeyserMC for Crossplay Between Bedrock and Java Edition',
+      description:
+        'Install GeyserMC (and optionally Floodgate) to let Bedrock Edition players join your Java server.',
+      href: `/server/${serverId}/utilities/geyser`,
+      icon: Gamepad2,
     },
   ]
 

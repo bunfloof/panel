@@ -16,6 +16,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import loadDirectory from '@/api/server/files/loadDirectory'
 import getServerStartup from '@/api/server/startup/getServerStartup'
 import updateStartupCommand from '@/api/v1/application/updateStartupCommand'
 import { useConsoleStore } from '@/stores/consoleStore'
@@ -39,9 +40,32 @@ export default function ServerTransferPage() {
   )
   const { sendPowerAction } = useWebSocketStore()
   const [pendingAction, setPendingAction] = useState<PowerAction | null>(null)
+  const [hasExistingFiles, setHasExistingFiles] = useState(false)
   const serverId = server?.uuid as string | undefined
 
   const { mutate: refetchStartup } = getServerStartup(serverId as string)
+
+  // Detect whether the destination server already has files. Transfers
+  // overwrite same-named files, so leftover files from a previous server can
+  // linger and cause confusion — warn if there are 3+ root entries. We ignore
+  // 1-2 entries since those are usually harmless files that ship with the egg.
+  useEffect(() => {
+    let cancelled = false
+    const detectExistingFiles = async () => {
+      if (!serverId) return
+      try {
+        const rootFiles = await loadDirectory(serverId, '/')
+        if (!cancelled) setHasExistingFiles(rootFiles.length >= 3)
+      } catch (err) {
+        console.warn('[transfer] failed to detect existing files:', err)
+        if (!cancelled) setHasExistingFiles(false)
+      }
+    }
+    detectExistingFiles()
+    return () => {
+      cancelled = true
+    }
+  }, [serverId])
 
   // Primary (default) allocation — the destination address the agent on
   // the source host will dial into.
@@ -213,6 +237,14 @@ export default function ServerTransferPage() {
           <AlertDescription>
             We couldn&apos;t fetch the API token required to change your startup
             command. Try refreshing the page.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {hasExistingFiles && (
+        <Alert className="mb-5 border-amber-500/50 bg-amber-500/10 dark:bg-amber-500/20">
+          <AlertDescription className="text-amber-800 dark:text-amber-300">
+            This server already have files in it. Consider deleting everything in the "Files" tab before starting the transfer.
           </AlertDescription>
         </Alert>
       )}

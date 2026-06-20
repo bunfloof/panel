@@ -3,6 +3,7 @@
 import { Suspense, useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import ServerSubNavigation from '../../components/ServerSubNavigation'
+import SummerBanner from './SummerBanner'
 import { ConflictStateRenderer } from '@/components/ConflictStateRenderer'
 import { Spinner } from '@/components/ui/spinner'
 import { useServerStateManager } from './ServerStateManager'
@@ -75,6 +76,7 @@ export default function ServerLayout({ children }: ServerLayoutProps) {
       )}
 
       {/* Show content when not in conflict (or on console tab) */}
+      <SummerBanner />
       <Suspense fallback={<ServerLoading />}>
         {server &&
           !loading &&

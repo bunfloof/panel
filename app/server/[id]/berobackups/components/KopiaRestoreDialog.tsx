@@ -302,8 +302,9 @@ export function KopiaRestoreDialog({
               <Alert>
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>
-                  This will not delete any files before restoring. This will
-                  overwrite your current server data.
+                  This will not delete any files. This will overwrite your
+                  current server data. YOU PROBBALY WANT TO DELETE ALL YOUR
+                  FILES FIRST BEFORE CLICKING ON RESTORE!!!
                 </AlertDescription>
               </Alert>
 
