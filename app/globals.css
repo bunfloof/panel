@@ -257,3 +257,38 @@
     -webkit-line-clamp: 3;
   }
 }
+
+/* Minecraft font — used by the Bedrock connection preview on the Geyser
+   utility page. Files live in /public/fonts (served under the /app basePath). */
+@font-face {
+  font-family: 'Minecraft';
+  src: url('/app/fonts/Minecraft-Regular.woff2') format('woff2');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Minecraft';
+  src: url('/app/fonts/Minecraft-Bold.woff2') format('woff2');
+  font-weight: bold;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Minecraft';
+  src: url('/app/fonts/Minecraft-Italic.woff2') format('woff2');
+  font-weight: normal;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Minecraft';
+  src: url('/app/fonts/Minecraft-BoldItalic.woff2') format('woff2');
+  font-weight: bold;
+  font-style: italic;
+  font-display: swap;
+}
+
+.font-minecraft {
+  font-family: 'Minecraft', ui-monospace, monospace;
+}

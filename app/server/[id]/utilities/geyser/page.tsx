@@ -3,13 +3,7 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import {
-  ArrowLeft,
-  Check,
-  ExternalLink,
-  Loader2,
-  ServerCrash,
-} from 'lucide-react'
+import { ArrowLeft, Check, Loader2, ServerCrash } from 'lucide-react'
 
 import { Spinner } from '@/components/ui/spinner'
 import getServerStartup from '@/api/server/startup/getServerStartup'
@@ -21,6 +15,8 @@ import { useServerStore, type PowerAction } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
 import { getBuildByHash, getFileHash } from '@/api/v1/mcjars'
+import getServerAllocations from '@/api/server/network/getServerAllocations'
+import type { Allocation } from '@/api/server/getServer'
 import MiniConsole from '../components/MiniConsole'
 import {
   commitUrl,
@@ -217,15 +213,26 @@ export default function GeyserInstallPage() {
 
   const { data: buildInfo, loading: buildLoading } = useLatestBuild(activeTab)
 
-  const allocations = useMemo(() => server?.allocations ?? [], [
-    server?.allocations,
-  ])
+  // Fetch allocations live from the network API (not the server store) so a
+  // port allocated in the Network tab shows up here without a hard refresh.
+  const [allocations, setAllocations] = useState<Allocation[]>([])
+  const fetchAllocations = useCallback(async () => {
+    if (!server?.uuid) return
+    try {
+      setAllocations(await getServerAllocations(server.uuid))
+    } catch (err) {
+      console.warn('[geyser] failed to load allocations:', err)
+    }
+  }, [server?.uuid])
+  useEffect(() => {
+    fetchAllocations()
+  }, [fetchAllocations])
 
   // Primary (default) allocation — what we default the Bedrock port to when
   // the server doesn't have a dedicated IP.
   const primaryAllocation = useMemo(() => {
     if (!allocations.length) return null
-    return allocations.find((a) => a.is_default) ?? allocations[0]
+    return allocations.find((a) => a.isDefault) ?? allocations[0]
   }, [allocations])
 
   // A dedicated IP is signalled by owning port 25565 or 19132. When present,
@@ -247,7 +254,7 @@ export default function GeyserInstallPage() {
   const portOptions = useMemo(() => {
     const opts = allocations.map((a) => ({
       value: String(a.port),
-      label: `${a.ip}:${a.port}${a.is_default ? ' (primary)' : ''}`,
+      label: `${a.ip}:${a.port}${a.isDefault ? ' (primary)' : ''}`,
     }))
     if (hasDedicatedIp && !existingBedrockAllocation && dedicatedAllocation) {
       opts.push({
@@ -262,6 +269,15 @@ export default function GeyserInstallPage() {
     existingBedrockAllocation,
     dedicatedAllocation,
   ])
+
+  // The address Bedrock players type in their client — derived from the
+  // allocation matching the chosen port (friendly alias preferred), falling
+  // back to the dedicated/primary allocation. Powers the Bedrock preview.
+  const bedrockAddress = useMemo(() => {
+    const match = allocations.find((a) => String(a.port) === selectedPort)
+    const a = match ?? dedicatedAllocation ?? primaryAllocation
+    return a?.alias || a?.ip || ''
+  }, [allocations, selectedPort, dedicatedAllocation, primaryAllocation])
 
   // Default the Bedrock port: 19132 when the server has a dedicated IP,
   // otherwise the main server port. Don't override a manual choice.
@@ -327,40 +343,23 @@ export default function GeyserInstallPage() {
     if (selectedPort !== String(BEDROCK_PORT)) return
     if (existingBedrockAllocation) return
     if (!dedicatedAllocation || !user?.token || !server) return
-    const created = await createAllocation({
+    await createAllocation({
       token: user.token,
       serverUuid: server.uuid,
       ip: dedicatedAllocation.ip,
       port: BEDROCK_PORT,
     })
-    // Reflect the new port in the store optimistically. We deliberately avoid
-    // fetchServer() here: it flips the global `loading` flag, which unmounts
-    // this page (the layout only renders children while !loading) — flashing
-    // the page and wiping our form/in-flight install state mid-Start.
-    const store = useServerStore.getState()
-    const current = store.server
-    if (current) {
-      store.setServer({
-        ...current,
-        allocations: [
-          ...(current.allocations ?? []),
-          {
-            id: created.id,
-            ip: created.ip,
-            ip_alias: created.alias ?? null,
-            port: created.port,
-            notes: created.notes ?? null,
-            is_default: created.isDefault ?? false,
-          },
-        ],
-      })
-    }
+    // Refetch the (local) allocation list so the new port is reflected. This
+    // hits the network API directly and never touches the global `loading`
+    // flag, so the page doesn't flash/unmount mid-Start.
+    await fetchAllocations()
   }, [
     selectedPort,
     existingBedrockAllocation,
     dedicatedAllocation,
     user?.token,
     server,
+    fetchAllocations,
   ])
 
   // Patch the startup command to the Geyser installer — the backend expands
@@ -591,75 +590,44 @@ export default function GeyserInstallPage() {
           )}
         </div>
 
-        {/* Two columns: actions/info + recent changes */}
-        <div className="grid gap-8 lg:grid-cols-2">
-          <div>
-            {activeTab === 'geyser' ? (
-              <GeyserInstaller
+        {activeTab === 'geyser' ? (
+          <div className="space-y-6">
+            {!user?.token && (
+              <GeyserAlert title="Admin token unavailable">
+                We couldn&apos;t fetch the API token required to change your
+                startup command. Try refreshing the page.
+              </GeyserAlert>
+            )}
+            {allocations.length === 0 && (
+              <GeyserAlert title="No allocations">
+                This server has no allocations, so there&apos;s no port to bind
+                Geyser to. Add one in the Network tab first.
+              </GeyserAlert>
+            )}
+
+            {/* Row 1: software + recent changes · Row 2: port + preview */}
+            <div className="grid items-start gap-8 lg:grid-cols-2">
+              <SoftwareStep
                 options={SERVER_SOFTWARE_OPTIONS}
                 serverSoftware={serverSoftware}
                 setServerSoftware={setServerSoftware}
+                autoDetected={autoDetected}
+              />
+              <RecentChanges
+                project={activeTab}
+                buildInfo={buildInfo}
+                buildLoading={buildLoading}
+              />
+              <PortStep
                 portOptions={portOptions}
                 selectedPort={selectedPort}
                 setSelectedPort={setSelectedPort}
                 floodgate={floodgate}
                 setFloodgate={setFloodgate}
-                autoDetected={autoDetected}
-                noToken={!user?.token}
-                noAllocations={allocations.length === 0}
               />
-            ) : (
-              <FloodgateInfo
-                floodgate={floodgate}
-                setFloodgate={setFloodgate}
-                onGoToGeyser={() => setActiveTab('geyser')}
-              />
-            )}
-          </div>
+              <BedrockPreview address={bedrockAddress} port={selectedPort} />
+            </div>
 
-          {/* Recent Changes */}
-          <div>
-            <h2 className="mb-4 text-[20px] font-semibold text-[#E3E3E3]">
-              Recent Changes:
-            </h2>
-            {buildLoading || !buildInfo ? (
-              <div className="flex items-center gap-2 text-md text-[#E3E3E3]">
-                <Loader2 className="h-4 w-4 animate-spin" /> Loading…
-              </div>
-            ) : buildInfo.changes.length === 0 ? (
-              <p className="text-md text-[#E3E3E3]">No recent changes.</p>
-            ) : (
-              <ul className="max-h-[420px] space-y-1.5 overflow-y-auto pr-2 text-md">
-                {buildInfo.changes.map((c, i) => (
-                  <li
-                    key={`${c.commit}-${i}`}
-                    className="flex gap-1 leading-snug "
-                  >
-                    <span className="shrink-0 select-none text-[#E3E3E3]">
-                      &bull;
-                    </span>
-                    <a
-                      href={commitUrl(activeTab, c.commit)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="shrink-0 font-mono font-medium text-[#25c2a0] hover:underline"
-                    >
-                      {c.commit.slice(0, 7)}
-                    </a>
-                    <span className="text-[#E3E3E3]">·</span>
-                    <span className="text-[#E3E3E3]">
-                      {renderSummary(activeTab, c.summary)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-
-        {/* Step 3 — full width */}
-        {activeTab === 'geyser' && (
-          <div className="mt-8">
             <GeyserStartSection
               status={status}
               disablePower={disablePower}
@@ -667,6 +635,19 @@ export default function GeyserInstallPage() {
               isConfigured={isConfigured}
               killable={killable}
               onPower={triggerPowerAction}
+            />
+          </div>
+        ) : (
+          <div className="grid items-start gap-8 lg:grid-cols-2">
+            <FloodgateInfo
+              floodgate={floodgate}
+              setFloodgate={setFloodgate}
+              onGoToGeyser={() => setActiveTab('geyser')}
+            />
+            <RecentChanges
+              project={activeTab}
+              buildInfo={buildInfo}
+              buildLoading={buildLoading}
             />
           </div>
         )}
@@ -701,139 +682,254 @@ interface SoftwareOption {
   jar: string
 }
 
-function GeyserInstaller({
+function SoftwareStep({
   options,
   serverSoftware,
   setServerSoftware,
+  autoDetected,
+}: {
+  options: SoftwareOption[]
+  serverSoftware: string
+  setServerSoftware: (v: string) => void
+  autoDetected: { label: string; rawType: string } | null
+}) {
+  return (
+    <div>
+      <h3 className="mb-1 text-lg font-semibold text-[#E3E3E3]">
+        1. Select your server software
+      </h3>
+      <p className="mb-3 text-md text-[#E3E3E3]/60">
+        Pick the platform your server runs on.
+      </p>
+      {autoDetected && (
+        <div className="mb-3 flex w-fit max-w-full items-start gap-2 rounded-md border border-[#25c2a0]/30 bg-[#25c2a0]/10 px-3 py-1.5 text-md text-[#25c2a0]">
+          <Check className="mt-1.5 h-3.5 w-3.5 shrink-0" />
+          <span className="min-w-0">
+            Auto selected: {autoDetected.label}{' '}
+            <span className="text-[#25c2a0]/60">
+              (detected {autoDetected.rawType})
+            </span>
+          </span>
+        </div>
+      )}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {options.map((opt) => {
+          const selected = serverSoftware === opt.value
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => setServerSoftware(opt.value)}
+              className={`flex cursor-pointer items-center gap-3 rounded-md border-2 px-4 py-3 text-left transition ${
+                selected
+                  ? 'border-[#25c2a0] bg-[#25c2a0]/10'
+                  : 'border-white/10 bg-white/[0.02] hover:border-[#25c2a0]/60 hover:bg-white/[0.04]'
+              }`}
+            >
+              <span
+                className={`grid h-5 w-5 shrink-0 place-items-center rounded border transition ${
+                  selected
+                    ? 'border-[#25c2a0] bg-[#25c2a0] text-[#0E161B]'
+                    : 'border-white/25 bg-transparent'
+                }`}
+              >
+                {selected && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1">
+                  <img
+                    src={opt.logo}
+                    alt=""
+                    className="h-5 w-5 shrink-0 object-contain"
+                  />
+                  <span className="text-lg font-semibold text-[#E3E3E3]">
+                    {opt.label}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 text-lg text-[#25c2a0]">
+                  <i className="fa-sharp fa-solid fa-file-arrow-down" />
+                  <span className="truncate">{opt.jar}</span>
+                </div>
+              </div>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function PortStep({
   portOptions,
   selectedPort,
   setSelectedPort,
   floodgate,
   setFloodgate,
-  autoDetected,
-  noToken,
-  noAllocations,
 }: {
-  options: SoftwareOption[]
-  serverSoftware: string
-  setServerSoftware: (v: string) => void
   portOptions: { value: string; label: string }[]
   selectedPort: string
   setSelectedPort: (v: string) => void
   floodgate: boolean
   setFloodgate: (v: boolean) => void
-  autoDetected: { label: string; rawType: string } | null
-  noToken: boolean
-  noAllocations: boolean
 }) {
   return (
-    <div className="space-y-6">
-      {noToken && (
-        <GeyserAlert title="Admin token unavailable">
-          We couldn&apos;t fetch the API token required to change your startup
-          command. Try refreshing the page.
-        </GeyserAlert>
-      )}
-      {noAllocations && (
-        <GeyserAlert title="No allocations">
-          This server has no allocations, so there&apos;s no port to bind Geyser
-          to. Add one in the Network tab first.
-        </GeyserAlert>
-      )}
-
-      {/* 1. Platform buttons */}
-      <div>
-        <h3 className="mb-1 text-lg font-semibold text-[#E3E3E3]">
-          1. Select your server software
-        </h3>
-        <p className="mb-3 text-md text-[#E3E3E3]/60">
-          Pick the platform your server runs on.
-        </p>
-        {autoDetected && (
-          <div className="mb-3 flex w-fit max-w-full items-start gap-2 rounded-md border border-[#25c2a0]/30 bg-[#25c2a0]/10 px-3 py-1.5 text-md text-[#25c2a0]">
-            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span className="min-w-0">
-              Auto selected: {autoDetected.label}{' '}
-              <span className="text-[#25c2a0]/60">
-                (detected {autoDetected.rawType})
-              </span>
-            </span>
-          </div>
-        )}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {options.map((opt) => {
-            const selected = serverSoftware === opt.value
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setServerSoftware(opt.value)}
-                className={`flex cursor-pointer items-center gap-3 rounded-md border-2 px-4 py-3 text-left transition ${
-                  selected
-                    ? 'border-[#25c2a0] bg-[#25c2a0]/10'
-                    : 'border-white/10 bg-white/[0.02] hover:border-[#25c2a0]/60 hover:bg-white/[0.04]'
-                }`}
-              >
-                <span
-                  className={`grid h-5 w-5 shrink-0 place-items-center rounded border transition ${
-                    selected
-                      ? 'border-[#25c2a0] bg-[#25c2a0] text-[#0E161B]'
-                      : 'border-white/25 bg-transparent'
-                  }`}
-                >
-                  {selected && (
-                    <Check className="h-3.5 w-3.5" strokeWidth={3} />
-                  )}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1">
-                    <img
-                      src={opt.logo}
-                      alt=""
-                      className="h-5 w-5 shrink-0 object-contain"
-                    />
-                    <span className="text-lg font-semibold text-[#E3E3E3]">
-                      {opt.label}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-lg text-[#25c2a0]">
-                    <i className="fa-sharp fa-solid fa-file-arrow-down" />
-                    <span className="truncate">{opt.jar}</span>
-                  </div>
-                </div>
-              </button>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* 2. Bedrock port */}
-      <div>
-        <h3 className="mb-1 text-lg font-semibold text-[#E3E3E3]">
-          2. Bedrock port
-        </h3>
-        <p className="mb-3 text-md text-[#E3E3E3]/60">
-          The port Bedrock Edition players will connect to.
-        </p>
-        <select
-          value={selectedPort}
-          onChange={(e) => setSelectedPort(e.target.value)}
-          disabled={portOptions.length === 0}
-          className="w-full cursor-pointer rounded-md border border-white/10 bg-white/[0.02] px-3 py-2.5 text-md text-[#E3E3E3] outline-none transition focus:border-[#25c2a0] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <option value="" disabled className="bg-[#0E161B]">
-            Select a port
+    <div>
+      <h3 className="mb-1 text-lg font-semibold text-[#E3E3E3]">
+        2. Bedrock port
+      </h3>
+      <p className="mb-3 text-md text-[#E3E3E3]/60">
+        The port Bedrock Edition players will connect to.
+      </p>
+      <select
+        value={selectedPort}
+        onChange={(e) => setSelectedPort(e.target.value)}
+        disabled={portOptions.length === 0}
+        className="w-full cursor-pointer rounded-md border border-white/10 bg-white/[0.02] px-3 py-2.5 text-md text-[#E3E3E3] outline-none transition focus:border-[#25c2a0] disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <option value="" disabled className="bg-[#0E161B]">
+          Select a port
+        </option>
+        {portOptions.map((opt) => (
+          <option key={opt.value} value={opt.value} className="bg-[#0E161B]">
+            {opt.label}
           </option>
-          {portOptions.map((opt) => (
-            <option key={opt.value} value={opt.value} className="bg-[#0E161B]">
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      </div>
+        ))}
+      </select>
 
-      {/* Floodgate toggle */}
-      <FloodgateToggle floodgate={floodgate} setFloodgate={setFloodgate} />
+      <div className="mt-3">
+        <FloodgateToggle floodgate={floodgate} setFloodgate={setFloodgate} />
+      </div>
+    </div>
+  )
+}
+
+function RecentChanges({
+  project,
+  buildInfo,
+  buildLoading,
+}: {
+  project: GeyserProject
+  buildInfo: LatestBuildInfo | null
+  buildLoading: boolean
+}) {
+  return (
+    <div>
+      <h2 className="mb-4 text-[20px] font-semibold text-[#E3E3E3]">
+        Recent Changes:
+      </h2>
+      {buildLoading || !buildInfo ? (
+        <div className="flex items-center gap-2 text-md text-[#E3E3E3]">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+        </div>
+      ) : buildInfo.changes.length === 0 ? (
+        <p className="text-md text-[#E3E3E3]">No recent changes.</p>
+      ) : (
+        <ul className="max-h-[420px] space-y-1.5 overflow-y-auto pr-2 text-md">
+          {buildInfo.changes.map((c, i) => (
+            <li key={`${c.commit}-${i}`} className="flex gap-1 leading-snug">
+              <span className="shrink-0 select-none text-[#E3E3E3]">
+                &bull;
+              </span>
+              <a
+                href={commitUrl(project, c.commit)}
+                target="_blank"
+                rel="noreferrer"
+                className="shrink-0 font-mono font-medium text-[#25c2a0] hover:underline"
+              >
+                {c.commit.slice(0, 7)}
+              </a>
+              <span className="text-[#E3E3E3]">·</span>
+              <span className="text-[#E3E3E3]">
+                {renderSummary(project, c.summary)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Bedrock connection preview — mimics the Minecraft: Bedrock          */
+/* "Add Server" screen so users know exactly what to type. Input style */
+/* adapted from github.com/Jiyath5516F/Minecraft-CSS.                  */
+/* ------------------------------------------------------------------ */
+
+function BedrockPreview({
+  address,
+  port,
+}: {
+  address: string
+  port: string
+}) {
+  return (
+    <div className="font-minecraft border-2 border-[#1e1e1f] bg-[#48494a] p-4 shadow-[0_2px_4px_rgba(0,0,0,0.3)]">
+      <p className="mb-3 text-sm text-[#E3E3E3]/60">
+        In Minecraft: Bedrock → Play → Servers → Add Server
+      </p>
+      <div className="space-y-3">
+        <BedrockField
+          label="Server Address"
+          value={address}
+          placeholder="your.server.address"
+        />
+        {/* Beveled divider, same as the repo's <hr class="no-padding"> */}
+        <div
+          aria-hidden="true"
+          className="-mx-4 border-t-[2.5px] border-b-[2.5px] border-t-[#333334] border-b-[#5a5b5c]"
+        />
+        <BedrockField label="Port" value={port} placeholder="19132" />
+      </div>
+    </div>
+  )
+}
+
+function BedrockField({
+  label,
+  value,
+  placeholder,
+}: {
+  label: string
+  value: string
+  placeholder: string
+}) {
+  const [copied, setCopied] = useState(false)
+  const copiedTimer = useRef<NodeJS.Timeout | null>(null)
+  const copy = () => {
+    if (!value) return
+    navigator.clipboard.writeText(value)
+    setCopied(true)
+    if (copiedTimer.current) clearTimeout(copiedTimer.current)
+    copiedTimer.current = setTimeout(() => setCopied(false), 1500)
+  }
+  useEffect(() => {
+    return () => {
+      if (copiedTimer.current) clearTimeout(copiedTimer.current)
+    }
+  }, [])
+  return (
+    <div>
+      <p className="mb-1 text-md text-[#E3E3E3] [text-shadow:1px_1px_0_#1e1e1f]">
+        {label}
+      </p>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={copy}
+          title="Click to copy"
+          className="min-w-0 flex-1 cursor-pointer truncate border-[3px] border-[#1e1e1f] bg-[#313233] px-2 py-2 text-left text-md text-[#E3E3E3] shadow-[inset_0_6px_#242425]"
+        >
+          {value || placeholder}
+        </button>
+        <button
+          type="button"
+          onClick={copy}
+          className="flex w-[72px] shrink-0 cursor-pointer items-center justify-center border-[1.5px] border-[#1e1e1f] bg-[#3c8527] px-3 text-md text-[#E3E3E3] shadow-[inset_1.5px_1.5px_0_#4f913cbf,inset_-1.5px_-1.5px_0_#639d52] transition-colors hover:bg-[#2a641c]"
+        >
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
     </div>
   )
 }
