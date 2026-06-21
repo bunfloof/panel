@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { ArrowRightLeft, ChevronRight, Gamepad2, Package } from 'lucide-react'
+import { ArrowRightLeft, ChevronRight, Package } from 'lucide-react'
 
 interface UtilityItem {
   name: string
@@ -10,6 +10,17 @@ interface UtilityItem {
   href: string
   icon: React.ComponentType<{ className?: string }>
   badge?: string
+}
+
+// GeyserMC logo, rendered like a lucide icon so it slots into the list.
+function GeyserIcon({ className }: { className?: string }) {
+  return (
+    <img
+      src="/app/images/geyser/geyserlogo.png"
+      alt=""
+      className={`object-contain ${className ?? ''}`}
+    />
+  )
 }
 
 export default function UtilitiesPage() {
@@ -36,7 +47,7 @@ export default function UtilitiesPage() {
       description:
         'Install GeyserMC (and optionally Floodgate) to let Bedrock Edition players join your Java server.',
       href: `/server/${serverId}/utilities/geyser`,
-      icon: Gamepad2,
+      icon: GeyserIcon,
     },
   ]
 

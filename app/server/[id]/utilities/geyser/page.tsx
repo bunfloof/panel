@@ -3,19 +3,14 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { ArrowLeft, Gamepad2, Loader2, ServerCrash } from 'lucide-react'
-
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Label } from '@/components/ui/label'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+  ArrowLeft,
+  Check,
+  ExternalLink,
+  Loader2,
+  ServerCrash,
+} from 'lucide-react'
+
 import { Spinner } from '@/components/ui/spinner'
 import getServerStartup from '@/api/server/startup/getServerStartup'
 import createAllocation from '@/api/v1/allocations/createAllocation'
@@ -25,7 +20,16 @@ import { useConsoleStore } from '@/stores/consoleStore'
 import { useServerStore, type PowerAction } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
+import { getBuildByHash, getFileHash } from '@/api/v1/mcjars'
 import MiniConsole from '../components/MiniConsole'
+import {
+  commitUrl,
+  fetchLatestBuild,
+  formatBuildDate,
+  pullUrl,
+  type GeyserProject,
+  type LatestBuildInfo,
+} from './lib/geyserApi'
 
 // Emitted as soon as the Geyser installer boots, e.g.
 // "Starting GeyserMC installer". Once we see this for the current start, the
@@ -37,14 +41,156 @@ const INSTALL_STARTED_REGEX = /Starting GeyserMC installer/i
 // offer to allocate this so Bedrock players can connect without typing a port.
 const BEDROCK_PORT = 19132
 
+// GitHub mark — lucide's brand icon is deprecated, so we inline it.
+function GithubIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.05-.02-2.06-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.34-5.47-5.95 0-1.31.47-2.39 1.24-3.23-.13-.31-.54-1.53.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.25 2.87.12 3.18.77.84 1.24 1.92 1.24 3.23 0 4.62-2.81 5.64-5.49 5.94.43.37.81 1.1.81 2.22 0 1.61-.01 2.9-.01 3.29 0 .32.21.7.82.58A12 12 0 0 0 24 12.5C24 5.87 18.63.5 12 .5z" />
+    </svg>
+  )
+}
+
+// Discord mark — not available in the loaded FontAwesome (brands aren't
+// included) nor lucide, so we inline it.
+function DiscordIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" />
+    </svg>
+  )
+}
+
+// Platform options the panel supports, presented as the website's download
+// buttons. Labels/logos mirror geysermc.org/download; `value` is what the
+// backend installer expects.
 const SERVER_SOFTWARE_OPTIONS = [
-  { value: 'paper', label: 'Paper' },
-  { value: 'fabric', label: 'Fabric' },
-  { value: 'neoforge', label: 'NeoForge' },
-  { value: 'bungeecord', label: 'BungeeCord' },
-  { value: 'velocity', label: 'Velocity' },
-  { value: 'viaproxy', label: 'ViaProxy' },
+  {
+    value: 'paper',
+    label: 'Spigot/Paper',
+    logo: '/app/images/geyser/paper.png',
+    jar: 'Geyser-Spigot.jar',
+  },
+  {
+    value: 'fabric',
+    label: 'Fabric',
+    logo: '/app/images/geyser/fabric.png',
+    jar: 'Geyser-Fabric.jar',
+  },
+  {
+    value: 'neoforge',
+    label: 'NeoForge',
+    logo: '/app/images/geyser/neoforge.png',
+    jar: 'Geyser-NeoForge.jar',
+  },
+  {
+    value: 'bungeecord',
+    label: 'BungeeCord',
+    logo: '/app/images/geyser/bungeecord.svg',
+    jar: 'Geyser-BungeeCord.jar',
+  },
+  {
+    value: 'velocity',
+    label: 'Velocity',
+    logo: '/app/images/geyser/velocity.png',
+    jar: 'Geyser-Velocity.jar',
+  },
+  {
+    value: 'viaproxy',
+    label: 'ViaProxy',
+    logo: '/app/images/geyser/viaproxy.png',
+    jar: 'Geyser-ViaProxy.jar',
+  },
 ]
+
+// Maps an MCJars server type (returned by getBuildByHash) to the Geyser
+// platform we install. Paper/Bukkit-family forks all use the Spigot jar;
+// Fabric/Quilt use Fabric, etc. Types with no Geyser build (vanilla, plain
+// Forge, limbo/proxy-less, Sponge) are intentionally absent — we only
+// auto-select when we're confident.
+const MCJARS_TYPE_TO_SOFTWARE: Record<string, string> = {
+  PAPER: 'paper',
+  SPIGOT: 'paper',
+  PURPUR: 'paper',
+  PUFFERFISH: 'paper',
+  FOLIA: 'paper',
+  LEAVES: 'paper',
+  CANVAS: 'paper',
+  ASPAPER: 'paper',
+  DIVINEMC: 'paper',
+  LEAF: 'paper',
+  PLUTO: 'paper',
+  YOUER: 'paper',
+  MOHIST: 'paper',
+  ARCLIGHT: 'paper',
+  MAGMA: 'paper',
+  FABRIC: 'fabric',
+  QUILT: 'fabric',
+  LEGACY_FABRIC: 'fabric',
+  NEOFORGE: 'neoforge',
+  BUNGEECORD: 'bungeecord',
+  WATERFALL: 'bungeecord',
+  VELOCITY: 'velocity',
+  VELOCITY_CTD: 'velocity',
+  VIAPROXY: 'viaproxy',
+}
+
+const PROJECT_BLURB: Record<GeyserProject, string> = {
+  geyser:
+    'A bridge/proxy allowing you to connect to Minecraft: Java Edition servers with Minecraft: Bedrock Edition.',
+  floodgate:
+    'Hybrid mode plugin to allow for connecting to an online mode server without a Java Edition account.',
+}
+
+// Render a commit summary, linking "(#1234)" PR references like the website.
+function renderSummary(project: GeyserProject, summary: string) {
+  return summary.split(/(\(#\d+\))/g).map((part, i) => {
+    const match = part.match(/^\(#(\d+)\)$/)
+    if (!match) return <span key={i}>{part}</span>
+    return (
+      <a
+        key={i}
+        href={pullUrl(project, match[1])}
+        target="_blank"
+        rel="noreferrer"
+        className="text-[#25c2a0] hover:underline"
+      >
+        {part}
+      </a>
+    )
+  })
+}
+
+// Fetch the latest build for a project from download.geysermc.org.
+function useLatestBuild(project: GeyserProject) {
+  const [data, setData] = useState<LatestBuildInfo | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const ctrl = new AbortController()
+    setLoading(true)
+    setError(null)
+    fetchLatestBuild(project, ctrl.signal)
+      .then(setData)
+      .catch((err: Error) => {
+        if (err.name !== 'AbortError') setError(err.message)
+      })
+      .finally(() => setLoading(false))
+    return () => ctrl.abort()
+  }, [project])
+
+  return { data, error, loading }
+}
 
 export default function GeyserInstallPage() {
   const { server } = useServerStore()
@@ -60,7 +206,16 @@ export default function GeyserInstallPage() {
   const [serverSoftware, setServerSoftware] = useState('')
   const [selectedPort, setSelectedPort] = useState('')
   const [floodgate, setFloodgate] = useState(true)
+  const [activeTab, setActiveTab] = useState<GeyserProject>('geyser')
+  // Set once we successfully detect the server's software from its installed
+  // JAR (via MCJars). Null means we couldn't detect / didn't auto-select.
+  const [autoDetected, setAutoDetected] = useState<{
+    label: string
+    rawType: string
+  } | null>(null)
   const serverId = server?.uuid as string | undefined
+
+  const { data: buildInfo, loading: buildLoading } = useLatestBuild(activeTab)
 
   const allocations = useMemo(() => server?.allocations ?? [], [
     server?.allocations,
@@ -119,7 +274,52 @@ export default function GeyserInstallPage() {
     }
   }, [hasDedicatedIp, primaryAllocation, selectedPort])
 
-  const { mutate: refetchStartup } = getServerStartup(serverId as string)
+  const { data: startupData, mutate: refetchStartup } = getServerStartup(
+    serverId as string
+  )
+
+  // Auto-detect the server software from the installed JAR, reusing the same
+  // MCJars lookup the Overview page does (hash the SERVER_JARFILE, ask MCJars
+  // what it is). We only pre-select when the lookup succeeds and maps to a
+  // platform we support — if the API is down or the hash is unknown, we stay
+  // silent and let the user pick. Runs once; never overrides a manual choice.
+  const autoDetectRanRef = useRef(false)
+  useEffect(() => {
+    if (autoDetectRanRef.current) return
+    if (!server?.uuid || !user?.token) return
+    const jarVar = startupData?.variables?.find(
+      (v) => v.envVariable === 'SERVER_JARFILE'
+    )
+    const jarFile = (jarVar?.serverValue || jarVar?.defaultValue || '').trim()
+    if (!jarFile) return // startup data not ready yet — try again when it is
+
+    const token = user.token
+    const uuid = server.uuid
+    autoDetectRanRef.current = true
+    let cancelled = false
+    ;(async () => {
+      try {
+        const { sha256_hash } = await getFileHash(token, uuid, jarFile)
+        const build = await getBuildByHash(sha256_hash)
+        const rawType = build?.build?.type
+        const mapped = rawType
+          ? MCJARS_TYPE_TO_SOFTWARE[rawType.toUpperCase()]
+          : undefined
+        if (cancelled || !mapped) return
+        const opt = SERVER_SOFTWARE_OPTIONS.find((o) => o.value === mapped)
+        if (!opt) return
+        // Don't clobber a selection the user already made while we waited.
+        setServerSoftware((prev) => prev || mapped)
+        setAutoDetected({ label: opt.label, rawType })
+      } catch (err) {
+        // API down or jar not in the MCJars database — skip auto-select.
+        console.debug('[geyser] software auto-detect skipped:', err)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [server?.uuid, user?.token, startupData])
 
   // If the user picked the virtual 19132 option on a dedicated IP, claim that
   // allocation before installing so Bedrock traffic actually routes to it.
@@ -252,169 +452,545 @@ export default function GeyserInstallPage() {
 
   if (!server) {
     return (
-      <div className="container mx-auto p-4">
-        <div className="flex items-center justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin" />
-        </div>
+      <div className="flex min-h-[60vh] items-center justify-center bg-[#0E161B]">
+        <Loader2 className="h-6 w-6 animate-spin text-[#25c2a0]" />
       </div>
     )
   }
 
   return (
-    <div className="container mx-auto p-4">
-      <div className="mb-6">
-        <Link
-          href={`/server/${server.id}/utilities`}
-          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Utilities
-        </Link>
-      </div>
-
-      <div className="mb-5">
-        <div className="flex items-center gap-2 mb-2">
-          <Gamepad2 className="h-8 w-8 text-primary" />
-          <h1 className="text-3xl font-bold">
-            Install GeyserMC for Crossplay Between Bedrock and Java Edition
-          </h1>
-        </div>
-        <p className="text-muted-foreground text-sm">
-          Install GeyserMC (and optionally Floodgate) so Bedrock Edition players
-          can join your Java Edition server. Geyser bridges the two editions,
-          and Floodgate lets Bedrock players join without a paid Java account.
-        </p>
-      </div>
-
-      {!user?.token && (
-        <Alert variant="destructive" className="mb-5">
-          <ServerCrash className="h-4 w-4" />
-          <AlertTitle>Admin token unavailable</AlertTitle>
-          <AlertDescription>
-            We couldn&apos;t fetch the API token required to change your startup
-            command. Try refreshing the page.
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {allocations.length === 0 && (
-        <Alert variant="destructive" className="mb-5">
-          <ServerCrash className="h-4 w-4" />
-          <AlertTitle>No allocations</AlertTitle>
-          <AlertDescription>
-            This server has no allocations, so there&apos;s no port to bind
-            Geyser to. Add one in the Network tab first.
-          </AlertDescription>
-        </Alert>
-      )}
-
-      <div className="rounded-lg border bg-card px-5 py-6 space-y-5 mb-5">
-        <div>
-          <h2 className="text-lg font-medium leading-tight">
-            1. Configure your installation
-          </h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Tell us what your server runs on and which port Bedrock players
-            should connect to. You won&apos;t be able to start the install until
-            every field is filled in.
-          </p>
-        </div>
-
-        <div className="space-y-2 max-w-md">
-          <Label htmlFor="geyser-software">Server software</Label>
-          <Select value={serverSoftware} onValueChange={setServerSoftware}>
-            <SelectTrigger id="geyser-software" className="w-full">
-              <SelectValue placeholder="Select your server software" />
-            </SelectTrigger>
-            <SelectContent>
-              {SERVER_SOFTWARE_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-2 max-w-md">
-          <Label htmlFor="geyser-port">Bedrock port</Label>
-          <Select
-            value={selectedPort}
-            onValueChange={setSelectedPort}
-            disabled={portOptions.length === 0}
+    <div className="min-h-screen w-full bg-[#0E161B] text-[#E3E3E3]">
+      {/* Top nav mimic */}
+      <nav className="flex items-center justify-between bg-[#0F1B23] px-6 py-3">
+        <div className="flex items-center gap-4">
+          <Link
+            href={`/server/${server.id}/utilities`}
+            className="inline-flex cursor-pointer items-center gap-1 text-md text-[#E3E3E3] transition-colors hover:text-[#25c2a0]"
           >
-            <SelectTrigger id="geyser-port" className="w-full">
-              <SelectValue placeholder="Select a port" />
-            </SelectTrigger>
-            <SelectContent>
-              {portOptions.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="flex items-start gap-3">
-          <Checkbox
-            id="geyser-floodgate"
-            checked={floodgate}
-            onCheckedChange={(checked) => setFloodgate(checked === true)}
-            className="mt-0.5"
-          />
-          <div className="space-y-1">
-            <Label htmlFor="geyser-floodgate" className="cursor-pointer">
-              Install Floodgate
-            </Label>
-            <p className="text-xs text-muted-foreground">
-              Lets Bedrock Edition players join without logging in to a paid Java
-              Edition account. Recommended.
-            </p>
+            <ArrowLeft className="h-4 w-4" />
+            <span className="hidden sm:inline">Utilities</span>
+          </Link>
+          <span className="h-5 w-px bg-white/10" />
+          <div className="flex items-center gap-2">
+            <img
+              src="/app/images/geyser/geyserlogo.png"
+              alt="GeyserMC"
+              className="h-7 w-7 object-contain"
+            />
+            <span className="text-md font-semibold text-[#E3E3E3]">
+              GeyserMC
+            </span>
           </div>
         </div>
+        <div className="flex items-center gap-1.5 text-[#E3E3E3]">
+          <a
+            href="https://wiki.geysermc.org/geyser/"
+            target="_blank"
+            rel="noreferrer"
+            className="hidden cursor-pointer rounded-md px-2.5 py-1.5 text-md transition-colors hover:text-[#25c2a0] sm:inline-block"
+          >
+            Wiki
+          </a>
+          <a
+            href="https://discord.gg/geysermc"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Discord"
+            className="cursor-pointer rounded-md p-2 transition-colors hover:text-[#25c2a0]"
+          >
+            <DiscordIcon className="h-[24px] w-[24px]" />
+          </a>
+          <a
+            href="https://github.com/GeyserMC"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="GitHub"
+            className="cursor-pointer rounded-md p-2 transition-colors hover:text-[#25c2a0]"
+          >
+            <GithubIcon className="h-[24px] w-[24px]" />
+          </a>
+        </div>
+      </nav>
+      {/* Nav fades into the page rather than using a hard border */}
+      <div className="h-10 bg-gradient-to-b from-[#0F1B23] to-[#0E161B]" />
+
+      <div className="mx-auto max-w-[1320px] pb-12 pt-2 px-[1rem]">
+        {/* Split banner — contained width, matching geysermc.org */}
+        <div className="relative flex h-[190px] w-full items-center overflow-hidden sm:h-[230px] md:h-[280px]">
+          <img
+            src="/app/images/geyser/split-background.webp"
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+          {/* Slim dark band, sized to the text and vertically centered. The
+                diagonal lives inside the band's right padding, so it can never
+                clip the copy — and the band caps at the banner width on mobile,
+                letting the subtitle wrap instead of getting eaten. */}
+          <div
+            className="relative z-4 max-w-full bg-[#0E161B] pr-12"
+            style={{
+              clipPath: 'polygon(0 0, 100% 0, calc(100% - 36px) 100%, 0 100%)',
+            }}
+          >
+            <div className="py-[25px] pl-[15px] pr-[30px]">
+              <h1 className="text-4xl font-bold tracking-tight text-[#E3E3E3] md:text-4xl">
+                Download
+              </h1>
+              <p className="mt-2 max-w-lg text-lg text-[#E3E3E3]/80">
+                Download the latest versions of our various projects.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Project tabs — Docusaurus-style: padded items with a rounded
+            hover overlay and a 3px bottom border that turns accent when active */}
+        <div className="mb-5 flex border-b border-white/10">
+          {(['geyser', 'floodgate'] as GeyserProject[]).map((proj) => {
+            const active = activeTab === proj
+            return (
+              <button
+                key={proj}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(proj)}
+                className={`-mb-px inline-flex cursor-pointer items-center border-b-[3px] px-4 py-4 text-[15px] font-bold capitalize transition-colors hover:bg-[#E3E3E3]/10 ${
+                  active
+                    ? 'rounded-t-md border-[#25c2a0] text-[#25c2a0]'
+                    : 'rounded-md border-transparent text-[#E3E3E3]'
+                }`}
+              >
+                {proj}
+              </button>
+            )
+          })}
+        </div>
+
+        <p className="mb-6 text-md text-[#E3E3E3]">
+          {PROJECT_BLURB[activeTab]}
+        </p>
+
+        {/* Build line */}
+        <div className="mb-5 text-xl font-semibold text-[#E3E3E3]">
+          {buildLoading || !buildInfo ? (
+            <span className="inline-flex items-center gap-2">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading latest build…
+            </span>
+          ) : (
+            <>
+              Build #{buildInfo.build.build}
+              <span className="mx-2 text-[#E3E3E3]">·</span>
+              <span className="text-[#E3E3E3]">
+                {formatBuildDate(buildInfo.build.time)}
+              </span>
+              <span className="ml-2 text-lg font-normal text-[#E3E3E3]/50">
+                v{buildInfo.version}
+              </span>
+            </>
+          )}
+        </div>
+
+        {/* Two columns: actions/info + recent changes */}
+        <div className="grid gap-8 lg:grid-cols-2">
+          <div>
+            {activeTab === 'geyser' ? (
+              <GeyserInstaller
+                options={SERVER_SOFTWARE_OPTIONS}
+                serverSoftware={serverSoftware}
+                setServerSoftware={setServerSoftware}
+                portOptions={portOptions}
+                selectedPort={selectedPort}
+                setSelectedPort={setSelectedPort}
+                floodgate={floodgate}
+                setFloodgate={setFloodgate}
+                autoDetected={autoDetected}
+                noToken={!user?.token}
+                noAllocations={allocations.length === 0}
+              />
+            ) : (
+              <FloodgateInfo
+                floodgate={floodgate}
+                setFloodgate={setFloodgate}
+                onGoToGeyser={() => setActiveTab('geyser')}
+              />
+            )}
+          </div>
+
+          {/* Recent Changes */}
+          <div>
+            <h2 className="mb-4 text-[20px] font-semibold text-[#E3E3E3]">
+              Recent Changes:
+            </h2>
+            {buildLoading || !buildInfo ? (
+              <div className="flex items-center gap-2 text-md text-[#E3E3E3]">
+                <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+              </div>
+            ) : buildInfo.changes.length === 0 ? (
+              <p className="text-md text-[#E3E3E3]">No recent changes.</p>
+            ) : (
+              <ul className="max-h-[420px] space-y-1.5 overflow-y-auto pr-2 text-md">
+                {buildInfo.changes.map((c, i) => (
+                  <li
+                    key={`${c.commit}-${i}`}
+                    className="flex gap-1 leading-snug "
+                  >
+                    <span className="shrink-0 select-none text-[#E3E3E3]">
+                      &bull;
+                    </span>
+                    <a
+                      href={commitUrl(activeTab, c.commit)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="shrink-0 font-mono font-medium text-[#25c2a0] hover:underline"
+                    >
+                      {c.commit.slice(0, 7)}
+                    </a>
+                    <span className="text-[#E3E3E3]">·</span>
+                    <span className="text-[#E3E3E3]">
+                      {renderSummary(activeTab, c.summary)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        {/* Step 3 — full width */}
+        {activeTab === 'geyser' && (
+          <div className="mt-8">
+            <GeyserStartSection
+              status={status}
+              disablePower={disablePower}
+              pendingAction={pendingAction}
+              isConfigured={isConfigured}
+              killable={killable}
+              onPower={triggerPowerAction}
+            />
+          </div>
+        )}
       </div>
 
-      <div className="rounded-lg border bg-card px-5 py-6 space-y-3">
-        <h2 className="text-lg font-medium leading-tight">
-          2. Start the installation
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Click <strong>Start</strong> to boot your server into install mode.
-          Geyser will download into this server. You can track progress in the
-          console below. If your server is running, please stop it first.
+      {/* Footer */}
+      <div className="flex flex-col items-center gap-3 border-t border-white/5 px-6 py-10 bg-[#303846]">
+        <img
+          src="/app/images/geyser/geyser-text-footer.svg"
+          alt="GeyserMC"
+          className="h-21 w-auto opacity-40 hover:opacity-100 transition-opacity duration-200 cursor-pointer"
+          onClick={() => window.open('https://geysermc.org', '_blank')}
+        />
+        <p className="max-w-2xl text-center text-md text-[#eef9fd]">
+          Foxomy is not affiliated with GeyserMC. Geyser and Floodgate are
+          projects of the GeyserMC team. Build data is fetched live from
+          download.geysermc.org.
         </p>
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            disabled={
-              disablePower ||
-              status !== 'offline' ||
-              pendingAction !== null ||
-              !isConfigured
-            }
-            onClick={() => triggerPowerAction('start')}
-          >
-            {pendingAction === 'start' ? (
-              <Spinner size="sm" className="mr-2" />
-            ) : null}
-            Start
-          </Button>
-          <Button
-            size="sm"
-            variant="destructive"
-            disabled={
-              disablePower || status === 'offline' || pendingAction !== null
-            }
-            onClick={() => triggerPowerAction(killable ? 'kill' : 'stop')}
-          >
-            {pendingAction === 'stop' || pendingAction === 'kill' ? (
-              <Spinner size="sm" className="mr-2" />
-            ) : null}
-            {killable ? 'Kill' : 'Stop'}
-          </Button>
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Geyser install column                                               */
+/* ------------------------------------------------------------------ */
+
+interface SoftwareOption {
+  value: string
+  label: string
+  logo: string
+  jar: string
+}
+
+function GeyserInstaller({
+  options,
+  serverSoftware,
+  setServerSoftware,
+  portOptions,
+  selectedPort,
+  setSelectedPort,
+  floodgate,
+  setFloodgate,
+  autoDetected,
+  noToken,
+  noAllocations,
+}: {
+  options: SoftwareOption[]
+  serverSoftware: string
+  setServerSoftware: (v: string) => void
+  portOptions: { value: string; label: string }[]
+  selectedPort: string
+  setSelectedPort: (v: string) => void
+  floodgate: boolean
+  setFloodgate: (v: boolean) => void
+  autoDetected: { label: string; rawType: string } | null
+  noToken: boolean
+  noAllocations: boolean
+}) {
+  return (
+    <div className="space-y-6">
+      {noToken && (
+        <GeyserAlert title="Admin token unavailable">
+          We couldn&apos;t fetch the API token required to change your startup
+          command. Try refreshing the page.
+        </GeyserAlert>
+      )}
+      {noAllocations && (
+        <GeyserAlert title="No allocations">
+          This server has no allocations, so there&apos;s no port to bind Geyser
+          to. Add one in the Network tab first.
+        </GeyserAlert>
+      )}
+
+      {/* 1. Platform buttons */}
+      <div>
+        <h3 className="mb-1 text-lg font-semibold text-[#E3E3E3]">
+          1. Select your server software
+        </h3>
+        <p className="mb-3 text-md text-[#E3E3E3]/60">
+          Pick the platform your server runs on.
+        </p>
+        {autoDetected && (
+          <div className="mb-3 flex w-fit max-w-full items-start gap-2 rounded-md border border-[#25c2a0]/30 bg-[#25c2a0]/10 px-3 py-1.5 text-md text-[#25c2a0]">
+            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span className="min-w-0">
+              Auto selected: {autoDetected.label}{' '}
+              <span className="text-[#25c2a0]/60">
+                (detected {autoDetected.rawType})
+              </span>
+            </span>
+          </div>
+        )}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {options.map((opt) => {
+            const selected = serverSoftware === opt.value
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setServerSoftware(opt.value)}
+                className={`flex cursor-pointer items-center gap-3 rounded-md border-2 px-4 py-3 text-left transition ${
+                  selected
+                    ? 'border-[#25c2a0] bg-[#25c2a0]/10'
+                    : 'border-white/10 bg-white/[0.02] hover:border-[#25c2a0]/60 hover:bg-white/[0.04]'
+                }`}
+              >
+                <span
+                  className={`grid h-5 w-5 shrink-0 place-items-center rounded border transition ${
+                    selected
+                      ? 'border-[#25c2a0] bg-[#25c2a0] text-[#0E161B]'
+                      : 'border-white/25 bg-transparent'
+                  }`}
+                >
+                  {selected && (
+                    <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                  )}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1">
+                    <img
+                      src={opt.logo}
+                      alt=""
+                      className="h-5 w-5 shrink-0 object-contain"
+                    />
+                    <span className="text-lg font-semibold text-[#E3E3E3]">
+                      {opt.label}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-lg text-[#25c2a0]">
+                    <i className="fa-sharp fa-solid fa-file-arrow-down" />
+                    <span className="truncate">{opt.jar}</span>
+                  </div>
+                </div>
+              </button>
+            )
+          })}
         </div>
-        <MiniConsole height={360} />
+      </div>
+
+      {/* 2. Bedrock port */}
+      <div>
+        <h3 className="mb-1 text-lg font-semibold text-[#E3E3E3]">
+          2. Bedrock port
+        </h3>
+        <p className="mb-3 text-md text-[#E3E3E3]/60">
+          The port Bedrock Edition players will connect to.
+        </p>
+        <select
+          value={selectedPort}
+          onChange={(e) => setSelectedPort(e.target.value)}
+          disabled={portOptions.length === 0}
+          className="w-full cursor-pointer rounded-md border border-white/10 bg-white/[0.02] px-3 py-2.5 text-md text-[#E3E3E3] outline-none transition focus:border-[#25c2a0] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <option value="" disabled className="bg-[#0E161B]">
+            Select a port
+          </option>
+          {portOptions.map((opt) => (
+            <option key={opt.value} value={opt.value} className="bg-[#0E161B]">
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Floodgate toggle */}
+      <FloodgateToggle floodgate={floodgate} setFloodgate={setFloodgate} />
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Step 3 — full-width start / stop + console                          */
+/* ------------------------------------------------------------------ */
+
+function GeyserStartSection({
+  status,
+  disablePower,
+  pendingAction,
+  isConfigured,
+  killable,
+  onPower,
+}: {
+  status: string | null
+  disablePower: boolean
+  pendingAction: PowerAction | null
+  isConfigured: boolean
+  killable: boolean
+  onPower: (action: PowerAction) => void
+}) {
+  return (
+    <div>
+      <h3 className="mb-1 text-lg font-semibold text-[#E3E3E3]">
+        3. Start the installation
+      </h3>
+      <p className="mb-3 text-md text-[#E3E3E3]/60">
+        Click <strong className="text-[#E3E3E3]">Start</strong> to boot your
+        server into install mode. Track progress in the console below. If your
+        server is running, stop it first.
+      </p>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={
+            disablePower ||
+            status !== 'offline' ||
+            pendingAction !== null ||
+            !isConfigured
+          }
+          onClick={() => onPower('start')}
+          className="inline-flex cursor-pointer items-center justify-center rounded-md bg-[#25c2a0] px-5 py-2.5 text-md font-semibold text-[#0E161B] transition hover:bg-[#2ad4af] disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {pendingAction === 'start' ? (
+            <Spinner size="sm" className="mr-2" />
+          ) : null}
+          Start
+        </button>
+        <button
+          type="button"
+          disabled={
+            disablePower || status === 'offline' || pendingAction !== null
+          }
+          onClick={() => onPower(killable ? 'kill' : 'stop')}
+          className="inline-flex cursor-pointer items-center justify-center rounded-md border border-red-500/40 bg-red-500/10 px-5 py-2.5 text-md font-semibold text-red-300 transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {pendingAction === 'stop' || pendingAction === 'kill' ? (
+            <Spinner size="sm" className="mr-2" />
+          ) : null}
+          {killable ? 'Kill' : 'Stop'}
+        </button>
+      </div>
+      <div className="mt-4 overflow-hidden">
+        <MiniConsole height={300} />
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Floodgate info column                                              */
+/* ------------------------------------------------------------------ */
+
+function FloodgateInfo({
+  floodgate,
+  setFloodgate,
+  onGoToGeyser,
+}: {
+  floodgate: boolean
+  setFloodgate: (v: boolean) => void
+  onGoToGeyser: () => void
+}) {
+  return (
+    <div className="space-y-6">
+      <div className="rounded-md border border-[#25c2a0]/25 bg-[#25c2a0]/[0.07] p-4 text-md text-[#E3E3E3]/80">
+        Floodgate is installed automatically alongside Geyser when enabled. It
+        lets Bedrock players join without a paid Java Edition account. Use the
+        toggle below, then start the installer from the{' '}
+        <button
+          type="button"
+          onClick={onGoToGeyser}
+          className="cursor-pointer font-medium text-[#25c2a0] hover:underline"
+        >
+          Geyser tab
+        </button>
+        .
+      </div>
+
+      <FloodgateToggle floodgate={floodgate} setFloodgate={setFloodgate} />
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Shared bits                                                         */
+/* ------------------------------------------------------------------ */
+
+function FloodgateToggle({
+  floodgate,
+  setFloodgate,
+}: {
+  floodgate: boolean
+  setFloodgate: (v: boolean) => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => setFloodgate(!floodgate)}
+      className="flex w-full cursor-pointer items-start gap-3 rounded-md border-2 border-white/10 bg-white/[0.02] px-4 py-3 text-left transition hover:border-white/20"
+    >
+      <span
+        className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded border transition ${
+          floodgate
+            ? 'border-[#25c2a0] bg-[#25c2a0] text-[#0E161B]'
+            : 'border-white/25 bg-transparent'
+        }`}
+      >
+        {floodgate && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+      </span>
+      <span>
+        <span className="block text-lg font-medium text-[#E3E3E3]">
+          Install Floodgate
+        </span>
+        <span className="mt-0.5 block text-md text-[#E3E3E3]/60">
+          Lets Bedrock players join without a paid Java Edition account.
+          (Recommended)
+        </span>
+      </span>
+    </button>
+  )
+}
+
+function GeyserAlert({
+  title,
+  children,
+}: {
+  title: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex items-start gap-3 rounded-md border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
+      <ServerCrash className="mt-0.5 h-4 w-4 shrink-0" />
+      <div>
+        <p className="font-semibold">{title}</p>
+        <p className="mt-0.5 text-red-200/80">{children}</p>
       </div>
     </div>
   )
