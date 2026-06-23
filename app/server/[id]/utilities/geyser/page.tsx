@@ -259,7 +259,7 @@ export default function GeyserInstallPage() {
     if (hasDedicatedIp && !existingBedrockAllocation && dedicatedAllocation) {
       opts.push({
         value: String(BEDROCK_PORT),
-        label: `${dedicatedAllocation.ip}:${BEDROCK_PORT} (allocate — recommended for Bedrock)`,
+        label: `${dedicatedAllocation.ip}:${BEDROCK_PORT} (allocate dedicated port)`,
       })
     }
     return opts
