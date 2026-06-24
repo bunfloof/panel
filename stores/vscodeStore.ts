@@ -509,7 +509,7 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
     const key = `${serverId}:${path}`
     if (inflightContent.has(key)) return
 
-    const promise = getFileContents(serverId, path, false)
+    const promise = getFileContents(serverId, path, false, true)
       .then((content) => {
         set((s) => ({ contentCache: { ...s.contentCache, [path]: content } }))
         return content

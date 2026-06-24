@@ -3,12 +3,13 @@ import http from '@/api/http'
 export default (
   server: string,
   file: string,
-  logActivity: boolean = true
+  logActivity: boolean = true,
+  vscode: boolean = false
 ): Promise<string> => {
   return new Promise((resolve, reject) => {
     http
       .get(`/api/client/servers/${server}/files/contents`, {
-        params: { file, logActivity },
+        params: { file, logActivity, ...(vscode ? { vscode: 1 } : {}) },
         transformResponse: (res) => res,
         responseType: 'text',
       })

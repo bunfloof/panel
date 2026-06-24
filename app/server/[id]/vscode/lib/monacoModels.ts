@@ -90,7 +90,7 @@ async function reconcileAgainstEntries(
     if (!serverId) return 'ok'
     let content: string
     try {
-      content = await getFileContents(serverId, path, false)
+      content = await getFileContents(serverId, path, false, true)
     } catch {
       return 'ok'
     }

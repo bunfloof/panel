@@ -141,7 +141,7 @@ export default function MonacoEditorPane({ serverId, groupId }: Props) {
 
     const path = activeTab.path
     if (activeContent === undefined) {
-      getFileContents(serverId, path, false)
+      getFileContents(serverId, path, false, true)
         .then((c) => setCachedContent(path, c))
         .catch((e) => vscError(httpErrorToHuman(e)))
       return
