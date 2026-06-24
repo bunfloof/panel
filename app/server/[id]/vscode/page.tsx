@@ -33,7 +33,11 @@ import { useVscodeSettings } from '@/stores/vscodeSettingsStore'
 import { FileObject } from '@/api/server/files'
 import { isImageName, monacoLanguageFor } from './lib/language'
 import { uiCssVars, getTheme, VSCODE_UI_FONT, shadcnOverrideVars } from './lib/themes'
-import { disposeUnused, disposeAllModels } from './lib/monacoModels'
+import {
+  disposeUnused,
+  disposeAllModels,
+  reconcileOpenFiles,
+} from './lib/monacoModels'
 import UploadOverlay from '@/components/UploadOverlay'
 import FileTree from './components/FileTree'
 import MenuBar from './components/MenuBar'
@@ -90,6 +94,7 @@ export default function VscodePage() {
   const sidebarRef = useRef<HTMLDivElement>(null)
   const workbenchRef = useRef<HTMLDivElement>(null)
   const lastRefreshRef = useRef(0)
+  const lastReconcileRef = useRef(0)
   const [height, setHeight] = useState<number>(0)
   const [dragging, setDragging] = useState<null | 'sidebar' | 'terminal'>(null)
   const [fullscreen, setFullscreen] = useState(false)
@@ -158,6 +163,15 @@ export default function VscodePage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [fullscreen])
 
+  // Keep open files in sync with the server (close deleted, reset stale) —
+  // throttled, and forced when the tab regains focus.
+  const reconcileSoon = useCallback((force = false) => {
+    const now = Date.now()
+    if (!force && now - lastReconcileRef.current < 4000) return
+    lastReconcileRef.current = now
+    void reconcileOpenFiles()
+  }, [])
+
   // Refresh the tree on interaction (focus/visibility/click) — throttled so we
   // never hammer the API, but new files (e.g. a generated `world/`) show up.
   const refreshVisible = useCallback(() => {
@@ -171,12 +185,19 @@ export default function VscodePage() {
         void loadDir(path, true)
       }
     }
-  }, [])
+    reconcileSoon()
+  }, [reconcileSoon])
 
   useEffect(() => {
-    const onFocus = () => refreshVisible()
+    const onFocus = () => {
+      refreshVisible()
+      reconcileSoon(true)
+    }
     const onVis = () => {
-      if (document.visibilityState === 'visible') refreshVisible()
+      if (document.visibilityState === 'visible') {
+        refreshVisible()
+        reconcileSoon(true)
+      }
     }
     window.addEventListener('focus', onFocus)
     document.addEventListener('visibilitychange', onVis)
@@ -184,7 +205,7 @@ export default function VscodePage() {
       window.removeEventListener('focus', onFocus)
       document.removeEventListener('visibilitychange', onVis)
     }
-  }, [refreshVisible])
+  }, [refreshVisible, reconcileSoon])
 
   const openFile = useCallback(
     (file: FileObject, path: string) => {

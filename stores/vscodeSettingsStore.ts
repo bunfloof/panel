@@ -13,6 +13,7 @@ export interface VscodeSettings {
   activityBar: boolean
   explorerOpen: boolean
   terminalFontSize: number
+  confirmMove: boolean
 }
 
 const DEFAULTS: VscodeSettings = {
@@ -26,6 +27,7 @@ const DEFAULTS: VscodeSettings = {
   activityBar: true,
   explorerOpen: true,
   terminalFontSize: 12,
+  confirmMove: true,
 }
 
 const LS_KEY = 'vscode:settings'
@@ -61,6 +63,7 @@ const persist = (s: VscodeSettings) => {
       activityBar: s.activityBar,
       explorerOpen: s.explorerOpen,
       terminalFontSize: s.terminalFontSize,
+      confirmMove: s.confirmMove,
     })
   )
 }

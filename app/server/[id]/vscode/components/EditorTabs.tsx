@@ -96,6 +96,21 @@ export default function EditorTabs({ groupId }: { groupId: string }) {
     }
   }, [activePath, tabs.length])
 
+  // Let the mouse wheel scroll the tab strip horizontally. Needs a native
+  // non-passive listener because React's onWheel can't preventDefault.
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaY === 0) return
+      if (el.scrollWidth <= el.clientWidth) return
+      el.scrollLeft += e.deltaY
+      e.preventDefault()
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [])
+
   const cleanup = useCallback(() => {
     if (holdTimer.current) {
       clearTimeout(holdTimer.current)

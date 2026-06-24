@@ -158,6 +158,17 @@ export default function SettingsView() {
             label="Enable auto save"
           />
         </Row>
+
+        <Row
+          title="Files: Confirm Move"
+          description="Ask for confirmation before moving files and folders in the explorer."
+        >
+          <Toggle
+            checked={s.confirmMove}
+            onChange={(v) => s.set('confirmMove', v)}
+            label="Ask before moving files"
+          />
+        </Row>
       </div>
     </div>
   )

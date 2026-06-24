@@ -13,11 +13,13 @@ import { ChevronRight, Folder, FolderOpen } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   useVscodeStore,
+  SETTINGS_PATH,
   joinPath,
   dirnamePath,
   basenamePath,
   toRootRelative,
 } from '@/stores/vscodeStore'
+import { useVscodeSettings } from '@/stores/vscodeSettingsStore'
 import {
   renameFiles,
   createDirectory,
@@ -70,8 +72,13 @@ interface TreeCtx {
   beginRename: (path: string) => void
   cancelRename: () => void
   deleteEntry: (path: string, isFile: boolean) => void
-  selectedPath: string | null
-  setSelected: (path: string, isFile: boolean) => void
+  selection: Set<string>
+  onRowClick: (
+    path: string,
+    isFile: boolean,
+    e: React.MouseEvent,
+    file?: FileObject
+  ) => void
   dropDir: string | null
   startPointerDrag: (
     e: React.PointerEvent,
@@ -100,12 +107,34 @@ function NameInput({
 }) {
   const [value, setValue] = useState(initial)
   const ref = useRef<HTMLInputElement>(null)
+  const settled = useRef(false)
 
+  // Focus the field, retrying each frame until it sticks. When opened from a
+  // context menu, Radix's closing focus-trap steals focus for a frame or two;
+  // we keep trying until the menu has fully torn down, then select the name.
+  // `settled` guards onBlur so those transient focus bounces don't cancel.
   useEffect(() => {
-    ref.current?.focus()
-    const dot = initial.lastIndexOf('.')
-    if (dot > 0) ref.current?.setSelectionRange(0, dot)
-    else ref.current?.select()
+    let cancelled = false
+    let frames = 0
+    settled.current = false
+    const focusInput = () => {
+      if (cancelled) return
+      const el = ref.current
+      if (!el) return
+      el.focus()
+      if (document.activeElement === el) {
+        settled.current = true
+        const dot = initial.lastIndexOf('.')
+        if (dot > 0) el.setSelectionRange(0, dot)
+        else el.select()
+      } else if (frames++ < 30) {
+        requestAnimationFrame(focusInput)
+      }
+    }
+    focusInput()
+    return () => {
+      cancelled = true
+    }
   }, [initial])
 
   return (
@@ -122,6 +151,8 @@ function NameInput({
         } else if (e.key === 'Escape') onCancel()
       }}
       onBlur={() => {
+        // Ignore focus bounces while a closing context menu still has the trap.
+        if (!settled.current) return
         const v = value.trim()
         if (v && v !== initial) onSubmit(v)
         else onCancel()
@@ -148,7 +179,6 @@ function FileNode({ file, path, depth }: { file: FileObject; path: string; depth
   const isOpen = useVscodeStore((s) =>
     s.groups.some((g) => g.tabs.some((t) => t.path === path))
   )
-  const isSelected = ctx.selectedPath === path
   const prefetchContent = useVscodeStore((s) => s.prefetchContent)
   const renaming = ctx.renaming === path
 
@@ -189,18 +219,18 @@ function FileNode({ file, path, depth }: { file: FileObject; path: string; depth
       <ContextMenuTrigger asChild>
         <div
           data-drop-dir={parentDir}
+          data-tree-path={path}
           onPointerDown={(e) => ctx.startPointerDrag(e, path, file)}
           onDragOver={(e) => ctx.onFilesDragOver(e, parentDir)}
           onDrop={(e) => ctx.onFilesDrop(e, parentDir)}
-          onClick={() => {
+          onClick={(e) => {
             if (ctx.consumeDrag()) return
-            ctx.setSelected(path, true)
-            ctx.openFile(file, path)
+            ctx.onRowClick(path, true, e, file)
           }}
           onMouseEnter={() => canPrefetch && prefetchContent(path)}
           title={file.name}
           className={`group flex h-[22px] cursor-pointer items-center gap-1 pr-2 text-[13px] leading-none text-[var(--vsc-fg)] select-none ${
-            isActive || isSelected
+            ctx.selection.has(path)
               ? 'bg-[var(--vsc-active)]'
               : 'hover:bg-[var(--vsc-hover)]'
           }`}
@@ -242,13 +272,12 @@ function FileNode({ file, path, depth }: { file: FileObject; path: string; depth
 function DirNode({ path, depth }: { path: string; depth: number }) {
   const ctx = useTree()
   const name = basenamePath(path)
-  const isSelected = ctx.selectedPath === path
+  const isSelected = ctx.selection.has(path)
 
   const expanded = useVscodeStore((s) => !!s.expanded[path])
   const loading = useVscodeStore((s) => !!s.loadingDirs[path])
   const children = useVscodeStore((s) => s.dirCache[path])
   const dropActive = ctx.dropDir === path
-  const toggleExpanded = useVscodeStore((s) => s.toggleExpanded)
   const prefetchDir = useVscodeStore((s) => s.prefetchDir)
   const loadDir = useVscodeStore((s) => s.loadDir)
 
@@ -289,13 +318,13 @@ function DirNode({ path, depth }: { path: string; depth: number }) {
           <ContextMenuTrigger asChild>
             <div
               data-drop-dir={path}
+              data-tree-path={path}
               onPointerDown={(e) => ctx.startPointerDrag(e, path)}
               onDragOver={(e) => ctx.onFilesDragOver(e, path)}
               onDrop={(e) => ctx.onFilesDrop(e, path)}
-              onClick={() => {
+              onClick={(e) => {
                 if (ctx.consumeDrag()) return
-                ctx.setSelected(path, false)
-                toggleExpanded(path)
+                ctx.onRowClick(path, false, e)
               }}
               onMouseEnter={() => prefetchDir(path)}
               title={name}
@@ -496,21 +525,35 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
   const [renaming, setRenaming] = useState<string | null>(null)
   const [dropDir, setDropDir] = useState<string | null>(null)
   const [dragLabel, setDragLabel] = useState<string | null>(null)
-  const [selectedPath, setSelectedPath] = useState<string | null>(null)
+  const [selection, setSelection] = useState<Set<string>>(() => new Set())
   const [editorDrop, setEditorDrop] = useState<EditorDropTarget | null>(null)
   const [pendingUpload, setPendingUpload] = useState<{
     dir: string
     files: FileWithPath[]
   } | null>(null)
+  const [pendingMove, setPendingMove] = useState<{
+    sources: string[]
+    destDir: string
+  } | null>(null)
+  const [moveDontAsk, setMoveDontAsk] = useState(false)
+
+  const activePath = useVscodeStore((s) => {
+    const g = s.groups.find((x) => x.id === s.activeGroupId)
+    return g?.activePath ?? null
+  })
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const ghostRef = useRef<HTMLDivElement>(null)
   const dropDirRef = useRef<string | null>(null)
   const editorDropRef = useRef<EditorDropTarget | null>(null)
   const selectedRef = useRef<{ path: string; isFile: boolean } | null>(null)
+  const selectionRef = useRef<Set<string>>(selection)
+  selectionRef.current = selection
+  const anchorRef = useRef<string | null>(null)
   const justDragged = useRef(false)
   const dragState = useRef<{
     source: string
+    sources: string[]
     file?: FileObject
     startX: number
     startY: number
@@ -547,29 +590,96 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
     [loadDir]
   )
 
-  const moveEntry = useCallback(
-    async (sourcePath: string, destDir: string) => {
-      const sourceParent = dirnamePath(sourcePath)
-      const name = basenamePath(sourcePath)
-      if (destDir === sourceParent) return
-      if (destDir === sourcePath || destDir.startsWith(sourcePath + '/')) {
-        vscError("Can't move a folder into itself")
-        return
+  // Expand a path's folder chain and scroll the row into view.
+  const revealPath = useCallback(
+    async (path: string) => {
+      const parts = path.split('/').filter(Boolean)
+      let acc = ''
+      for (let i = 0; i < parts.length - 1; i++) {
+        acc += '/' + parts[i]
+        setExpanded(acc, true)
+        await loadDir(acc)
       }
-      const target = joinPath(destDir, name)
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const esc = path.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+          const el = scrollRef.current?.querySelector(
+            `[data-tree-path="${esc}"]`
+          ) as HTMLElement | null
+          el?.scrollIntoView({ block: 'nearest' })
+        })
+      )
+    },
+    [setExpanded, loadDir]
+  )
+
+  // Follow the active editor file: highlight it in the tree and (after the
+  // first load) expand its folders + scroll it into view, like VSCode.
+  const firstReveal = useRef(true)
+  useEffect(() => {
+    if (!activePath || activePath === SETTINGS_PATH) return
+    setSelection(new Set([activePath]))
+    anchorRef.current = activePath
+    if (firstReveal.current) {
+      firstReveal.current = false
+      return
+    }
+    void revealPath(activePath)
+  }, [activePath, revealPath])
+
+  const executeMove = useCallback(
+    async (sourcePaths: string[], destDir: string) => {
+      const moves: { src: string; target: string }[] = []
+      const parents = new Set<string>([destDir])
+      for (const src of sourcePaths) {
+        const parent = dirnamePath(src)
+        if (parent === destDir) continue
+        if (destDir === src || destDir.startsWith(src + '/')) continue
+        moves.push({ src, target: joinPath(destDir, basenamePath(src)) })
+        parents.add(parent)
+      }
+      if (moves.length === 0) return
       try {
-        await renameFiles(serverId, '/', [
-          { from: toRootRelative(sourcePath), to: toRootRelative(target) },
-        ])
-        useVscodeStore.getState().applyPathRename(sourcePath, target)
+        await renameFiles(
+          serverId,
+          '/',
+          moves.map((m) => ({
+            from: toRootRelative(m.src),
+            to: toRootRelative(m.target),
+          }))
+        )
+        for (const m of moves)
+          useVscodeStore.getState().applyPathRename(m.src, m.target)
         setExpanded(destDir, true)
-        refreshDir(sourceParent)
-        refreshDir(destDir)
+        for (const p of parents) refreshDir(p)
+        // Moved paths are stale; re-sync selection to the active file.
+        const st = useVscodeStore.getState()
+        const g = st.groups.find((x) => x.id === st.activeGroupId)
+        setSelection(new Set(g?.activePath ? [g.activePath] : []))
       } catch (e) {
         vscError(httpErr(e))
       }
     },
     [serverId, refreshDir, setExpanded]
+  )
+
+  // Gate a move behind the confirmation modal (unless disabled in settings).
+  const requestMove = useCallback(
+    (sourcePaths: string[], destDir: string) => {
+      const valid = sourcePaths.filter((src) => {
+        if (dirnamePath(src) === destDir) return false
+        if (destDir === src || destDir.startsWith(src + '/')) return false
+        return true
+      })
+      if (valid.length === 0) return
+      if (useVscodeSettings.getState().confirmMove) {
+        setMoveDontAsk(false)
+        setPendingMove({ sources: valid, destDir })
+      } else {
+        void executeMove(valid, destDir)
+      }
+    },
+    [executeMove]
   )
 
   const deleteEntry = useCallback(
@@ -636,7 +746,7 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
             )
           else store.openTab(tab, editorTarget.groupId)
         } else if (dropDirRef.current != null) {
-          void moveEntry(state.source, dropDirRef.current)
+          requestMove(state.sources, dropDirRef.current)
         }
       } else if (state?.started) {
         justDragged.current = true
@@ -649,11 +759,15 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
       setEditorDrop(null)
       editorDropRef.current = null
     },
-    [moveEntry]
+    [requestMove]
   )
 
-  const beginActiveDrag = useCallback((source: string) => {
-    setDragLabel(basenamePath(source))
+  const beginActiveDrag = useCallback(() => {
+    const st = dragState.current
+    if (!st) return
+    setDragLabel(
+      st.sources.length > 1 ? `${st.sources.length} items` : basenamePath(st.source)
+    )
     if (scrollRef.current) scrollRef.current.style.touchAction = 'none'
     document.body.style.userSelect = 'none'
   }, [])
@@ -687,8 +801,13 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
   const startPointerDrag = useCallback(
     (e: React.PointerEvent, sourcePath: string, file?: FileObject) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return
+      // Drag the whole multi-selection if the grabbed row is part of it.
+      const sel = selectionRef.current
+      const sources =
+        sel.has(sourcePath) && sel.size > 1 ? Array.from(sel) : [sourcePath]
       dragState.current = {
         source: sourcePath,
+        sources,
         file,
         startX: e.clientX,
         startY: e.clientY,
@@ -709,7 +828,7 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
           }
           if (dx > DRAG_THRESHOLD || dy > DRAG_THRESHOLD) {
             st.started = true
-            beginActiveDrag(st.source)
+            beginActiveDrag()
           } else return
         }
         positionGhost(ev.clientX, ev.clientY)
@@ -729,7 +848,7 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
           const st = dragState.current
           if (st && !st.started) {
             st.started = true
-            beginActiveDrag(st.source)
+            beginActiveDrag()
             positionGhost(st.startX, st.startY)
             updateDropFromPoint(st.startX, st.startY)
           }
@@ -783,6 +902,14 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
     [serverId, refreshDir]
   )
 
+  // Clicking the empty area targets the root dir for new files and clears any
+  // directory selection so you can create at the root after selecting a folder.
+  const selectRoot = useCallback(() => {
+    selectedRef.current = { path: '/', isFile: false }
+    anchorRef.current = null
+    setSelection(new Set())
+  }, [])
+
   const ctxValue: TreeCtx = {
     serverId,
     openFile: onOpenFile,
@@ -801,10 +928,42 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
     },
     cancelRename: () => setRenaming(null),
     deleteEntry,
-    selectedPath,
-    setSelected: (path, isFile) => {
+    selection,
+    onRowClick: (path, isFile, e, file) => {
       selectedRef.current = { path, isFile }
-      setSelectedPath(path)
+      // Shift+click → contiguous range from the anchor (in rendered order).
+      if (e.shiftKey && anchorRef.current) {
+        const rows = Array.from(
+          scrollRef.current?.querySelectorAll('[data-tree-path]') ?? []
+        )
+          .map((el) => el.getAttribute('data-tree-path') ?? '')
+          .filter(Boolean)
+        const ai = rows.indexOf(anchorRef.current)
+        const ti = rows.indexOf(path)
+        if (ai !== -1 && ti !== -1) {
+          const [lo, hi] = ai < ti ? [ai, ti] : [ti, ai]
+          setSelection(new Set(rows.slice(lo, hi + 1)))
+        } else {
+          setSelection(new Set([path]))
+        }
+        return
+      }
+      // Ctrl/Cmd+click → toggle this row in the selection.
+      if (e.ctrlKey || e.metaKey) {
+        setSelection((prev) => {
+          const next = new Set(prev)
+          if (next.has(path)) next.delete(path)
+          else next.add(path)
+          return next
+        })
+        anchorRef.current = path
+        return
+      }
+      // Plain click → single-select and open / toggle.
+      anchorRef.current = path
+      setSelection(new Set([path]))
+      if (isFile && file) onOpenFile(file, path)
+      else if (!isFile) useVscodeStore.getState().toggleExpanded(path)
     },
     dropDir,
     startPointerDrag,
@@ -821,7 +980,7 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
       <div
         ref={scrollRef}
         data-drop-dir="/"
-        className="vsc-scroll h-full overflow-auto pb-8"
+        className="vsc-scroll flex h-full flex-col overflow-auto"
         style={
           rootDropActive
             ? {
@@ -836,30 +995,54 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
         }}
         onDrop={(e) => onFilesDrop(e, '/')}
       >
-        {creating?.dir === '/' && (
-          <CreateRow dir="/" type={creating.type} depth={0} />
-        )}
+        <div className="shrink-0">
+          {creating?.dir === '/' && (
+            <CreateRow dir="/" type={creating.type} depth={0} />
+          )}
 
-        {rootChildren === undefined ? (
-          rootLoading ? (
-            <div className="px-3 py-2 text-[12px] text-[var(--vsc-fg-muted)]">
-              Loading…
+          {rootChildren === undefined ? (
+            rootLoading ? (
+              <div className="px-3 py-2 text-[12px] text-[var(--vsc-fg-muted)]">
+                Loading…
+              </div>
+            ) : null
+          ) : sorted.length === 0 && !creating ? (
+            <div className="px-3 py-2 text-[12px] italic text-[var(--vsc-fg-muted)]">
+              This directory is empty.
             </div>
-          ) : null
-        ) : sorted.length === 0 && !creating ? (
-          <div className="px-3 py-2 text-[12px] italic text-[var(--vsc-fg-muted)]">
-            This directory is empty.
-          </div>
-        ) : (
-          sorted.map((child) => {
-            const childPath = joinPath('/', child.name)
-            return child.isFile ? (
-              <FileNode key={child.key} file={child} path={childPath} depth={0} />
-            ) : (
-              <DirNode key={child.key} path={childPath} depth={0} />
-            )
-          })
-        )}
+          ) : (
+            sorted.map((child) => {
+              const childPath = joinPath('/', child.name)
+              return child.isFile ? (
+                <FileNode key={child.key} file={child} path={childPath} depth={0} />
+              ) : (
+                <DirNode key={child.key} path={childPath} depth={0} />
+              )
+            })
+          )}
+        </div>
+
+        {/* Empty area below the tree: targets the root directory. Clicking it
+            deselects everything; right-clicking offers New File / New Folder. */}
+        <ContextMenu>
+          <ContextMenuTrigger asChild>
+            <div
+              data-drop-dir="/"
+              className="min-h-[48px] flex-1"
+              onClick={selectRoot}
+            />
+          </ContextMenuTrigger>
+          <VscMenuContent className="w-52">
+            <VscMenuItem onClick={() => ctxValue.beginCreate('/', 'file')}>
+              New File
+            </VscMenuItem>
+            <VscMenuItem onClick={() => ctxValue.beginCreate('/', 'folder')}>
+              New Folder
+            </VscMenuItem>
+            <VscMenuSeparator />
+            <VscMenuItem onClick={() => refreshDir('/')}>Refresh</VscMenuItem>
+          </VscMenuContent>
+        </ContextMenu>
       </div>
 
       {/* Floating drag ghost */}
@@ -916,6 +1099,66 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
                 className="cursor-pointer rounded-[3px] bg-[var(--vsc-accent)] px-3 py-1 text-[13px] text-[var(--vsc-accent-fg)] hover:opacity-90"
               >
                 Upload Anyway
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Move confirmation (VSCode-themed) */}
+      {pendingMove && (
+        <div
+          className="fixed inset-0 z-[120] flex items-start justify-center bg-black/50 pt-[15vh]"
+          onClick={() => setPendingMove(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-[460px] max-w-[90vw] rounded-[6px] border border-[var(--vsc-border)] bg-[var(--vsc-sidebar)] text-[var(--vsc-fg)] shadow-[0_8px_30px_rgba(0,0,0,0.5)]"
+          >
+            <div className="px-4 py-3 text-[14px] font-semibold">Confirm Move</div>
+            <div className="px-4 pb-3 text-[13px] text-[var(--vsc-fg-muted)]">
+              Are you sure you want to move{' '}
+              <strong className="text-[var(--vsc-fg)]">
+                {pendingMove.sources.length === 1
+                  ? basenamePath(pendingMove.sources[0])
+                  : `${pendingMove.sources.length} items`}
+              </strong>{' '}
+              into{' '}
+              <strong className="text-[var(--vsc-fg)]">
+                {pendingMove.destDir === '/'
+                  ? 'the root directory'
+                  : basenamePath(pendingMove.destDir)}
+              </strong>
+              ?
+            </div>
+            <div className="px-4 pb-1">
+              <label className="flex w-fit cursor-pointer items-center gap-2 text-[12px] text-[var(--vsc-fg-muted)]">
+                <input
+                  type="checkbox"
+                  checked={moveDontAsk}
+                  onChange={(e) => setMoveDontAsk(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-[var(--vsc-accent)]"
+                />
+                Do not ask me again
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 px-4 py-3">
+              <button
+                onClick={() => setPendingMove(null)}
+                className="cursor-pointer rounded-[3px] border border-[var(--vsc-border)] px-3 py-1 text-[13px] text-[var(--vsc-fg)] hover:bg-[var(--vsc-hover)]"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  if (moveDontAsk)
+                    useVscodeSettings.getState().set('confirmMove', false)
+                  void executeMove(pendingMove.sources, pendingMove.destDir)
+                  setPendingMove(null)
+                }}
+                className="cursor-pointer rounded-[3px] bg-[var(--vsc-accent)] px-3 py-1 text-[13px] text-[var(--vsc-accent-fg)] hover:opacity-90"
+              >
+                Move
               </button>
             </div>
           </div>

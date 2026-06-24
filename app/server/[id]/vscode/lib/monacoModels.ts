@@ -7,12 +7,27 @@
  * listener, autosave timer, baseline-for-dirty tracking, disposal) must live
  * outside any single React component instance. This module owns all of that so
  * panes only ever attach/detach an editor to an already-managed model.
+ *
+ * It also keeps open files in sync with the server, which has final authority:
+ * if a file is gone the tab is closed (edits discarded), and if the server copy
+ * is newer than what we loaded, the editor is reset to it. This prevents stale
+ * autosaves from resurrecting deleted files or clobbering newer server content.
  */
 import type { Monaco } from '@monaco-editor/react'
 import type { editor as MonacoEditor } from 'monaco-editor'
-import { useVscodeStore } from '@/stores/vscodeStore'
+import {
+  useVscodeStore,
+  SETTINGS_PATH,
+  dirnamePath,
+  basenamePath,
+} from '@/stores/vscodeStore'
 import { useVscodeSettings } from '@/stores/vscodeSettingsStore'
-import { saveFileContents } from '@/api/server/files'
+import {
+  saveFileContents,
+  getFileContents,
+  loadDirectory,
+  FileObject,
+} from '@/api/server/files'
 import { httpErrorToHuman } from '@/api/http'
 import { monacoLanguageFor } from './language'
 import { vscError } from './toast'
@@ -21,6 +36,8 @@ interface ManagedModel {
   model: MonacoEditor.ITextModel
   /** Saved-to-disk contents; the tab is "dirty" while the model diverges. */
   baseline: string
+  /** Server modified time (epoch ms) of the version our baseline is based on. */
+  baselineMtime: number
   change: { dispose: () => void }
 }
 
@@ -41,20 +58,182 @@ const flashSaved = () => {
   }, SAVED_FLASH_MS)
 }
 
+const mtimeFromCache = (path: string): number => {
+  const fo = useVscodeStore
+    .getState()
+    .dirCache[dirnamePath(path)]?.find((f) => f.name === basenamePath(path))
+  return fo?.modifiedAt?.getTime?.() ?? 0
+}
+
+/**
+ * Reconcile one open file against a fresh directory listing of its parent:
+ *  - gone from the listing  → close the tab everywhere (discard edits)
+ *  - server copy is newer   → reset the editor to the server copy (discard edits)
+ * Returns what happened so the caller (e.g. save) can react.
+ */
+async function reconcileAgainstEntries(
+  path: string,
+  entries: FileObject[]
+): Promise<'ok' | 'closed' | 'reloaded'> {
+  const fo = entries.find((f) => f.name === basenamePath(path) && f.isFile)
+  if (!fo) {
+    // Deleted on the server — drop it from every group; the model is disposed
+    // by the editor area's disposeUnused effect once it's no longer open.
+    useVscodeStore.getState().removePathFromState(path)
+    return 'closed'
+  }
+  const entry = registry.get(path)
+  if (!entry) return 'ok'
+  const serverMtime = fo.modifiedAt?.getTime?.() ?? 0
+  if (serverMtime > entry.baselineMtime) {
+    const serverId = useVscodeStore.getState().serverId
+    if (!serverId) return 'ok'
+    let content: string
+    try {
+      content = await getFileContents(serverId, path, false)
+    } catch {
+      return 'ok'
+    }
+    // Set the baseline first so the model's change listener sees a clean state.
+    entry.baseline = content
+    entry.baselineMtime = serverMtime
+    entry.model.setValue(content)
+    useVscodeStore.getState().setCachedContent(path, content)
+    useVscodeStore.getState().setDirty(path, false)
+    return 'reloaded'
+  }
+  return 'ok'
+}
+
+/**
+ * Reconcile a single path. 'unknown' means we couldn't confirm the server state
+ * (e.g. a transient listing failure) — callers that mutate (save) must treat it
+ * as "do not write" so a blip never resurrects or clobbers a file.
+ */
+async function reconcileOpenFile(
+  path: string
+): Promise<'ok' | 'closed' | 'reloaded' | 'unknown'> {
+  const serverId = useVscodeStore.getState().serverId
+  if (!serverId) return 'unknown'
+  const parent = dirnamePath(path)
+  let entries: FileObject[] | null = null
+  try {
+    entries = await loadDirectory(serverId, parent)
+  } catch {
+    entries = null
+  }
+  if (entries) return reconcileAgainstEntries(path, entries)
+
+  // Parent listing failed: Pterodactyl errors on a missing/unreadable dir, so
+  // check the grandparent to tell "folder deleted" from a transient error.
+  if (parent === '/') return 'unknown'
+  let grand: FileObject[]
+  try {
+    grand = await loadDirectory(serverId, dirnamePath(parent))
+  } catch {
+    return 'unknown'
+  }
+  const parentGone = !grand.some(
+    (f) => f.name === basenamePath(parent) && !f.isFile
+  )
+  if (parentGone) {
+    useVscodeStore.getState().removePathFromState(path)
+    return 'closed'
+  }
+  return 'unknown'
+}
+
+let reconcileRunning = false
+/** Reconcile every open file with the server (one listing per parent dir). */
+export async function reconcileOpenFiles(): Promise<void> {
+  if (reconcileRunning) return
+  const store = useVscodeStore.getState()
+  if (!store.serverId) return
+  const serverId = store.serverId
+  reconcileRunning = true
+  try {
+    const paths = new Set<string>()
+    for (const g of store.groups)
+      for (const t of g.tabs) if (t.path !== SETTINGS_PATH) paths.add(t.path)
+
+    const byParent = new Map<string, string[]>()
+    for (const p of paths) {
+      const parent = dirnamePath(p)
+      const list = byParent.get(parent)
+      if (list) list.push(p)
+      else byParent.set(parent, [p])
+    }
+
+    for (const [parent, files] of byParent) {
+      let entries: FileObject[] | null = null
+      try {
+        entries = await loadDirectory(serverId, parent)
+      } catch {
+        entries = null
+      }
+      if (entries) {
+        for (const path of files) await reconcileAgainstEntries(path, entries)
+        continue
+      }
+      // Parent listing failed → if the folder itself is gone, close its files.
+      if (parent === '/') continue
+      let grand: FileObject[]
+      try {
+        grand = await loadDirectory(serverId, dirnamePath(parent))
+      } catch {
+        continue
+      }
+      const parentGone = !grand.some(
+        (f) => f.name === basenamePath(parent) && !f.isFile
+      )
+      if (parentGone)
+        for (const path of files)
+          useVscodeStore.getState().removePathFromState(path)
+    }
+  } finally {
+    reconcileRunning = false
+  }
+}
+
 export async function saveModel(path: string): Promise<void> {
   const entry = registry.get(path)
   const serverId = useVscodeStore.getState().serverId
   if (!entry || !serverId) return
-  const value = entry.model.getValue()
-  if (value === entry.baseline) return
+  if (entry.model.getValue() === entry.baseline) return
+
   if (savedFlashTimer) {
     clearTimeout(savedFlashTimer)
     savedFlashTimer = null
   }
   useVscodeStore.getState().setSaveState('saving')
+
+  // Server has final authority: if it's gone or newer, don't write over it.
+  const status = await reconcileOpenFile(path)
+  if (status !== 'ok') {
+    useVscodeStore.getState().setSaveState('idle')
+    return
+  }
+
+  const value = entry.model.getValue()
+  if (value === entry.baseline) {
+    useVscodeStore.getState().setSaveState('idle')
+    return
+  }
+
   try {
     await saveFileContents(serverId, path, value)
     entry.baseline = value
+    // Adopt the server's post-save modified time as our new baseline so the
+    // next sync doesn't mistake our own write for an external change.
+    try {
+      const entries = await loadDirectory(serverId, dirnamePath(path))
+      const fo = entries.find(
+        (f) => f.name === basenamePath(path) && f.isFile
+      )
+      if (fo) entry.baselineMtime = fo.modifiedAt?.getTime?.() ?? entry.baselineMtime
+    } catch {
+      // best effort
+    }
     useVscodeStore.getState().setCachedContent(path, value)
     useVscodeStore.getState().setDirty(path, false)
     flashSaved()
@@ -98,7 +277,12 @@ export function ensureModel(
     }
   })
 
-  registry.set(path, { model, baseline: content, change })
+  registry.set(path, {
+    model,
+    baseline: content,
+    baselineMtime: mtimeFromCache(path),
+    change,
+  })
   return model
 }
 
