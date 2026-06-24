@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState, useEffect, useMemo } from 'react'
 import { X, LogOut, User as UserIcon, Cog, ChevronsUpDown } from 'lucide-react'
+import type { IconType } from 'react-icons'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useTheme } from 'next-themes'
 import { useUserStore } from '@/stores/userStore'
@@ -30,7 +31,7 @@ export interface NavItem {
   exact?: boolean
   permission?: string | null
   openInNewTab?: boolean
-  icon?: string // Font Awesome icon class (e.g., "fa-solid fa-house")
+  icon?: string | IconType // Font Awesome class (e.g., "fa-solid fa-house") or a react-icons component
 }
 
 interface GlobalSidebarProps {
@@ -170,7 +171,12 @@ export default function GlobalSidebar({ navItems }: GlobalSidebarProps) {
               }`}
               onClick={handleSidebarItemClick}
             >
-              {item.icon && <i className={`${item.icon} w-4 text-center`} />}
+              {item.icon &&
+                (typeof item.icon === 'string' ? (
+                  <i className={`${item.icon} w-4 text-center`} />
+                ) : (
+                  <item.icon className="w-4 text-center text-[1.15em]" />
+                ))}
               {item.name}
             </Link>
           ))}

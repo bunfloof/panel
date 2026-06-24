@@ -1,5 +1,6 @@
 import { usePathname } from 'next/navigation'
 import { useMemo } from 'react'
+import { VscVscode } from 'react-icons/vsc'
 import { NavItem } from '@/app/components/GlobalSidebar'
 import { useServerStore } from '@/stores/serverStore'
 import { useUserStore } from '@/stores/userStore'
@@ -40,6 +41,12 @@ export function useCurrentNavItems(): NavItem[] {
           path: `/server/${serverId}/files`,
           permission: 'file.read',
           icon: 'fa-sharp fa-solid fa-folder-open',
+        },
+        {
+          name: 'VSCode',
+          path: `/server/${serverId}/vscode`,
+          permission: 'file.read',
+          icon: VscVscode,
         },
         {
           name: 'Mods',
