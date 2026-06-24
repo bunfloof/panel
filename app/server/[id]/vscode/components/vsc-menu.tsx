@@ -22,6 +22,9 @@ export function VscMenuContent({
           'z-50 min-w-[9rem] overflow-hidden rounded-[5px] border p-1 shadow-[0_2px_8px_rgba(0,0,0,0.36)]',
           className
         )}
+        // Don't yank focus back to the trigger row on close — a menu action may
+        // mount an inline rename/create input that needs to keep focus.
+        onCloseAutoFocus={(e) => e.preventDefault()}
         style={{
           ...uiCssVars(theme),
           background: 'var(--vsc-sidebar)',

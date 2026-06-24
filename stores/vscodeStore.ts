@@ -37,6 +37,13 @@ export interface OpenTab {
   dirty: boolean
 }
 
+/** An editor group is one column of the split editor: its own tab strip + active tab. */
+export interface EditorGroup {
+  id: string
+  tabs: OpenTab[]
+  activePath: string | null
+}
+
 interface VscodeState {
   serverId: string | null
 
@@ -46,9 +53,9 @@ interface VscodeState {
   loadingDirs: Record<string, boolean>
   contentCache: Record<string, string>
 
-  // Editor tabs
-  tabs: OpenTab[]
-  activePath: string | null
+  // Editor groups (split editors). There is always at least one group.
+  groups: EditorGroup[]
+  activeGroupId: string
 
   // Layout
   sidebarWidth: number
@@ -64,12 +71,32 @@ interface VscodeState {
   setExpanded: (path: string, value: boolean) => void
   invalidateDir: (path: string) => void
 
-  openTab: (tab: Omit<OpenTab, 'dirty'>) => void
-  openSettings: () => void
-  closeTab: (path: string) => void
-  closeOtherTabs: (path: string) => void
-  moveTab: (fromIndex: number, toIndex: number) => void
-  setActive: (path: string | null) => void
+  setActiveGroup: (groupId: string) => void
+  openTab: (tab: Omit<OpenTab, 'dirty'>, groupId?: string) => void
+  openTabInNewGroup: (
+    tab: Omit<OpenTab, 'dirty'>,
+    besideGroupId: string,
+    side: 'left' | 'right'
+  ) => void
+  openSettings: (groupId?: string) => void
+  closeTab: (groupId: string, path: string) => void
+  closeOtherTabs: (groupId: string, path: string) => void
+  closeGroup: (groupId: string) => void
+  moveTab: (groupId: string, fromIndex: number, toIndex: number) => void
+  moveTabToGroup: (
+    path: string,
+    fromGroupId: string,
+    toGroupId: string,
+    toIndex?: number
+  ) => void
+  splitTabToSide: (
+    path: string,
+    fromGroupId: string,
+    side: 'left' | 'right',
+    copy: boolean
+  ) => void
+  splitActiveEditor: () => void
+  setActive: (groupId: string, path: string | null) => void
   setDirty: (path: string, dirty: boolean) => void
   setCachedContent: (path: string, content: string) => void
   applyPathRename: (oldPath: string, newPath: string) => void
@@ -86,12 +113,63 @@ interface VscodeState {
 const inflightDirs = new Map<string, Promise<FileObject[]>>()
 const inflightContent = new Map<string, Promise<string | null>>()
 
+// Monotonic editor-group id generator. Seeded past any restored ids so a freshly
+// created group can never collide with one rehydrated from localStorage.
+let groupSeq = 1
+const nextGroupId = (): string => `g${++groupSeq}`
+const seedGroupSeq = (groups: EditorGroup[]) => {
+  for (const g of groups) {
+    const n = parseInt(g.id.replace(/^g/, ''), 10)
+    if (Number.isFinite(n) && n > groupSeq) groupSeq = n
+  }
+}
+
+const emptyGroups = (): EditorGroup[] => [{ id: 'g1', tabs: [], activePath: null }]
+
+const mapGroup = (
+  groups: EditorGroup[],
+  id: string,
+  fn: (g: EditorGroup) => EditorGroup
+): EditorGroup[] => groups.map((g) => (g.id === id ? fn(g) : g))
+
+/** Active tab fallback when a tab is removed at `removedIdx` from `tabs`. */
+const fallbackActive = (
+  tabs: OpenTab[],
+  removedIdx: number,
+  prevActive: string | null,
+  removedPath: string
+): string | null => {
+  if (prevActive !== removedPath) return prevActive
+  return tabs[removedIdx]?.path ?? tabs[removedIdx - 1]?.path ?? null
+}
+
+/** Drop any empty groups, but always keep at least one group alive. */
+const pruneEmptyGroups = (
+  groups: EditorGroup[],
+  activeGroupId: string
+): { groups: EditorGroup[]; activeGroupId: string } => {
+  const nonEmpty = groups.filter((g) => g.tabs.length > 0)
+  let next: EditorGroup[]
+  if (nonEmpty.length === 0) {
+    next = [{ ...groups[0], tabs: [], activePath: null }]
+  } else {
+    next = nonEmpty
+  }
+  const active = next.some((g) => g.id === activeGroupId)
+    ? activeGroupId
+    : next[0].id
+  return { groups: next, activeGroupId: active }
+}
+
 // Per-server session persistence (open tabs / active tab / expanded folders).
 const stateKey = (id: string) => `vscode:state:${id}`
 
 interface PersistedState {
-  tabs: OpenTab[]
-  activePath: string | null
+  groups?: EditorGroup[]
+  activeGroupId?: string
+  // Legacy single-group shape (migrated on load).
+  tabs?: OpenTab[]
+  activePath?: string | null
   expanded: Record<string, boolean>
 }
 
@@ -99,8 +177,11 @@ const persistState = (s: VscodeState) => {
   if (typeof window === 'undefined' || !s.serverId) return
   try {
     const data: PersistedState = {
-      tabs: s.tabs.map((t) => ({ ...t, dirty: false })),
-      activePath: s.activePath,
+      groups: s.groups.map((g) => ({
+        ...g,
+        tabs: g.tabs.map((t) => ({ ...t, dirty: false })),
+      })),
+      activeGroupId: s.activeGroupId,
       expanded: s.expanded,
     }
     window.localStorage.setItem(stateKey(s.serverId), JSON.stringify(data))
@@ -117,6 +198,41 @@ const loadPersisted = (id: string): PersistedState | null => {
   } catch {
     return null
   }
+}
+
+/** Build the initial group set for a server, migrating the legacy shape. */
+const restoreGroups = (
+  saved: PersistedState | null
+): { groups: EditorGroup[]; activeGroupId: string } => {
+  if (saved?.groups && saved.groups.length) {
+    const groups = saved.groups
+      .filter((g) => g && Array.isArray(g.tabs))
+      .map((g) => {
+        const tabs = g.tabs.map((t) => ({ ...t, dirty: false }))
+        const activePath =
+          g.activePath && tabs.some((t) => t.path === g.activePath)
+            ? g.activePath
+            : tabs[tabs.length - 1]?.path ?? null
+        return { id: g.id, tabs, activePath }
+      })
+    if (groups.length) {
+      const activeGroupId =
+        saved.activeGroupId && groups.some((g) => g.id === saved.activeGroupId)
+          ? saved.activeGroupId
+          : groups[0].id
+      return { groups, activeGroupId }
+    }
+  }
+  // Legacy single-group persisted state.
+  if (saved?.tabs && saved.tabs.length) {
+    const tabs = saved.tabs.map((t) => ({ ...t, dirty: false }))
+    const activePath =
+      saved.activePath && tabs.some((t) => t.path === saved.activePath)
+        ? saved.activePath
+        : tabs[tabs.length - 1]?.path ?? null
+    return { groups: [{ id: 'g1', tabs, activePath }], activeGroupId: 'g1' }
+  }
+  return { groups: emptyGroups(), activeGroupId: 'g1' }
 }
 
 const LS_SIDEBAR = 'vscode:sidebarWidth'
@@ -144,8 +260,8 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
   loadingDirs: {},
   contentCache: {},
 
-  tabs: [],
-  activePath: null,
+  groups: emptyGroups(),
+  activeGroupId: 'g1',
 
   sidebarWidth: readNumber(LS_SIDEBAR, 260),
   terminalHeight: readNumber(LS_TERMINAL_H, 240),
@@ -158,14 +274,16 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
     inflightDirs.clear()
     inflightContent.clear()
     const saved = loadPersisted(id)
+    const { groups, activeGroupId } = restoreGroups(saved)
+    seedGroupSeq(groups)
     set({
       serverId: id,
       expanded: saved?.expanded ?? { '/': true },
       dirCache: {},
       loadingDirs: {},
       contentCache: {},
-      tabs: saved?.tabs ?? [],
-      activePath: saved?.activePath ?? null,
+      groups,
+      activeGroupId,
     })
   },
 
@@ -250,95 +368,247 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
     })
   },
 
-  openTab: (tab) => {
+  setActiveGroup: (groupId) => {
+    set((s) =>
+      s.groups.some((g) => g.id === groupId) ? { activeGroupId: groupId } : s
+    )
+    persistState(get())
+  },
+
+  openTab: (tab, groupId) => {
     set((s) => {
-      if (s.tabs.some((t) => t.path === tab.path)) {
-        return { activePath: tab.path }
-      }
-      return {
-        tabs: [...s.tabs, { ...tab, dirty: false }],
+      const gid = groupId && s.groups.some((g) => g.id === groupId)
+        ? groupId
+        : s.activeGroupId
+      const groups = mapGroup(s.groups, gid, (g) => {
+        if (g.tabs.some((t) => t.path === tab.path))
+          return { ...g, activePath: tab.path }
+        return {
+          ...g,
+          tabs: [...g.tabs, { ...tab, dirty: false }],
+          activePath: tab.path,
+        }
+      })
+      return { groups, activeGroupId: gid }
+    })
+    persistState(get())
+  },
+
+  openTabInNewGroup: (tab, besideGroupId, side) => {
+    set((s) => {
+      const idx = s.groups.findIndex((g) => g.id === besideGroupId)
+      const at = idx === -1 ? s.groups.length : side === 'left' ? idx : idx + 1
+      const id = nextGroupId()
+      const groups = [...s.groups]
+      groups.splice(at, 0, {
+        id,
+        tabs: [{ ...tab, dirty: false }],
         activePath: tab.path,
-      }
+      })
+      return { groups, activeGroupId: id }
     })
     persistState(get())
   },
 
-  closeTab: (path) => {
+  openSettings: (groupId) => {
+    const settingsTab: OpenTab = {
+      path: SETTINGS_PATH,
+      name: 'Settings',
+      mimetype: '',
+      editable: false,
+      isImage: false,
+      dirty: false,
+    }
     set((s) => {
-      const idx = s.tabs.findIndex((t) => t.path === path)
+      const gid = groupId && s.groups.some((g) => g.id === groupId)
+        ? groupId
+        : s.activeGroupId
+      const groups = mapGroup(s.groups, gid, (g) => {
+        if (g.tabs.some((t) => t.path === SETTINGS_PATH))
+          return { ...g, activePath: SETTINGS_PATH }
+        return {
+          ...g,
+          tabs: [...g.tabs, settingsTab],
+          activePath: SETTINGS_PATH,
+        }
+      })
+      return { groups, activeGroupId: gid }
+    })
+    persistState(get())
+  },
+
+  closeTab: (groupId, path) => {
+    set((s) => {
+      const group = s.groups.find((g) => g.id === groupId)
+      if (!group) return s
+      const idx = group.tabs.findIndex((t) => t.path === path)
       if (idx === -1) return s
-      const tabs = s.tabs.filter((t) => t.path !== path)
-      let activePath = s.activePath
-      if (s.activePath === path) {
-        const fallback = tabs[idx] || tabs[idx - 1] || null
-        activePath = fallback ? fallback.path : null
+      const tabs = group.tabs.filter((t) => t.path !== path)
+      // Closing the last tab of a non-final group removes the group entirely.
+      if (tabs.length === 0 && s.groups.length > 1) {
+        const gIdx = s.groups.findIndex((g) => g.id === groupId)
+        const groups = s.groups.filter((g) => g.id !== groupId)
+        let activeGroupId = s.activeGroupId
+        if (activeGroupId === groupId)
+          activeGroupId = groups[Math.max(0, gIdx - 1)]?.id ?? groups[0].id
+        return { groups, activeGroupId }
       }
-      return { tabs, activePath }
-    })
-    persistState(get())
-  },
-
-  openSettings: () => {
-    set((s) => {
-      if (s.tabs.some((t) => t.path === SETTINGS_PATH)) {
-        return { activePath: SETTINGS_PATH }
-      }
+      const activePath = fallbackActive(tabs, idx, group.activePath, path)
       return {
-        tabs: [
-          ...s.tabs,
-          {
-            path: SETTINGS_PATH,
-            name: 'Settings',
-            mimetype: '',
-            editable: false,
-            isImage: false,
-            dirty: false,
-          },
-        ],
-        activePath: SETTINGS_PATH,
+        groups: mapGroup(s.groups, groupId, (g) => ({ ...g, tabs, activePath })),
       }
     })
     persistState(get())
   },
 
-  closeOtherTabs: (path) => {
+  closeOtherTabs: (groupId, path) => {
     set((s) => ({
-      tabs: s.tabs.filter((t) => t.path === path),
-      activePath: path,
+      groups: mapGroup(s.groups, groupId, (g) => ({
+        ...g,
+        tabs: g.tabs.filter((t) => t.path === path),
+        activePath: path,
+      })),
     }))
     persistState(get())
   },
 
-  moveTab: (fromIndex, toIndex) => {
+  closeGroup: (groupId) => {
     set((s) => {
-      if (
-        fromIndex === toIndex ||
-        fromIndex < 0 ||
-        toIndex < 0 ||
-        fromIndex >= s.tabs.length ||
-        toIndex >= s.tabs.length
-      )
-        return s
-      const tabs = [...s.tabs]
-      const [moved] = tabs.splice(fromIndex, 1)
-      tabs.splice(toIndex, 0, moved)
-      return { tabs }
+      if (s.groups.length <= 1) return s
+      const idx = s.groups.findIndex((g) => g.id === groupId)
+      if (idx === -1) return s
+      const groups = s.groups.filter((g) => g.id !== groupId)
+      let activeGroupId = s.activeGroupId
+      if (activeGroupId === groupId)
+        activeGroupId = groups[Math.max(0, idx - 1)]?.id ?? groups[0].id
+      return { groups, activeGroupId }
     })
     persistState(get())
   },
 
-  setActive: (path) => {
-    set({ activePath: path })
+  moveTab: (groupId, fromIndex, toIndex) => {
+    set((s) => {
+      const group = s.groups.find((g) => g.id === groupId)
+      if (!group) return s
+      const len = group.tabs.length
+      if (
+        fromIndex === toIndex ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= len ||
+        toIndex >= len
+      )
+        return s
+      const tabs = [...group.tabs]
+      const [moved] = tabs.splice(fromIndex, 1)
+      tabs.splice(toIndex, 0, moved)
+      return { groups: mapGroup(s.groups, groupId, (g) => ({ ...g, tabs })) }
+    })
+    persistState(get())
+  },
+
+  moveTabToGroup: (path, fromGroupId, toGroupId, toIndex) => {
+    if (fromGroupId === toGroupId) return
+    set((s) => {
+      const from = s.groups.find((g) => g.id === fromGroupId)
+      const to = s.groups.find((g) => g.id === toGroupId)
+      if (!from || !to) return s
+      const srcIdx = from.tabs.findIndex((t) => t.path === path)
+      if (srcIdx === -1) return s
+      const tab = from.tabs[srcIdx]
+      const srcTabs = from.tabs.filter((_, i) => i !== srcIdx)
+      const srcActive = fallbackActive(srcTabs, srcIdx, from.activePath, path)
+
+      let toTabs = to.tabs
+      if (!to.tabs.some((t) => t.path === path)) {
+        toTabs = [...to.tabs]
+        const at =
+          toIndex == null ? toTabs.length : Math.max(0, Math.min(toIndex, toTabs.length))
+        toTabs.splice(at, 0, { ...tab })
+      }
+
+      let groups = s.groups.map((g) => {
+        if (g.id === fromGroupId) return { ...g, tabs: srcTabs, activePath: srcActive }
+        if (g.id === toGroupId) return { ...g, tabs: toTabs, activePath: path }
+        return g
+      })
+      let activeGroupId = toGroupId
+      if (srcTabs.length === 0 && groups.length > 1) {
+        const gIdx = groups.findIndex((g) => g.id === fromGroupId)
+        groups = groups.filter((g) => g.id !== fromGroupId)
+        if (activeGroupId === fromGroupId)
+          activeGroupId = groups[Math.max(0, gIdx - 1)]?.id ?? groups[0].id
+      }
+      return { groups, activeGroupId }
+    })
+    persistState(get())
+  },
+
+  splitTabToSide: (path, fromGroupId, side, copy) => {
+    set((s) => {
+      const fromIdx = s.groups.findIndex((g) => g.id === fromGroupId)
+      if (fromIdx === -1) return s
+      const from = s.groups[fromIdx]
+      const srcIdx = from.tabs.findIndex((t) => t.path === path)
+      if (srcIdx === -1) return s
+      const tab = from.tabs[srcIdx]
+
+      const id = nextGroupId()
+      const newGroup: EditorGroup = {
+        id,
+        tabs: [{ ...tab }],
+        activePath: path,
+      }
+
+      let groups = [...s.groups]
+      if (!copy) {
+        const srcTabs = from.tabs.filter((_, i) => i !== srcIdx)
+        const srcActive = fallbackActive(srcTabs, srcIdx, from.activePath, path)
+        groups[fromIdx] = { ...from, tabs: srcTabs, activePath: srcActive }
+      }
+      const at = side === 'left' ? fromIdx : fromIdx + 1
+      groups.splice(at, 0, newGroup)
+
+      // A move that empties the source group collapses it back out.
+      if (!copy) {
+        const src = groups.find((g) => g.id === fromGroupId)
+        if (src && src.tabs.length === 0 && groups.length > 1)
+          groups = groups.filter((g) => g.id !== fromGroupId)
+      }
+      return { groups, activeGroupId: id }
+    })
+    persistState(get())
+  },
+
+  splitActiveEditor: () => {
+    const s = get()
+    const g = s.groups.find((x) => x.id === s.activeGroupId)
+    if (!g || !g.activePath) return
+    get().splitTabToSide(g.activePath, g.id, 'right', true)
+  },
+
+  setActive: (groupId, path) => {
+    set((s) => ({
+      groups: mapGroup(s.groups, groupId, (g) => ({ ...g, activePath: path })),
+      activeGroupId: s.groups.some((g) => g.id === groupId)
+        ? groupId
+        : s.activeGroupId,
+    }))
     persistState(get())
   },
 
   setDirty: (path, dirty) =>
     set((s) => {
-      const tab = s.tabs.find((t) => t.path === path)
-      if (!tab || tab.dirty === dirty) return s
-      return {
-        tabs: s.tabs.map((t) => (t.path === path ? { ...t, dirty } : t)),
-      }
+      let changed = false
+      const groups = s.groups.map((g) => {
+        if (!g.tabs.some((t) => t.path === path && t.dirty !== dirty)) return g
+        changed = true
+        return {
+          ...g,
+          tabs: g.tabs.map((t) => (t.path === path ? { ...t, dirty } : t)),
+        }
+      })
+      return changed ? { groups } : s
     }),
 
   setCachedContent: (path, content) =>
@@ -352,10 +622,14 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
         return p
       }
 
-      const tabs = s.tabs.map((t) => {
-        const np = remap(t.path)
-        return np === t.path ? t : { ...t, path: np, name: basenamePath(np) }
-      })
+      const groups = s.groups.map((g) => ({
+        ...g,
+        tabs: g.tabs.map((t) => {
+          const np = remap(t.path)
+          return np === t.path ? t : { ...t, path: np, name: basenamePath(np) }
+        }),
+        activePath: g.activePath ? remap(g.activePath) : null,
+      }))
 
       const contentCache: Record<string, string> = {}
       for (const [p, c] of Object.entries(s.contentCache)) {
@@ -367,12 +641,7 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
         expanded[remap(p)] = v
       }
 
-      return {
-        tabs,
-        activePath: s.activePath ? remap(s.activePath) : null,
-        contentCache,
-        expanded,
-      }
+      return { groups, contentCache, expanded }
     })
     persistState(get())
   },
@@ -380,16 +649,20 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
   removePathFromState: (path) => {
     set((s) => {
       const affected = (p: string) => p === path || p.startsWith(path + '/')
-      const tabs = s.tabs.filter((t) => !affected(t.path))
-      let activePath = s.activePath
-      if (activePath && affected(activePath)) {
-        activePath = tabs.length ? tabs[tabs.length - 1].path : null
-      }
+      const mapped = s.groups.map((g) => {
+        const tabs = g.tabs.filter((t) => !affected(t.path))
+        let activePath = g.activePath
+        if (activePath && affected(activePath))
+          activePath = tabs.length ? tabs[tabs.length - 1].path : null
+        return { ...g, tabs, activePath }
+      })
+      const { groups, activeGroupId } = pruneEmptyGroups(mapped, s.activeGroupId)
+
       const contentCache = { ...s.contentCache }
       for (const p of Object.keys(contentCache)) {
         if (affected(p)) delete contentCache[p]
       }
-      return { tabs, activePath, contentCache }
+      return { groups, activeGroupId, contentCache }
     })
     persistState(get())
   },
@@ -422,8 +695,8 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
       dirCache: {},
       loadingDirs: {},
       contentCache: {},
-      tabs: [],
-      activePath: null,
+      groups: emptyGroups(),
+      activeGroupId: 'g1',
     })
   },
 }))

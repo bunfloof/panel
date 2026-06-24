@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import Editor, {
   type OnMount,
   type BeforeMount,
@@ -11,26 +11,30 @@ import { Download, FileQuestion } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useVscodeStore, SETTINGS_PATH } from '@/stores/vscodeStore'
 import { useVscodeSettings } from '@/stores/vscodeSettingsStore'
-import { getFileContents, saveFileContents, getFileDownload } from '@/api/server/files'
+import { getFileContents, getFileDownload } from '@/api/server/files'
 import { httpErrorToHuman } from '@/api/http'
-import { monacoLanguageFor } from '../lib/language'
 import { registerThemes, VSCODE_EDITOR_FONT } from '../lib/themes'
 import { vscError } from '../lib/toast'
+import { ensureModel, saveModel, updateAllTabSizes } from '../lib/monacoModels'
 import { Spinner } from '@/components/ui/spinner'
 import SettingsView from './SettingsView'
 
 interface Props {
   serverId: string
+  groupId: string
 }
 
-export default function MonacoEditorPane({ serverId }: Props) {
-  const { tabs, activePath, setDirty, setCachedContent } = useVscodeStore(
-    useShallow((s) => ({
-      tabs: s.tabs,
-      activePath: s.activePath,
-      setDirty: s.setDirty,
-      setCachedContent: s.setCachedContent,
-    }))
+export default function MonacoEditorPane({ serverId, groupId }: Props) {
+  const { tabs, activePath, isActiveGroup, setCachedContent } = useVscodeStore(
+    useShallow((s) => {
+      const group = s.groups.find((g) => g.id === groupId)
+      return {
+        tabs: group?.tabs ?? [],
+        activePath: group?.activePath ?? null,
+        isActiveGroup: s.activeGroupId === groupId,
+        setCachedContent: s.setCachedContent,
+      }
+    })
   )
 
   const { theme, wordWrap, fontSize, minimap, tabSize, renderWhitespace } =
@@ -47,48 +51,23 @@ export default function MonacoEditorPane({ serverId }: Props) {
 
   const editorRef = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null)
   const monacoRef = useRef<Monaco | null>(null)
-  const modelsRef = useRef<Map<string, MonacoEditor.ITextModel>>(new Map())
-  const baselineRef = useRef<Map<string, string>>(new Map())
   const viewStateRef = useRef<Map<string, MonacoEditor.ICodeEditorViewState | null>>(
     new Map()
   )
-  const disposablesRef = useRef<Map<string, { dispose: () => void }>>(new Map())
-  const autosaveTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(
-    new Map()
-  )
   const currentPathRef = useRef<string | null>(null)
+  const isActiveGroupRef = useRef(isActiveGroup)
+  isActiveGroupRef.current = isActiveGroup
   const [ready, setReady] = useState(false)
 
   const activeTab = tabs.find((t) => t.path === activePath) || null
   const isSettings = activeTab?.path === SETTINGS_PATH
   const showEditor = !!activeTab && activeTab.editable && !activeTab.isImage
 
-  // Reactive: re-render (and re-run model effect) when the active file's
+  // Reactive: re-render (and re-run the model effect) when the active file's
   // content arrives in the cache. This is what fixes the stuck spinner.
   const activeContent = useVscodeStore((s) =>
     activeTab && showEditor ? s.contentCache[activeTab.path] : undefined
   )
-
-  const saveModel = useCallback(
-    async (path: string) => {
-      const model = modelsRef.current.get(path)
-      if (!model) return
-      const value = model.getValue()
-      if (value === baselineRef.current.get(path)) return
-      try {
-        await saveFileContents(serverId, path, value)
-        baselineRef.current.set(path, value)
-        setCachedContent(path, value)
-        setDirty(path, false)
-      } catch (e) {
-        vscError(httpErrorToHuman(e))
-      }
-    },
-    [serverId, setCachedContent, setDirty]
-  )
-
-  const saveRef = useRef(saveModel)
-  saveRef.current = saveModel
 
   const beforeMount: BeforeMount = (monaco) => {
     registerThemes(monaco)
@@ -97,26 +76,31 @@ export default function MonacoEditorPane({ serverId }: Props) {
   const onMount: OnMount = (editor, monaco) => {
     editorRef.current = editor
     monacoRef.current = monaco
+    // Clicking into this editor makes its group the active one.
+    editor.onDidFocusEditorText(() => {
+      useVscodeStore.getState().setActiveGroup(groupId)
+    })
     editor.addAction({
       id: 'ptero-save',
       label: 'Save File',
       keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
       run: () => {
-        if (currentPathRef.current) void saveRef.current(currentPathRef.current)
+        if (currentPathRef.current) void saveModel(currentPathRef.current)
       },
     })
     setReady(true)
   }
 
-  // Apply the selected theme.
+  // Apply the selected theme (Monaco themes are global, but harmless per-pane).
   useEffect(() => {
     if (monacoRef.current && ready) monacoRef.current.editor.setTheme(theme)
   }, [theme, ready])
 
-  // Toolbar "Save" button.
+  // Toolbar "Save" button — only the active group reacts.
   useEffect(() => {
     const handler = () => {
-      if (currentPathRef.current) void saveRef.current(currentPathRef.current)
+      if (isActiveGroupRef.current && currentPathRef.current)
+        void saveModel(currentPathRef.current)
     }
     document.addEventListener('vscode:save', handler)
     return () => document.removeEventListener('vscode:save', handler)
@@ -124,7 +108,7 @@ export default function MonacoEditorPane({ serverId }: Props) {
 
   // Keep tab size in sync across all open models.
   useEffect(() => {
-    modelsRef.current.forEach((m) => m.updateOptions({ tabSize }))
+    updateAllTabSizes(tabSize)
   }, [tabSize])
 
   // Ensure a model exists for the active editable tab and switch to it.
@@ -147,40 +131,7 @@ export default function MonacoEditorPane({ serverId }: Props) {
       return
     }
 
-    let model = modelsRef.current.get(path)
-    if (!model) {
-      const uri = monaco.Uri.parse('inmemory://server' + path)
-      model =
-        monaco.editor.getModel(uri) ||
-        monaco.editor.createModel(
-          activeContent,
-          monacoLanguageFor(activeTab.name),
-          uri
-        )
-      model.updateOptions({ tabSize: useVscodeSettings.getState().tabSize })
-      modelsRef.current.set(path, model)
-      baselineRef.current.set(path, activeContent)
-      const d = model.onDidChangeContent(() => {
-        const m = modelsRef.current.get(path)
-        if (!m) return
-        const dirty = m.getValue() !== baselineRef.current.get(path)
-        useVscodeStore.getState().setDirty(path, dirty)
-        // Debounced auto-save.
-        if (useVscodeSettings.getState().autoSave && dirty) {
-          const timers = autosaveTimers.current
-          const existing = timers.get(path)
-          if (existing) clearTimeout(existing)
-          timers.set(
-            path,
-            setTimeout(() => {
-              timers.delete(path)
-              void saveRef.current(path)
-            }, 700)
-          )
-        }
-      })
-      disposablesRef.current.set(path, d)
-    }
+    const model = ensureModel(monaco, path, activeTab.name, activeContent)
 
     if (editor.getModel() !== model) {
       if (currentPathRef.current && currentPathRef.current !== path) {
@@ -191,43 +142,16 @@ export default function MonacoEditorPane({ serverId }: Props) {
       if (vs) editor.restoreViewState(vs)
     }
     currentPathRef.current = path
-    editor.focus()
-  }, [activeTab, showEditor, ready, serverId, setCachedContent, activeContent])
-
-  // Dispose models for tabs that were closed.
-  useEffect(() => {
-    const openPaths = new Set(tabs.map((t) => t.path))
-    for (const path of Array.from(modelsRef.current.keys())) {
-      if (!openPaths.has(path)) {
-        const timer = autosaveTimers.current.get(path)
-        if (timer) {
-          clearTimeout(timer)
-          autosaveTimers.current.delete(path)
-        }
-        disposablesRef.current.get(path)?.dispose()
-        disposablesRef.current.delete(path)
-        modelsRef.current.get(path)?.dispose()
-        modelsRef.current.delete(path)
-        baselineRef.current.delete(path)
-        viewStateRef.current.delete(path)
-        if (currentPathRef.current === path) currentPathRef.current = null
-      }
-    }
-  }, [tabs])
-
-  useEffect(() => {
-    const timers = autosaveTimers.current
-    const disposables = disposablesRef.current
-    const models = modelsRef.current
-    return () => {
-      timers.forEach((t) => clearTimeout(t))
-      disposables.forEach((d) => d.dispose())
-      models.forEach((m) => m.dispose())
-      timers.clear()
-      disposables.clear()
-      models.clear()
-    }
-  }, [])
+    if (isActiveGroup) editor.focus()
+  }, [
+    activeTab,
+    showEditor,
+    ready,
+    serverId,
+    setCachedContent,
+    activeContent,
+    isActiveGroup,
+  ])
 
   const loadingContent = showEditor && activeTab && activeContent === undefined
 
@@ -243,6 +167,9 @@ export default function MonacoEditorPane({ serverId }: Props) {
           beforeMount={beforeMount}
           onMount={onMount}
           theme={theme}
+          // Models are shared across split panes and owned by the registry, so
+          // never let an unmounting pane dispose the model another pane uses.
+          keepCurrentModel
           options={{
             fontSize,
             fontFamily: VSCODE_EDITOR_FONT,

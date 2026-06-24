@@ -1,42 +1,87 @@
 'use client'
 
-import React, { useCallback, useRef, useState } from 'react'
-import { X, Settings as SettingsIcon } from 'lucide-react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { X, Settings as SettingsIcon, SplitSquareHorizontal } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useVscodeStore, SETTINGS_PATH } from '@/stores/vscodeStore'
 import { fileIconFor } from '../lib/language'
+import {
+  detectEditorDropTarget,
+  EditorDropOverlay,
+  type EditorDropTarget,
+} from '../lib/editorDnd'
 import {
   ContextMenu,
   ContextMenuTrigger,
   VscMenuContent,
   VscMenuItem,
+  VscMenuSeparator,
 } from './vsc-menu'
 
 const TOUCH_HOLD_MS = 220
 const DRAG_THRESHOLD = 5
 
-export default function EditorTabs() {
-  const { tabs, activePath, setActive, closeTab, closeOtherTabs, moveTab } =
-    useVscodeStore(
-      useShallow((s) => ({
-        tabs: s.tabs,
-        activePath: s.activePath,
+export default function EditorTabs({ groupId }: { groupId: string }) {
+  const {
+    tabs,
+    activePath,
+    groupCount,
+    setActive,
+    closeTab,
+    closeOtherTabs,
+    moveTab,
+    moveTabToGroup,
+    splitTabToSide,
+    closeGroup,
+    setActiveGroup,
+  } = useVscodeStore(
+    useShallow((s) => {
+      const g = s.groups.find((x) => x.id === groupId)
+      return {
+        tabs: g?.tabs ?? [],
+        activePath: g?.activePath ?? null,
+        groupCount: s.groups.length,
         setActive: s.setActive,
         closeTab: s.closeTab,
         closeOtherTabs: s.closeOtherTabs,
         moveTab: s.moveTab,
-      }))
-    )
+        moveTabToGroup: s.moveTabToGroup,
+        splitTabToSide: s.splitTabToSide,
+        closeGroup: s.closeGroup,
+        setActiveGroup: s.setActiveGroup,
+      }
+    })
+  )
 
   const [insertIndex, setInsertIndex] = useState<number | null>(null)
+  const [dropTarget, setDropTarget] = useState<EditorDropTarget | null>(null)
   const dragIdx = useRef<number | null>(null)
+  const dragPath = useRef<string | null>(null)
   const started = useRef(false)
   const justDragged = useRef(false)
   const startX = useRef(0)
   const insertRef = useRef<number | null>(null)
+  const targetRef = useRef<EditorDropTarget | null>(null)
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const moveHandler = useRef<((e: PointerEvent) => void) | null>(null)
   const upHandler = useRef<((e: PointerEvent) => void) | null>(null)
+
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const activeTabRef = useRef<HTMLDivElement>(null)
+
+  // Task 1: keep the active tab in view — opening a file scrolls the strip to it.
+  useEffect(() => {
+    const el = activeTabRef.current
+    const container = scrollRef.current
+    if (!el || !container) return
+    const er = el.getBoundingClientRect()
+    const cr = container.getBoundingClientRect()
+    if (er.left < cr.left) {
+      container.scrollBy({ left: er.left - cr.left - 8, behavior: 'smooth' })
+    } else if (er.right > cr.right) {
+      container.scrollBy({ left: er.right - cr.right + 8, behavior: 'smooth' })
+    }
+  }, [activePath, tabs.length])
 
   const cleanup = useCallback(() => {
     if (holdTimer.current) {
@@ -54,22 +99,33 @@ export default function EditorTabs() {
     document.body.style.userSelect = ''
   }, [])
 
-  const computeInsert = (x: number, y: number) => {
-    const tabEl = (
-      document.elementFromPoint(x, y) as HTMLElement | null
-    )?.closest('[data-tab-index]') as HTMLElement | null
-    if (!tabEl) return
-    const i = Number(tabEl.getAttribute('data-tab-index'))
-    const rect = tabEl.getBoundingClientRect()
-    const before = x < rect.left + rect.width / 2
-    const idx = before ? i : i + 1
-    insertRef.current = idx
-    setInsertIndex(idx)
+  const computeTarget = (x: number, y: number) => {
+    const t = detectEditorDropTarget(x, y)
+    if (t && t.kind === 'group' && t.groupId === groupId) {
+      // Reorder within this group (only the strip yields an insert index).
+      const idx = t.insertIndex ?? tabs.length
+      insertRef.current = idx
+      setInsertIndex(idx)
+      targetRef.current = null
+      setDropTarget(null)
+    } else if (t) {
+      targetRef.current = t
+      setDropTarget(t)
+      insertRef.current = null
+      setInsertIndex(null)
+    } else {
+      insertRef.current = null
+      targetRef.current = null
+      setInsertIndex(null)
+      setDropTarget(null)
+    }
   }
 
   const onPointerDown = (e: React.PointerEvent, index: number) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return
+    setActiveGroup(groupId)
     dragIdx.current = index
+    dragPath.current = tabs[index]?.path ?? null
     started.current = false
     startX.current = e.clientX
 
@@ -82,7 +138,6 @@ export default function EditorTabs() {
       if (dragIdx.current == null) return
       if (!started.current) {
         if (ev.pointerType === 'touch') {
-          // Horizontal scroll of the tab strip — abort the pending hold-drag.
           if (Math.abs(ev.clientX - startX.current) > 8) {
             dragIdx.current = null
             cleanup()
@@ -92,23 +147,36 @@ export default function EditorTabs() {
         if (Math.abs(ev.clientX - startX.current) > DRAG_THRESHOLD) begin()
         else return
       }
-      computeInsert(ev.clientX, ev.clientY)
+      computeTarget(ev.clientX, ev.clientY)
     }
 
     const onUp = () => {
       const from = dragIdx.current
-      const to = insertRef.current
-      if (started.current && from != null && to != null) {
+      const path = dragPath.current
+      const ins = insertRef.current
+      const target = targetRef.current
+      if (started.current && from != null) {
         justDragged.current = true
         setTimeout(() => (justDragged.current = false), 300)
-        let target = to
-        if (target > from) target -= 1
-        if (target !== from) moveTab(from, target)
+        if (ins != null) {
+          let to = ins
+          if (to > from) to -= 1
+          if (to !== from) moveTab(groupId, from, to)
+        } else if (target && path) {
+          if (target.kind === 'split' && target.side) {
+            splitTabToSide(path, groupId, target.side, false)
+          } else if (target.kind === 'group' && target.groupId !== groupId) {
+            moveTabToGroup(path, groupId, target.groupId, target.insertIndex)
+          }
+        }
       }
       dragIdx.current = null
+      dragPath.current = null
       started.current = false
       insertRef.current = null
+      targetRef.current = null
       setInsertIndex(null)
+      setDropTarget(null)
       cleanup()
     }
 
@@ -123,82 +191,125 @@ export default function EditorTabs() {
     }
   }
 
-  if (tabs.length === 0)
-    return <div className="h-[35px] shrink-0 bg-[var(--vsc-tabbar)]" />
-
   return (
-    <div className="vsc-scroll-x flex h-[35px] shrink-0 items-stretch overflow-x-auto bg-[var(--vsc-tabbar)]">
-      {tabs.map((tab, index) => {
-        const active = tab.path === activePath
-        const isSettings = tab.path === SETTINGS_PATH
-        const { Icon, className } = fileIconFor(tab.name)
-        return (
-          <React.Fragment key={tab.path}>
-            {insertIndex === index && <InsertBar />}
-            <ContextMenu>
-              <ContextMenuTrigger asChild>
-                <div
-                  data-tab-index={index}
-                  onPointerDown={(e) => onPointerDown(e, index)}
-                  onClick={() => {
-                    if (justDragged.current) {
-                      justDragged.current = false
-                      return
-                    }
-                    setActive(tab.path)
-                  }}
-                  onMouseDown={(e) => {
-                    if (e.button === 1) {
-                      e.preventDefault()
-                      closeTab(tab.path)
-                    }
-                  }}
-                  title={isSettings ? 'Settings' : tab.path}
-                  className={`group relative flex max-w-[200px] shrink-0 cursor-pointer items-center gap-1.5 border-r border-[var(--vsc-border)] px-2.5 text-[13px] select-none ${
-                    active
-                      ? 'bg-[var(--vsc-tab-active)] text-[var(--vsc-fg)]'
-                      : 'bg-[var(--vsc-tab-inactive)] text-[var(--vsc-fg-muted)] hover:text-[var(--vsc-fg)]'
-                  }`}
-                >
-                  {active && (
-                    <span className="absolute inset-x-0 top-0 h-[1px] bg-[var(--vsc-accent)]" />
-                  )}
-                  {isSettings ? (
-                    <SettingsIcon className="h-4 w-4 shrink-0 text-[var(--vsc-fg-muted)]" />
-                  ) : (
-                    <Icon className={`h-4 w-4 shrink-0 ${className}`} />
-                  )}
-                  <span className="truncate">{tab.name}</span>
-                  <button
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      closeTab(tab.path)
+    <div
+      className="flex h-[35px] shrink-0 items-stretch bg-[var(--vsc-tabbar)]"
+      onPointerDown={() => setActiveGroup(groupId)}
+    >
+      <div
+        ref={scrollRef}
+        data-tab-strip={groupId}
+        className="vsc-scroll-x flex min-w-0 flex-1 items-stretch overflow-x-auto"
+      >
+        {tabs.map((tab, index) => {
+          const active = tab.path === activePath
+          const isSettings = tab.path === SETTINGS_PATH
+          const { Icon, className } = fileIconFor(tab.name)
+          return (
+            <React.Fragment key={tab.path}>
+              {insertIndex === index && <InsertBar />}
+              <ContextMenu>
+                <ContextMenuTrigger asChild>
+                  <div
+                    ref={active ? activeTabRef : undefined}
+                    data-tab-index={index}
+                    onPointerDown={(e) => onPointerDown(e, index)}
+                    onClick={() => {
+                      if (justDragged.current) {
+                        justDragged.current = false
+                        return
+                      }
+                      setActive(groupId, tab.path)
                     }}
-                    className="ml-1 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-white/15"
+                    onMouseDown={(e) => {
+                      if (e.button === 1) {
+                        e.preventDefault()
+                        closeTab(groupId, tab.path)
+                      }
+                    }}
+                    title={isSettings ? 'Settings' : tab.path}
+                    className={`group relative flex max-w-[200px] shrink-0 cursor-pointer items-center gap-1.5 border-r border-[var(--vsc-border)] px-2.5 text-[13px] select-none ${
+                      active
+                        ? 'bg-[var(--vsc-tab-active)] text-[var(--vsc-fg)]'
+                        : 'bg-[var(--vsc-tab-inactive)] text-[var(--vsc-fg-muted)] hover:text-[var(--vsc-fg)]'
+                    }`}
                   >
-                    {tab.dirty ? (
-                      <span className="h-2 w-2 rounded-full bg-current group-hover:hidden" />
-                    ) : null}
-                    <X
-                      className={`h-3.5 w-3.5 ${
-                        tab.dirty ? 'hidden group-hover:block' : ''
-                      } ${active ? '' : 'opacity-0 group-hover:opacity-100'}`}
-                    />
-                  </button>
-                </div>
-              </ContextMenuTrigger>
-              <VscMenuContent className="w-44">
-                <VscMenuItem onClick={() => closeTab(tab.path)}>Close</VscMenuItem>
-                <VscMenuItem onClick={() => closeOtherTabs(tab.path)}>
-                  Close Others
-                </VscMenuItem>
-              </VscMenuContent>
-            </ContextMenu>
-          </React.Fragment>
-        )
-      })}
-      {insertIndex === tabs.length && <InsertBar />}
+                    {active && (
+                      <span className="absolute inset-x-0 top-0 h-[1px] bg-[var(--vsc-accent)]" />
+                    )}
+                    {isSettings ? (
+                      <SettingsIcon className="h-4 w-4 shrink-0 text-[var(--vsc-fg-muted)]" />
+                    ) : (
+                      <Icon className={`h-4 w-4 shrink-0 ${className}`} />
+                    )}
+                    <span className="truncate">{tab.name}</span>
+                    <button
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        closeTab(groupId, tab.path)
+                      }}
+                      className="ml-1 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-white/15"
+                    >
+                      {tab.dirty ? (
+                        <span className="h-2 w-2 rounded-full bg-current group-hover:hidden" />
+                      ) : null}
+                      <X
+                        className={`h-3.5 w-3.5 ${
+                          tab.dirty ? 'hidden group-hover:block' : ''
+                        } ${active ? '' : 'opacity-0 group-hover:opacity-100'}`}
+                      />
+                    </button>
+                  </div>
+                </ContextMenuTrigger>
+                <VscMenuContent className="w-48">
+                  <VscMenuItem onClick={() => closeTab(groupId, tab.path)}>
+                    Close
+                  </VscMenuItem>
+                  <VscMenuItem onClick={() => closeOtherTabs(groupId, tab.path)}>
+                    Close Others
+                  </VscMenuItem>
+                  {!isSettings && (
+                    <>
+                      <VscMenuSeparator />
+                      <VscMenuItem
+                        onClick={() => splitTabToSide(tab.path, groupId, 'right', true)}
+                      >
+                        Split Right
+                      </VscMenuItem>
+                    </>
+                  )}
+                </VscMenuContent>
+              </ContextMenu>
+            </React.Fragment>
+          )
+        })}
+        {insertIndex === tabs.length && <InsertBar />}
+      </div>
+
+      {/* Per-group actions (split / close group). */}
+      <div className="flex shrink-0 items-center gap-0.5 border-l border-[var(--vsc-border)] px-1">
+        {activePath && (
+          <button
+            title="Split Editor Right"
+            onClick={() => splitTabToSide(activePath, groupId, 'right', true)}
+            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm text-[var(--vsc-fg-muted)] hover:bg-white/10 hover:text-[var(--vsc-fg)]"
+          >
+            <SplitSquareHorizontal className="h-4 w-4" />
+          </button>
+        )}
+        {groupCount > 1 && (
+          <button
+            title="Close Group"
+            onClick={() => closeGroup(groupId)}
+            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm text-[var(--vsc-fg-muted)] hover:bg-white/10 hover:text-[var(--vsc-fg)]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      {dropTarget && <EditorDropOverlay target={dropTarget} />}
     </div>
   )
 }

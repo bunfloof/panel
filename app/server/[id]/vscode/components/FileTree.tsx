@@ -36,6 +36,11 @@ import {
   FileWithPath,
 } from '../lib/upload'
 import {
+  detectEditorDropTarget,
+  EditorDropOverlay,
+  type EditorDropTarget,
+} from '../lib/editorDnd'
+import {
   ContextMenu,
   ContextMenuTrigger,
   VscMenuContent,
@@ -65,8 +70,14 @@ interface TreeCtx {
   beginRename: (path: string) => void
   cancelRename: () => void
   deleteEntry: (path: string, isFile: boolean) => void
+  selectedPath: string | null
+  setSelected: (path: string, isFile: boolean) => void
   dropDir: string | null
-  startPointerDrag: (e: React.PointerEvent, sourcePath: string) => void
+  startPointerDrag: (
+    e: React.PointerEvent,
+    sourcePath: string,
+    file?: FileObject
+  ) => void
   consumeDrag: () => boolean
   onFilesDragOver: (e: React.DragEvent, dir: string) => void
   onFilesDrop: (e: React.DragEvent, dir: string) => void
@@ -130,8 +141,14 @@ const dropHighlightStyle: React.CSSProperties = {
 
 function FileNode({ file, path, depth }: { file: FileObject; path: string; depth: number }) {
   const ctx = useTree()
-  const isActive = useVscodeStore((s) => s.activePath === path)
-  const isOpen = useVscodeStore((s) => s.tabs.some((t) => t.path === path))
+  const isActive = useVscodeStore((s) => {
+    const g = s.groups.find((x) => x.id === s.activeGroupId)
+    return g?.activePath === path
+  })
+  const isOpen = useVscodeStore((s) =>
+    s.groups.some((g) => g.tabs.some((t) => t.path === path))
+  )
+  const isSelected = ctx.selectedPath === path
   const prefetchContent = useVscodeStore((s) => s.prefetchContent)
   const renaming = ctx.renaming === path
 
@@ -172,17 +189,20 @@ function FileNode({ file, path, depth }: { file: FileObject; path: string; depth
       <ContextMenuTrigger asChild>
         <div
           data-drop-dir={parentDir}
-          onPointerDown={(e) => ctx.startPointerDrag(e, path)}
+          onPointerDown={(e) => ctx.startPointerDrag(e, path, file)}
           onDragOver={(e) => ctx.onFilesDragOver(e, parentDir)}
           onDrop={(e) => ctx.onFilesDrop(e, parentDir)}
           onClick={() => {
             if (ctx.consumeDrag()) return
+            ctx.setSelected(path, true)
             ctx.openFile(file, path)
           }}
           onMouseEnter={() => canPrefetch && prefetchContent(path)}
           title={file.name}
           className={`group flex h-[22px] cursor-pointer items-center gap-1 pr-2 text-[13px] leading-none text-[var(--vsc-fg)] select-none ${
-            isActive ? 'bg-[var(--vsc-active)]' : 'hover:bg-[var(--vsc-hover)]'
+            isActive || isSelected
+              ? 'bg-[var(--vsc-active)]'
+              : 'hover:bg-[var(--vsc-hover)]'
           }`}
           style={{ paddingLeft: ROW_BASE_PADDING + depth * INDENT + 16 }}
         >
@@ -222,6 +242,7 @@ function FileNode({ file, path, depth }: { file: FileObject; path: string; depth
 function DirNode({ path, depth }: { path: string; depth: number }) {
   const ctx = useTree()
   const name = basenamePath(path)
+  const isSelected = ctx.selectedPath === path
 
   const expanded = useVscodeStore((s) => !!s.expanded[path])
   const loading = useVscodeStore((s) => !!s.loadingDirs[path])
@@ -273,11 +294,14 @@ function DirNode({ path, depth }: { path: string; depth: number }) {
               onDrop={(e) => ctx.onFilesDrop(e, path)}
               onClick={() => {
                 if (ctx.consumeDrag()) return
+                ctx.setSelected(path, false)
                 toggleExpanded(path)
               }}
               onMouseEnter={() => prefetchDir(path)}
               title={name}
-              className="group flex h-[22px] cursor-pointer items-center gap-1 pr-2 text-[13px] leading-none text-[var(--vsc-fg)] select-none hover:bg-[var(--vsc-hover)]"
+              className={`group flex h-[22px] cursor-pointer items-center gap-1 pr-2 text-[13px] leading-none text-[var(--vsc-fg)] select-none ${
+                isSelected ? 'bg-[var(--vsc-active)]' : 'hover:bg-[var(--vsc-hover)]'
+              }`}
               style={{
                 paddingLeft: ROW_BASE_PADDING + depth * INDENT,
                 ...(dropActive ? dropHighlightStyle : {}),
@@ -472,6 +496,8 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
   const [renaming, setRenaming] = useState<string | null>(null)
   const [dropDir, setDropDir] = useState<string | null>(null)
   const [dragLabel, setDragLabel] = useState<string | null>(null)
+  const [selectedPath, setSelectedPath] = useState<string | null>(null)
+  const [editorDrop, setEditorDrop] = useState<EditorDropTarget | null>(null)
   const [pendingUpload, setPendingUpload] = useState<{
     dir: string
     files: FileWithPath[]
@@ -480,9 +506,12 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const ghostRef = useRef<HTMLDivElement>(null)
   const dropDirRef = useRef<string | null>(null)
+  const editorDropRef = useRef<EditorDropTarget | null>(null)
+  const selectedRef = useRef<{ path: string; isFile: boolean } | null>(null)
   const justDragged = useRef(false)
   const dragState = useRef<{
     source: string
+    file?: FileObject
     startX: number
     startY: number
     started: boolean
@@ -496,15 +525,20 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
     if (storeServerId === serverId) void loadDir('/')
   }, [storeServerId, serverId, loadDir])
 
+  // Toolbar "New File/Folder" — target the selected dir (or the selected
+  // file's parent), falling back to root when nothing is selected.
   useEffect(() => {
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail as { type: 'file' | 'folder' }
+      const sel = selectedRef.current
+      const dir = sel ? (sel.isFile ? dirnamePath(sel.path) : sel.path) : '/'
+      setExpanded(dir, true)
       setRenaming(null)
-      setCreating({ dir: '/', type: detail.type })
+      setCreating({ dir, type: detail.type })
     }
     document.addEventListener('vscode:new', handler)
     return () => document.removeEventListener('vscode:new', handler)
-  }, [])
+  }, [setExpanded])
 
   const refreshDir = useCallback(
     (dir: string) => {
@@ -578,16 +612,37 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
       if (scrollRef.current) scrollRef.current.style.touchAction = ''
       document.body.style.userSelect = ''
 
-      if (state?.started) {
+      if (state?.started && commit) {
         justDragged.current = true
         setTimeout(() => (justDragged.current = false), 300)
-        if (commit && dropDirRef.current != null)
+        const editorTarget = editorDropRef.current
+        if (editorTarget && state.file) {
+          // Dropped a file onto the editor → open it there (or split a new group).
+          const file = state.file
+          const tab = {
+            path: state.source,
+            name: file.name,
+            mimetype: file.mimetype,
+            editable: file.isEditable(),
+            isImage: isImageName(file.name, file.mimetype),
+          }
+          const store = useVscodeStore.getState()
+          if (editorTarget.kind === 'split' && editorTarget.side)
+            store.openTabInNewGroup(tab, editorTarget.groupId, editorTarget.side)
+          else store.openTab(tab, editorTarget.groupId)
+        } else if (dropDirRef.current != null) {
           void moveEntry(state.source, dropDirRef.current)
+        }
+      } else if (state?.started) {
+        justDragged.current = true
+        setTimeout(() => (justDragged.current = false), 300)
       }
       dragState.current = null
       setDragLabel(null)
       setDropDir(null)
       dropDirRef.current = null
+      setEditorDrop(null)
+      editorDropRef.current = null
     },
     [moveEntry]
   )
@@ -604,6 +659,19 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
   }
 
   const updateDropFromPoint = (x: number, y: number) => {
+    // A dragged file can land in the editor (open / split); dirs only move within the tree.
+    if (dragState.current?.file) {
+      const target = detectEditorDropTarget(x, y)
+      if (target) {
+        editorDropRef.current = target
+        setEditorDrop(target)
+        dropDirRef.current = null
+        setDropDir(null)
+        return
+      }
+    }
+    editorDropRef.current = null
+    setEditorDrop(null)
     const el = document.elementFromPoint(x, y) as HTMLElement | null
     const dropEl = el?.closest('[data-drop-dir]') as HTMLElement | null
     const dir = dropEl?.getAttribute('data-drop-dir') ?? null
@@ -612,10 +680,11 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
   }
 
   const startPointerDrag = useCallback(
-    (e: React.PointerEvent, sourcePath: string) => {
+    (e: React.PointerEvent, sourcePath: string, file?: FileObject) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return
       dragState.current = {
         source: sourcePath,
+        file,
         startX: e.clientX,
         startY: e.clientY,
         started: false,
@@ -727,6 +796,11 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
     },
     cancelRename: () => setRenaming(null),
     deleteEntry,
+    selectedPath,
+    setSelected: (path, isFile) => {
+      selectedRef.current = { path, isFile }
+      setSelectedPath(path)
+    },
     dropDir,
     startPointerDrag,
     consumeDrag,
@@ -792,6 +866,9 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
           {dragLabel}
         </div>
       )}
+
+      {/* Editor split/open target highlight while dragging a file out of the tree. */}
+      {editorDrop && <EditorDropOverlay target={editorDrop} />}
 
       {/* Large upload warning (VSCode-themed) */}
       {pendingUpload && (

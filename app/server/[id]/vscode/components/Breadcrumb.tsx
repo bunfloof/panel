@@ -5,8 +5,10 @@ import { ChevronRight } from 'lucide-react'
 import { useVscodeStore, SETTINGS_PATH } from '@/stores/vscodeStore'
 import { fileIconFor } from '../lib/language'
 
-export default function Breadcrumb() {
-  const activePath = useVscodeStore((s) => s.activePath)
+export default function Breadcrumb({ groupId }: { groupId: string }) {
+  const activePath = useVscodeStore(
+    (s) => s.groups.find((g) => g.id === groupId)?.activePath ?? null
+  )
   const setExpanded = useVscodeStore((s) => s.setExpanded)
   const loadDir = useVscodeStore((s) => s.loadDir)
 
