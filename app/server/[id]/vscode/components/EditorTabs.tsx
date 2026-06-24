@@ -55,8 +55,10 @@ export default function EditorTabs({ groupId }: { groupId: string }) {
 
   const [insertIndex, setInsertIndex] = useState<number | null>(null)
   const [dropTarget, setDropTarget] = useState<EditorDropTarget | null>(null)
+  const [dragLabel, setDragLabel] = useState<string | null>(null)
   const dragIdx = useRef<number | null>(null)
   const dragPath = useRef<string | null>(null)
+  const dragName = useRef<string | null>(null)
   const started = useRef(false)
   const justDragged = useRef(false)
   const startX = useRef(0)
@@ -68,6 +70,12 @@ export default function EditorTabs({ groupId }: { groupId: string }) {
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const activeTabRef = useRef<HTMLDivElement>(null)
+  const ghostRef = useRef<HTMLDivElement>(null)
+
+  const positionGhost = (x: number, y: number) => {
+    if (ghostRef.current)
+      ghostRef.current.style.transform = `translate(${x + 12}px, ${y + 12}px)`
+  }
 
   // Task 1: keep the active tab in view — opening a file scrolls the strip to it.
   useEffect(() => {
@@ -126,12 +134,14 @@ export default function EditorTabs({ groupId }: { groupId: string }) {
     setActiveGroup(groupId)
     dragIdx.current = index
     dragPath.current = tabs[index]?.path ?? null
+    dragName.current = tabs[index]?.name ?? null
     started.current = false
     startX.current = e.clientX
 
     const begin = () => {
       started.current = true
       document.body.style.userSelect = 'none'
+      setDragLabel(dragName.current)
     }
 
     const onMove = (ev: PointerEvent) => {
@@ -147,6 +157,7 @@ export default function EditorTabs({ groupId }: { groupId: string }) {
         if (Math.abs(ev.clientX - startX.current) > DRAG_THRESHOLD) begin()
         else return
       }
+      positionGhost(ev.clientX, ev.clientY)
       computeTarget(ev.clientX, ev.clientY)
     }
 
@@ -172,11 +183,13 @@ export default function EditorTabs({ groupId }: { groupId: string }) {
       }
       dragIdx.current = null
       dragPath.current = null
+      dragName.current = null
       started.current = false
       insertRef.current = null
       targetRef.current = null
       setInsertIndex(null)
       setDropTarget(null)
+      setDragLabel(null)
       cleanup()
     }
 
@@ -310,6 +323,16 @@ export default function EditorTabs({ groupId }: { groupId: string }) {
       </div>
 
       {dropTarget && <EditorDropOverlay target={dropTarget} />}
+
+      {/* Floating drag badge showing the tab being dragged. */}
+      {dragLabel && (
+        <div
+          ref={ghostRef}
+          className="pointer-events-none fixed left-0 top-0 z-[100] rounded-sm border border-[var(--vsc-accent)] bg-[var(--vsc-sidebar)] px-2 py-0.5 text-[12px] text-[var(--vsc-fg)] shadow-lg"
+        >
+          {dragLabel}
+        </div>
+      )}
     </div>
   )
 }

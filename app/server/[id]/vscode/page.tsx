@@ -20,10 +20,17 @@ import {
   Maximize2,
   Minimize2,
   PanelLeft,
+  Loader2,
+  Check,
 } from 'lucide-react'
 import { useServerStore } from '@/stores/serverStore'
 import { useShallow } from 'zustand/react/shallow'
-import { useVscodeStore, SETTINGS_PATH } from '@/stores/vscodeStore'
+import {
+  useVscodeStore,
+  SETTINGS_PATH,
+  dirnamePath,
+  basenamePath,
+} from '@/stores/vscodeStore'
 import { useVscodeSettings } from '@/stores/vscodeSettingsStore'
 import { FileObject } from '@/api/server/files'
 import { isImageName, monacoLanguageFor } from './lib/language'
@@ -77,6 +84,7 @@ export default function VscodePage() {
       return g ? g.tabs.find((t) => t.path === g.activePath) ?? null : null
     })
   )
+  const saveState = useVscodeStore((s) => s.saveState)
 
   const theme = useVscodeSettings((s) => s.theme)
   const wordWrap = useVscodeSettings((s) => s.wordWrap)
@@ -279,6 +287,59 @@ export default function VscodePage() {
     },
     [openTab]
   )
+
+  // Open a file referenced only by path (e.g. from the ?file= URL param).
+  const openPathFromUrl = useCallback(
+    async (path: string) => {
+      const store = useVscodeStore.getState()
+      // Reveal the file's folder chain in the explorer.
+      let acc = ''
+      for (const part of path.split('/').filter(Boolean).slice(0, -1)) {
+        acc += '/' + part
+        store.setExpanded(acc, true)
+      }
+      const entries = await store.loadDir(dirnamePath(path))
+      const name = basenamePath(path)
+      const file = entries.find((f) => f.name === name && f.isFile)
+      if (file) openFile(file, path)
+      else
+        openTab({
+          path,
+          name,
+          mimetype: '',
+          editable: true,
+          isImage: isImageName(name, ''),
+        })
+    },
+    [openFile, openTab]
+  )
+
+  // Once the editor is ready, open the file named in the URL (deep link).
+  const urlInitDone = useRef(false)
+  useEffect(() => {
+    if (!serverId || urlInitDone.current) return
+    urlInitDone.current = true
+    const fileParam = new URLSearchParams(window.location.search).get('file')
+    if (fileParam) void openPathFromUrl(fileParam)
+  }, [serverId, openPathFromUrl])
+
+  // Reflect the active file in the URL so the link can be copied & shared.
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const params = new URLSearchParams(window.location.search)
+    const cur = params.get('file')
+    const next =
+      activeTab && activeTab.path !== SETTINGS_PATH ? activeTab.path : null
+    if (next === cur) return
+    if (next) params.set('file', next)
+    else params.delete('file')
+    const qs = params.toString()
+    window.history.replaceState(
+      null,
+      '',
+      qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+    )
+  }, [activeTab?.path])
 
   const collapseAll = useCallback(() => {
     const expanded = useVscodeStore.getState().expanded
@@ -533,6 +594,18 @@ export default function VscodePage() {
                 : activeTab.path
               : 'No file open'}
           </span>
+          {saveState === 'saving' && (
+            <span className="flex shrink-0 items-center gap-1">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              Saving…
+            </span>
+          )}
+          {saveState === 'saved' && (
+            <span className="flex shrink-0 items-center gap-1">
+              <Check className="h-3 w-3" />
+              Saved
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-3">
           <span>{getTheme(theme).label}</span>

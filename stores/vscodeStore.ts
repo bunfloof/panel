@@ -28,6 +28,9 @@ export const toRootRelative = (path: string): string => path.replace(/^\/+/, '')
 
 export const SETTINGS_PATH = 'vscode://settings'
 
+/** Transient status of the most recent file save, shown in the status bar. */
+export type SaveState = 'idle' | 'saving' | 'saved'
+
 export interface OpenTab {
   path: string
   name: string
@@ -56,6 +59,9 @@ interface VscodeState {
   // Editor groups (split editors). There is always at least one group.
   groups: EditorGroup[]
   activeGroupId: string
+
+  // Transient save indicator for the status bar.
+  saveState: SaveState
 
   // Layout
   sidebarWidth: number
@@ -98,6 +104,7 @@ interface VscodeState {
   splitActiveEditor: () => void
   setActive: (groupId: string, path: string | null) => void
   setDirty: (path: string, dirty: boolean) => void
+  setSaveState: (state: SaveState) => void
   setCachedContent: (path: string, content: string) => void
   applyPathRename: (oldPath: string, newPath: string) => void
   removePathFromState: (path: string) => void
@@ -263,6 +270,8 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
   groups: emptyGroups(),
   activeGroupId: 'g1',
 
+  saveState: 'idle',
+
   sidebarWidth: readNumber(LS_SIDEBAR, 260),
   terminalHeight: readNumber(LS_TERMINAL_H, 240),
   terminalOpen: readBool(LS_TERMINAL_OPEN, true),
@@ -284,6 +293,7 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
       contentCache: {},
       groups,
       activeGroupId,
+      saveState: 'idle',
     })
   },
 
@@ -611,6 +621,8 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
       return changed ? { groups } : s
     }),
 
+  setSaveState: (state) => set({ saveState: state }),
+
   setCachedContent: (path, content) =>
     set((s) => ({ contentCache: { ...s.contentCache, [path]: content } })),
 
@@ -697,6 +709,7 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
       contentCache: {},
       groups: emptyGroups(),
       activeGroupId: 'g1',
+      saveState: 'idle',
     })
   },
 }))

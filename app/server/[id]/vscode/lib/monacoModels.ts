@@ -28,6 +28,18 @@ const registry = new Map<string, ManagedModel>()
 const autosaveTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
 const AUTOSAVE_DELAY = 700
+const SAVED_FLASH_MS = 1500
+
+// Briefly show "Saved" in the status bar, then fade back to idle.
+let savedFlashTimer: ReturnType<typeof setTimeout> | null = null
+const flashSaved = () => {
+  useVscodeStore.getState().setSaveState('saved')
+  if (savedFlashTimer) clearTimeout(savedFlashTimer)
+  savedFlashTimer = setTimeout(() => {
+    useVscodeStore.getState().setSaveState('idle')
+    savedFlashTimer = null
+  }, SAVED_FLASH_MS)
+}
 
 export async function saveModel(path: string): Promise<void> {
   const entry = registry.get(path)
@@ -35,12 +47,19 @@ export async function saveModel(path: string): Promise<void> {
   if (!entry || !serverId) return
   const value = entry.model.getValue()
   if (value === entry.baseline) return
+  if (savedFlashTimer) {
+    clearTimeout(savedFlashTimer)
+    savedFlashTimer = null
+  }
+  useVscodeStore.getState().setSaveState('saving')
   try {
     await saveFileContents(serverId, path, value)
     entry.baseline = value
     useVscodeStore.getState().setCachedContent(path, value)
     useVscodeStore.getState().setDirty(path, false)
+    flashSaved()
   } catch (e) {
+    useVscodeStore.getState().setSaveState('idle')
     vscError(httpErrorToHuman(e))
   }
 }
