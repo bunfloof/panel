@@ -16,7 +16,15 @@ export interface UiPalette {
   active: string // selected list row background
   hover: string // hover background
   inputBg: string
+  statusBg?: string // status bar background (defaults to accent)
+  statusFg?: string // status bar foreground (defaults to accentFg)
 }
+
+/** Font stacks chosen to match VSCode as closely as possible. */
+export const VSCODE_UI_FONT =
+  '-apple-system, BlinkMacSystemFont, "Segoe UI", "Segoe WPC", system-ui, Ubuntu, "Droid Sans", sans-serif'
+export const VSCODE_EDITOR_FONT =
+  '"Cascadia Code", "Cascadia Mono", Menlo, Monaco, Consolas, "Droid Sans Mono", "Courier New", monospace'
 
 interface TokenSpec {
   comment: string
@@ -192,7 +200,7 @@ export const THEMES: ThemeDef[] = [
   },
   {
     id: 'github-dark',
-    label: 'GitHub Dark',
+    label: 'GitHub Dark Default',
     type: 'dark',
     base: 'vs-dark',
     tokens: {
@@ -200,21 +208,21 @@ export const THEMES: ThemeDef[] = [
       keyword: '#FF7B72',
       string: '#A5D6FF',
       number: '#79C0FF',
-      type: '#FFA657',
+      type: '#79C0FF',
       func: '#D2A8FF',
       variable: '#FFA657',
       constant: '#79C0FF',
-      operator: '#FF7B72',
+      operator: '#E6EDF3',
       tag: '#7EE787',
       attribute: '#79C0FF',
       property: '#79C0FF',
-      regexp: '#7EE787',
+      regexp: '#A5D6FF',
     },
-    editor: editorColors('#0D1117', '#E6EDF3', '#6E7681', '#264F7860', '#161B22', '#E6EDF3', '#161B22'),
+    editor: editorColors('#0D1117', '#E6EDF3', '#6E7681', '#1F6FEB40', '#6E76811A', '#2F81F7', '#161B22'),
     ui: {
       bg: '#0D1117',
-      sidebar: '#0D1117',
-      activitybar: '#010409',
+      sidebar: '#010409',
+      activitybar: '#0D1117',
       tabbar: '#010409',
       tabActive: '#0D1117',
       tabInactive: '#010409',
@@ -223,14 +231,16 @@ export const THEMES: ThemeDef[] = [
       fgMuted: '#7D8590',
       accent: '#1F6FEB',
       accentFg: '#FFFFFF',
-      active: '#163356',
-      hover: '#161B22',
+      active: '#6E768166',
+      hover: '#6E76811A',
       inputBg: '#0D1117',
+      statusBg: '#0D1117',
+      statusFg: '#7D8590',
     },
   },
   {
     id: 'github-light',
-    label: 'GitHub Light',
+    label: 'GitHub Light Default',
     type: 'light',
     base: 'vs',
     tokens: {
@@ -238,21 +248,21 @@ export const THEMES: ThemeDef[] = [
       keyword: '#CF222E',
       string: '#0A3069',
       number: '#0550AE',
-      type: '#953800',
+      type: '#0550AE',
       func: '#8250DF',
       variable: '#953800',
       constant: '#0550AE',
-      operator: '#CF222E',
+      operator: '#1F2328',
       tag: '#116329',
       attribute: '#0550AE',
       property: '#0550AE',
-      regexp: '#116329',
+      regexp: '#0A3069',
     },
-    editor: editorColors('#FFFFFF', '#1F2328', '#8C959F', '#ADD6FF80', '#F6F8FA', '#1F2328', '#FFFFFF'),
+    editor: editorColors('#FFFFFF', '#1F2328', '#8C959F', '#0969DA33', '#EAEEF280', '#0969DA', '#FFFFFF'),
     ui: {
       bg: '#FFFFFF',
       sidebar: '#F6F8FA',
-      activitybar: '#F6F8FA',
+      activitybar: '#FFFFFF',
       tabbar: '#F6F8FA',
       tabActive: '#FFFFFF',
       tabInactive: '#F6F8FA',
@@ -261,9 +271,11 @@ export const THEMES: ThemeDef[] = [
       fgMuted: '#656D76',
       accent: '#0969DA',
       accentFg: '#FFFFFF',
-      active: '#DDF4FF',
-      hover: '#EAEEF2',
+      active: '#AFB8C133',
+      hover: '#EAEEF280',
       inputBg: '#FFFFFF',
+      statusBg: '#FFFFFF',
+      statusFg: '#656D76',
     },
   },
   {
@@ -276,32 +288,34 @@ export const THEMES: ThemeDef[] = [
       keyword: '#F47067',
       string: '#96D0FF',
       number: '#6CB6FF',
-      type: '#F69D50',
+      type: '#6CB6FF',
       func: '#DCBDFB',
       variable: '#F69D50',
       constant: '#6CB6FF',
-      operator: '#F47067',
+      operator: '#ADBAC7',
       tag: '#8DDB8C',
       attribute: '#6CB6FF',
       property: '#6CB6FF',
-      regexp: '#8DDB8C',
+      regexp: '#96D0FF',
     },
-    editor: editorColors('#22272E', '#ADBAC7', '#636E7B', '#264F7860', '#2D333B', '#ADBAC7', '#2D333B'),
+    editor: editorColors('#22272E', '#ADBAC7', '#636E7B', '#316DCA40', '#636E7B1A', '#539BF5', '#2D333B'),
     ui: {
       bg: '#22272E',
       sidebar: '#1C2128',
-      activitybar: '#1C2128',
+      activitybar: '#22272E',
       tabbar: '#1C2128',
       tabActive: '#22272E',
       tabInactive: '#1C2128',
-      border: '#373E47',
+      border: '#444C56',
       fg: '#ADBAC7',
       fgMuted: '#768390',
       accent: '#316DCA',
       accentFg: '#FFFFFF',
-      active: '#143D79',
-      hover: '#2D333B',
+      active: '#636E7B66',
+      hover: '#636E7B1A',
       inputBg: '#22272E',
+      statusBg: '#22272E',
+      statusFg: '#768390',
     },
   },
   {
@@ -340,6 +354,8 @@ export const THEMES: ThemeDef[] = [
       active: '#49483E',
       hover: '#3E3D32',
       inputBg: '#313428',
+      statusBg: '#414339',
+      statusFg: '#F8F8F2',
     },
   },
   {
@@ -378,6 +394,8 @@ export const THEMES: ThemeDef[] = [
       active: '#44475A',
       hover: '#3A3C4E',
       inputBg: '#21222C',
+      statusBg: '#191A21',
+      statusFg: '#F8F8F2',
     },
   },
   {
@@ -417,6 +435,8 @@ export const THEMES: ThemeDef[] = [
       active: '#2C313A',
       hover: '#2C313C',
       inputBg: '#1B1D23',
+      statusBg: '#21252B',
+      statusFg: '#9DA5B4',
     },
   },
 ]
@@ -458,5 +478,7 @@ export const uiCssVars = (id: string): React.CSSProperties => {
     '--vsc-active': ui.active,
     '--vsc-hover': ui.hover,
     '--vsc-input-bg': ui.inputBg,
+    '--vsc-status-bg': ui.statusBg ?? ui.accent,
+    '--vsc-status-fg': ui.statusFg ?? ui.accentFg,
   } as React.CSSProperties
 }

@@ -28,13 +28,28 @@ import {
 } from '@/api/server/files'
 import { httpErrorToHuman } from '@/api/http'
 import { fileIconFor, isImageName } from '../lib/language'
+import { vscError } from '../lib/toast'
+import {
+  extractFilesFromDataTransfer,
+  uploadFilesToDir,
+  LARGE_UPLOAD_THRESHOLD,
+  FileWithPath,
+} from '../lib/upload'
 import {
   ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
   ContextMenuTrigger,
-} from '@/components/ui/context-menu'
+  VscMenuContent,
+  VscMenuItem,
+  VscMenuSeparator,
+} from './vsc-menu'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
 
 const sortEntries = (files: FileObject[]): FileObject[] =>
   [...files].sort((a, b) => {
@@ -51,7 +66,6 @@ interface TreeCtx {
   serverId: string
   openFile: (file: FileObject, path: string) => void
   refreshDir: (dir: string) => void
-  moveEntry: (sourcePath: string, destDir: string) => void
   creating: CreatingState | null
   beginCreate: (dir: string, type: 'file' | 'folder') => void
   cancelCreate: () => void
@@ -59,8 +73,9 @@ interface TreeCtx {
   beginRename: (path: string) => void
   cancelRename: () => void
   deleteEntry: (path: string, isFile: boolean) => void
-  dropTarget: string | null
-  setDropTarget: (dir: string | null) => void
+  dropDir: string | null
+  startPointerDrag: (e: React.PointerEvent, sourcePath: string) => void
+  consumeDrag: () => boolean
 }
 
 const TreeContext = createContext<TreeCtx | null>(null)
@@ -73,12 +88,10 @@ function NameInput({
   initial,
   onSubmit,
   onCancel,
-  depth,
 }: {
   initial: string
   onSubmit: (value: string) => void
   onCancel: () => void
-  depth: number
 }) {
   const [value, setValue] = useState(initial)
   const ref = useRef<HTMLInputElement>(null)
@@ -101,9 +114,7 @@ function NameInput({
           const v = value.trim()
           if (v) onSubmit(v)
           else onCancel()
-        } else if (e.key === 'Escape') {
-          onCancel()
-        }
+        } else if (e.key === 'Escape') onCancel()
       }}
       onBlur={() => {
         const v = value.trim()
@@ -114,9 +125,13 @@ function NameInput({
       autoCapitalize="off"
       autoCorrect="off"
       className="h-[20px] flex-1 min-w-0 rounded-sm border border-[var(--vsc-accent)] bg-[var(--vsc-input-bg)] px-1 text-[13px] text-[var(--vsc-fg)] outline-none"
-      style={{ marginLeft: depth * INDENT }}
     />
   )
+}
+
+const dropHighlightStyle: React.CSSProperties = {
+  boxShadow: 'inset 0 0 0 1px var(--vsc-accent)',
+  backgroundColor: 'color-mix(in srgb, var(--vsc-accent) 12%, transparent)',
 }
 
 function FileNode({ file, path, depth }: { file: FileObject; path: string; depth: number }) {
@@ -132,48 +147,14 @@ function FileNode({ file, path, depth }: { file: FileObject; path: string; depth
   const canPrefetch = editable && !image
   const parentDir = dirnamePath(path)
 
-  const row = (
-    <div
-      draggable={!renaming}
-      onDragStart={(e) => {
-        e.dataTransfer.setData('text/ptero-path', path)
-        e.dataTransfer.effectAllowed = 'move'
-      }}
-      onDragEnd={() => ctx.setDropTarget(null)}
-      onDragOver={(e) => {
-        if (e.dataTransfer.types.includes('text/ptero-path')) {
-          e.preventDefault()
-          e.stopPropagation()
-          e.dataTransfer.dropEffect = 'move'
-          ctx.setDropTarget(parentDir)
-        }
-      }}
-      onClick={() => ctx.openFile(file, path)}
-      onMouseEnter={() => {
-        if (canPrefetch) prefetchContent(path)
-      }}
-      title={file.name}
-      className={`group flex h-[22px] cursor-pointer items-center gap-1 pr-2 text-[13px] leading-none text-[var(--vsc-fg)] select-none ${
-        isActive ? 'bg-[var(--vsc-active)]' : 'hover:bg-[var(--vsc-hover)]'
-      }`}
-      style={{ paddingLeft: ROW_BASE_PADDING + depth * INDENT + 16 }}
-    >
-      <Icon className={`h-4 w-4 shrink-0 ${className}`} />
-      <span className={`truncate ${isOpen && !isActive ? 'italic' : ''}`}>
-        {file.name}
-      </span>
-    </div>
-  )
-
   if (renaming) {
     return (
       <div
-        className="flex h-[22px] items-center pr-2"
+        className="flex h-[22px] items-center gap-1 pr-2"
         style={{ paddingLeft: ROW_BASE_PADDING + depth * INDENT + 16 }}
       >
         <Icon className={`h-4 w-4 shrink-0 ${className}`} />
         <NameInput
-          depth={0}
           initial={file.name}
           onCancel={ctx.cancelRename}
           onSubmit={(value) => {
@@ -185,7 +166,7 @@ function FileNode({ file, path, depth }: { file: FileObject; path: string; depth
                   .applyPathRename(path, joinPath(parentDir, value))
                 ctx.refreshDir(parentDir)
               })
-              .catch((e) => toast.error(httpErrorToHuman(e)))
+              .catch((e) => vscError(httpErr(e)))
           }}
         />
       </div>
@@ -194,42 +175,50 @@ function FileNode({ file, path, depth }: { file: FileObject; path: string; depth
 
   return (
     <ContextMenu>
-      <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
-      <ContextMenuContent className="w-52">
-        <ContextMenuItem onClick={() => ctx.openFile(file, path)}>
-          Open
-        </ContextMenuItem>
-        <ContextMenuItem onClick={() => ctx.beginRename(path)}>
-          Rename
-        </ContextMenuItem>
-        <ContextMenuItem
+      <ContextMenuTrigger asChild>
+        <div
+          data-drop-dir={parentDir}
+          onPointerDown={(e) => ctx.startPointerDrag(e, path)}
+          onClick={() => {
+            if (ctx.consumeDrag()) return
+            ctx.openFile(file, path)
+          }}
+          onMouseEnter={() => canPrefetch && prefetchContent(path)}
+          title={file.name}
+          className={`group flex h-[22px] cursor-pointer items-center gap-1 pr-2 text-[13px] leading-none text-[var(--vsc-fg)] select-none ${
+            isActive ? 'bg-[var(--vsc-active)]' : 'hover:bg-[var(--vsc-hover)]'
+          }`}
+          style={{ paddingLeft: ROW_BASE_PADDING + depth * INDENT + 16 }}
+        >
+          <Icon className={`h-4 w-4 shrink-0 ${className}`} />
+          <span className={`truncate ${isOpen && !isActive ? 'italic' : ''}`}>
+            {file.name}
+          </span>
+        </div>
+      </ContextMenuTrigger>
+      <VscMenuContent className="w-52">
+        <VscMenuItem onClick={() => ctx.openFile(file, path)}>Open</VscMenuItem>
+        <VscMenuItem onClick={() => ctx.beginRename(path)}>Rename</VscMenuItem>
+        <VscMenuItem
           onClick={async () => {
             try {
               const url = await getFileDownload(ctx.serverId, path)
               window.open(url, '_blank')
             } catch (e) {
-              toast.error(httpErrorToHuman(e))
+              vscError(httpErr(e))
             }
           }}
         >
           Download
-        </ContextMenuItem>
-        <ContextMenuItem
-          onClick={() => {
-            navigator.clipboard.writeText(path)
-            toast.success('Path copied')
-          }}
-        >
+        </VscMenuItem>
+        <VscMenuItem onClick={() => navigator.clipboard.writeText(path)}>
           Copy Path
-        </ContextMenuItem>
-        <ContextMenuSeparator />
-        <ContextMenuItem
-          variant="destructive"
-          onClick={() => ctx.deleteEntry(path, true)}
-        >
+        </VscMenuItem>
+        <VscMenuSeparator />
+        <VscMenuItem variant="destructive" onClick={() => ctx.deleteEntry(path, true)}>
           Delete
-        </ContextMenuItem>
-      </ContextMenuContent>
+        </VscMenuItem>
+      </VscMenuContent>
     </ContextMenu>
   )
 }
@@ -241,7 +230,7 @@ function DirNode({ path, depth }: { path: string; depth: number }) {
   const expanded = useVscodeStore((s) => !!s.expanded[path])
   const loading = useVscodeStore((s) => !!s.loadingDirs[path])
   const children = useVscodeStore((s) => s.dirCache[path])
-  const dropActive = ctx.dropTarget === path
+  const dropActive = ctx.dropDir === path
   const toggleExpanded = useVscodeStore((s) => s.toggleExpanded)
   const prefetchDir = useVscodeStore((s) => s.prefetchDir)
   const loadDir = useVscodeStore((s) => s.loadDir)
@@ -249,67 +238,19 @@ function DirNode({ path, depth }: { path: string; depth: number }) {
   const renaming = ctx.renaming === path
 
   useEffect(() => {
-    if (expanded && children === undefined && !loading) {
-      void loadDir(path)
-    }
+    if (expanded && children === undefined && !loading) void loadDir(path)
   }, [expanded, children, loading, loadDir, path])
-
-  const row = (
-    <div
-      draggable={!renaming}
-      onDragStart={(e) => {
-        e.dataTransfer.setData('text/ptero-path', path)
-        e.dataTransfer.effectAllowed = 'move'
-      }}
-      onDragEnd={() => ctx.setDropTarget(null)}
-      onDragOver={(e) => {
-        if (e.dataTransfer.types.includes('text/ptero-path')) {
-          e.preventDefault()
-          e.stopPropagation()
-          e.dataTransfer.dropEffect = 'move'
-          ctx.setDropTarget(path)
-        }
-      }}
-      onClick={() => toggleExpanded(path)}
-      onMouseEnter={() => prefetchDir(path)}
-      title={name}
-      className="group flex h-[22px] cursor-pointer items-center gap-1 pr-2 text-[13px] leading-none text-[var(--vsc-fg)] select-none hover:bg-[var(--vsc-hover)]"
-      style={{
-        paddingLeft: ROW_BASE_PADDING + depth * INDENT,
-        ...(dropActive
-          ? {
-              boxShadow: 'inset 0 0 0 1px var(--vsc-accent)',
-              backgroundColor:
-                'color-mix(in srgb, var(--vsc-accent) 18%, transparent)',
-            }
-          : {}),
-      }}
-    >
-      <ChevronRight
-        className={`h-4 w-4 shrink-0 opacity-60 transition-transform ${
-          expanded ? 'rotate-90' : ''
-        }`}
-      />
-      {expanded ? (
-        <FolderOpen className="h-4 w-4 shrink-0 text-sky-300/80" />
-      ) : (
-        <Folder className="h-4 w-4 shrink-0 text-sky-300/80" />
-      )}
-      <span className="truncate">{name}</span>
-    </div>
-  )
 
   return (
     <div>
       {renaming ? (
         <div
-          className="flex h-[22px] items-center pr-2"
+          className="flex h-[22px] items-center gap-1 pr-2"
           style={{ paddingLeft: ROW_BASE_PADDING + depth * INDENT }}
         >
           <ChevronRight className="h-4 w-4 shrink-0 opacity-60" />
           <Folder className="h-4 w-4 shrink-0 text-sky-300/80" />
           <NameInput
-            depth={0}
             initial={name}
             onCancel={ctx.cancelRename}
             onSubmit={(value) => {
@@ -322,43 +263,62 @@ function DirNode({ path, depth }: { path: string; depth: number }) {
                     .applyPathRename(path, joinPath(parent, value))
                   ctx.refreshDir(parent)
                 })
-                .catch((e) => toast.error(httpErrorToHuman(e)))
+                .catch((e) => vscError(httpErr(e)))
             }}
           />
         </div>
       ) : (
         <ContextMenu>
-          <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
-          <ContextMenuContent className="w-52">
-            <ContextMenuItem onClick={() => ctx.beginCreate(path, 'file')}>
-              New File
-            </ContextMenuItem>
-            <ContextMenuItem onClick={() => ctx.beginCreate(path, 'folder')}>
-              New Folder
-            </ContextMenuItem>
-            <ContextMenuSeparator />
-            <ContextMenuItem onClick={() => ctx.beginRename(path)}>
-              Rename
-            </ContextMenuItem>
-            <ContextMenuItem onClick={() => ctx.refreshDir(path)}>
-              Refresh
-            </ContextMenuItem>
-            <ContextMenuItem
+          <ContextMenuTrigger asChild>
+            <div
+              data-drop-dir={path}
+              onPointerDown={(e) => ctx.startPointerDrag(e, path)}
               onClick={() => {
-                navigator.clipboard.writeText(path)
-                toast.success('Path copied')
+                if (ctx.consumeDrag()) return
+                toggleExpanded(path)
+              }}
+              onMouseEnter={() => prefetchDir(path)}
+              title={name}
+              className="group flex h-[22px] cursor-pointer items-center gap-1 pr-2 text-[13px] leading-none text-[var(--vsc-fg)] select-none hover:bg-[var(--vsc-hover)]"
+              style={{
+                paddingLeft: ROW_BASE_PADDING + depth * INDENT,
+                ...(dropActive ? dropHighlightStyle : {}),
               }}
             >
+              <ChevronRight
+                className={`h-4 w-4 shrink-0 opacity-60 transition-transform ${
+                  expanded ? 'rotate-90' : ''
+                }`}
+              />
+              {expanded ? (
+                <FolderOpen className="h-4 w-4 shrink-0 text-sky-300/80" />
+              ) : (
+                <Folder className="h-4 w-4 shrink-0 text-sky-300/80" />
+              )}
+              <span className="truncate">{name}</span>
+            </div>
+          </ContextMenuTrigger>
+          <VscMenuContent className="w-52">
+            <VscMenuItem onClick={() => ctx.beginCreate(path, 'file')}>
+              New File
+            </VscMenuItem>
+            <VscMenuItem onClick={() => ctx.beginCreate(path, 'folder')}>
+              New Folder
+            </VscMenuItem>
+            <VscMenuSeparator />
+            <VscMenuItem onClick={() => ctx.beginRename(path)}>Rename</VscMenuItem>
+            <VscMenuItem onClick={() => ctx.refreshDir(path)}>Refresh</VscMenuItem>
+            <VscMenuItem onClick={() => navigator.clipboard.writeText(path)}>
               Copy Path
-            </ContextMenuItem>
-            <ContextMenuSeparator />
-            <ContextMenuItem
+            </VscMenuItem>
+            <VscMenuSeparator />
+            <VscMenuItem
               variant="destructive"
               onClick={() => ctx.deleteEntry(path, false)}
             >
               Delete
-            </ContextMenuItem>
-          </ContextMenuContent>
+            </VscMenuItem>
+          </VscMenuContent>
         </ContextMenu>
       )}
 
@@ -367,12 +327,7 @@ function DirNode({ path, depth }: { path: string; depth: number }) {
           {ctx.creating?.dir === path && (
             <CreateRow dir={path} type={ctx.creating.type} depth={depth + 1} />
           )}
-          <DirChildren
-            path={path}
-            depth={depth + 1}
-            loading={loading}
-            entries={children}
-          />
+          <DirChildren path={path} depth={depth + 1} loading={loading} entries={children} />
         </div>
       )}
     </div>
@@ -404,6 +359,7 @@ function DirChildren({
   if (entries.length === 0) {
     return (
       <div
+        data-drop-dir={path}
         className="py-0.5 text-[12px] italic text-[var(--vsc-fg-muted)]"
         style={{ paddingLeft: ROW_BASE_PADDING + depth * INDENT + 16 }}
       >
@@ -457,7 +413,6 @@ function CreateRow({
         <span className="w-4 shrink-0" />
       )}
       <NameInput
-        depth={0}
         initial=""
         onCancel={ctx.cancelCreate}
         onSubmit={(value) => {
@@ -465,7 +420,7 @@ function CreateRow({
           if (type === 'folder') {
             createDirectory(ctx.serverId, dir, value)
               .then(() => ctx.refreshDir(dir))
-              .catch((e) => toast.error(httpErrorToHuman(e)))
+              .catch((e) => vscError(httpErr(e)))
           } else {
             const newPath = joinPath(dir, value)
             saveFileContents(ctx.serverId, newPath, '')
@@ -482,7 +437,7 @@ function CreateRow({
                   newPath
                 )
               })
-              .catch((e) => toast.error(httpErrorToHuman(e)))
+              .catch((e) => vscError(httpErr(e)))
           }
         }}
       />
@@ -490,10 +445,15 @@ function CreateRow({
   )
 }
 
+const httpErr = (e: unknown): string => httpErrorToHuman(e)
+
 interface FileTreeProps {
   serverId: string
   onOpenFile: (file: FileObject, path: string) => void
 }
+
+const DRAG_THRESHOLD = 5
+const TOUCH_HOLD_MS = 220
 
 export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
   const { storeServerId, rootChildren, rootLoading, loadDir, setExpanded } =
@@ -509,15 +469,32 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
 
   const [creating, setCreating] = useState<CreatingState | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
-  const [dropTarget, setDropTarget] = useState<string | null>(null)
+  const [dropDir, setDropDir] = useState<string | null>(null)
+  const [dragLabel, setDragLabel] = useState<string | null>(null)
+  const [pendingUpload, setPendingUpload] = useState<{
+    dir: string
+    files: FileWithPath[]
+  } | null>(null)
 
-  // Load the root once the store knows which server we're on (avoids the
-  // child-effect-before-parent-effect race that left the tree empty).
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const ghostRef = useRef<HTMLDivElement>(null)
+  const dropDirRef = useRef<string | null>(null)
+  const justDragged = useRef(false)
+  const dragState = useRef<{
+    source: string
+    startX: number
+    startY: number
+    started: boolean
+    touch: boolean
+  } | null>(null)
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const moveHandler = useRef<((e: PointerEvent) => void) | null>(null)
+  const upHandler = useRef<((e: PointerEvent) => void) | null>(null)
+
   useEffect(() => {
     if (storeServerId === serverId) void loadDir('/')
   }, [storeServerId, serverId, loadDir])
 
-  // Toolbar "New File / New Folder" buttons dispatch this event for the root.
   useEffect(() => {
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail as { type: 'file' | 'folder' }
@@ -528,8 +505,6 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
     return () => document.removeEventListener('vscode:new', handler)
   }, [])
 
-  // Reload a directory in place — keep the old entries visible so the tree
-  // never flashes "Loading" during an operation.
   const refreshDir = useCallback(
     (dir: string) => {
       void loadDir(dir, true)
@@ -543,7 +518,7 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
       const name = basenamePath(sourcePath)
       if (destDir === sourceParent) return
       if (destDir === sourcePath || destDir.startsWith(sourcePath + '/')) {
-        toast.error("Can't move a folder into itself")
+        vscError("Can't move a folder into itself")
         return
       }
       const target = joinPath(destDir, name)
@@ -555,9 +530,8 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
         setExpanded(destDir, true)
         refreshDir(sourceParent)
         refreshDir(destDir)
-        toast.success(`Moved ${name}`)
       } catch (e) {
-        toast.error(httpErrorToHuman(e))
+        vscError(httpErr(e))
       }
     },
     [serverId, refreshDir, setExpanded]
@@ -577,9 +551,150 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
         .then(() => {
           useVscodeStore.getState().removePathFromState(path)
           refreshDir(parent)
-          toast.success(`Deleted ${name}`)
         })
-        .catch((e) => toast.error(httpErrorToHuman(e)))
+        .catch((e) => vscError(httpErr(e)))
+    },
+    [serverId, refreshDir]
+  )
+
+  // ---- Pointer-based drag (works on mouse + touch/iPad) ----
+  const endDrag = useCallback(
+    (commit: boolean) => {
+      if (holdTimer.current) {
+        clearTimeout(holdTimer.current)
+        holdTimer.current = null
+      }
+      if (moveHandler.current)
+        window.removeEventListener('pointermove', moveHandler.current)
+      if (upHandler.current) {
+        window.removeEventListener('pointerup', upHandler.current)
+        window.removeEventListener('pointercancel', upHandler.current)
+      }
+      moveHandler.current = null
+      upHandler.current = null
+
+      const state = dragState.current
+      if (scrollRef.current) scrollRef.current.style.touchAction = ''
+      document.body.style.userSelect = ''
+
+      if (state?.started) {
+        justDragged.current = true
+        setTimeout(() => (justDragged.current = false), 300)
+        if (commit && dropDirRef.current != null)
+          void moveEntry(state.source, dropDirRef.current)
+      }
+      dragState.current = null
+      setDragLabel(null)
+      setDropDir(null)
+      dropDirRef.current = null
+    },
+    [moveEntry]
+  )
+
+  const beginActiveDrag = useCallback((source: string) => {
+    setDragLabel(basenamePath(source))
+    if (scrollRef.current) scrollRef.current.style.touchAction = 'none'
+    document.body.style.userSelect = 'none'
+  }, [])
+
+  const positionGhost = (x: number, y: number) => {
+    if (ghostRef.current)
+      ghostRef.current.style.transform = `translate(${x + 12}px, ${y + 12}px)`
+  }
+
+  const updateDropFromPoint = (x: number, y: number) => {
+    const el = document.elementFromPoint(x, y) as HTMLElement | null
+    const dropEl = el?.closest('[data-drop-dir]') as HTMLElement | null
+    const dir = dropEl?.getAttribute('data-drop-dir') ?? null
+    dropDirRef.current = dir
+    setDropDir(dir)
+  }
+
+  const startPointerDrag = useCallback(
+    (e: React.PointerEvent, sourcePath: string) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return
+      dragState.current = {
+        source: sourcePath,
+        startX: e.clientX,
+        startY: e.clientY,
+        started: false,
+        touch: e.pointerType === 'touch',
+      }
+
+      const onMove = (ev: PointerEvent) => {
+        const st = dragState.current
+        if (!st) return
+        const dx = Math.abs(ev.clientX - st.startX)
+        const dy = Math.abs(ev.clientY - st.startY)
+        if (!st.started) {
+          if (st.touch) {
+            // Movement before the hold timer = the user is scrolling, not dragging.
+            if (dx > 8 || dy > 8) endDrag(false)
+            return
+          }
+          if (dx > DRAG_THRESHOLD || dy > DRAG_THRESHOLD) {
+            st.started = true
+            beginActiveDrag(st.source)
+          } else return
+        }
+        positionGhost(ev.clientX, ev.clientY)
+        updateDropFromPoint(ev.clientX, ev.clientY)
+      }
+
+      const onUp = () => endDrag(true)
+
+      moveHandler.current = onMove
+      upHandler.current = onUp
+      window.addEventListener('pointermove', onMove)
+      window.addEventListener('pointerup', onUp)
+      window.addEventListener('pointercancel', onUp)
+
+      if (e.pointerType === 'touch') {
+        holdTimer.current = setTimeout(() => {
+          const st = dragState.current
+          if (st && !st.started) {
+            st.started = true
+            beginActiveDrag(st.source)
+            positionGhost(st.startX, st.startY)
+            updateDropFromPoint(st.startX, st.startY)
+          }
+        }, TOUCH_HOLD_MS)
+      }
+    },
+    [beginActiveDrag, endDrag]
+  )
+
+  const consumeDrag = useCallback(() => {
+    if (justDragged.current) {
+      justDragged.current = false
+      return true
+    }
+    return false
+  }, [])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && dragState.current) endDrag(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [endDrag])
+
+  // ---- OS file upload via native drag/drop ----
+  const handleUploadDrop = useCallback(
+    async (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes('Files')) return
+      e.preventDefault()
+      const targetDir = dropDirRef.current ?? '/'
+      setDropDir(null)
+      dropDirRef.current = null
+      const files = await extractFilesFromDataTransfer(e.dataTransfer)
+      if (files.length === 0) return
+      if (files.length >= LARGE_UPLOAD_THRESHOLD) {
+        setPendingUpload({ dir: targetDir, files })
+      } else {
+        uploadFilesToDir(serverId, targetDir, files, () => refreshDir(targetDir))
+      }
     },
     [serverId, refreshDir]
   )
@@ -588,7 +703,6 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
     serverId,
     openFile: onOpenFile,
     refreshDir,
-    moveEntry,
     creating,
     beginCreate: (dir, type) => {
       setExpanded(dir, true)
@@ -603,40 +717,46 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
     },
     cancelRename: () => setRenaming(null),
     deleteEntry,
-    dropTarget,
-    setDropTarget,
+    dropDir,
+    startPointerDrag,
+    consumeDrag,
   }
 
   const sorted = rootChildren ? sortEntries(rootChildren.slice(0, 250)) : []
-  const rootDropActive = dropTarget === '/'
+  const rootDropActive = dropDir === '/'
 
   return (
     <TreeContext.Provider value={ctxValue}>
       <div
+        ref={scrollRef}
+        data-drop-dir="/"
         className="vsc-scroll h-full overflow-auto pb-8"
         style={
           rootDropActive
             ? {
                 backgroundColor:
-                  'color-mix(in srgb, var(--vsc-accent) 10%, transparent)',
+                  'color-mix(in srgb, var(--vsc-accent) 8%, transparent)',
               }
             : undefined
         }
         onDragOver={(e) => {
-          // Fires only over empty space (rows stopPropagation on dragover).
-          if (e.dataTransfer.types.includes('text/ptero-path')) {
+          if (e.dataTransfer.types.includes('Files')) {
             e.preventDefault()
-            setDropTarget('/')
+            const el = document.elementFromPoint(
+              e.clientX,
+              e.clientY
+            ) as HTMLElement | null
+            const dir =
+              el?.closest('[data-drop-dir]')?.getAttribute('data-drop-dir') ??
+              '/'
+            dropDirRef.current = dir
+            setDropDir(dir)
           }
         }}
-        onDrop={(e) => {
-          if (!e.dataTransfer.types.includes('text/ptero-path')) return
-          e.preventDefault()
-          const source = e.dataTransfer.getData('text/ptero-path')
-          const dest = dropTarget ?? '/'
-          setDropTarget(null)
-          if (source) moveEntry(source, dest)
+        onDragLeave={(e) => {
+          if (e.currentTarget === e.target) setDropDir(null)
         }}
+        onDrop={handleUploadDrop}
       >
         {creating?.dir === '/' && (
           <CreateRow dir="/" type={creating.type} depth={0} />
@@ -656,18 +776,60 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
           sorted.map((child) => {
             const childPath = joinPath('/', child.name)
             return child.isFile ? (
-              <FileNode
-                key={child.key}
-                file={child}
-                path={childPath}
-                depth={0}
-              />
+              <FileNode key={child.key} file={child} path={childPath} depth={0} />
             ) : (
               <DirNode key={child.key} path={childPath} depth={0} />
             )
           })
         )}
       </div>
+
+      {/* Floating drag ghost */}
+      {dragLabel && (
+        <div
+          ref={ghostRef}
+          className="pointer-events-none fixed left-0 top-0 z-[100] rounded-sm border border-[var(--vsc-accent)] bg-[var(--vsc-sidebar)] px-2 py-0.5 text-[12px] text-[var(--vsc-fg)] shadow-lg"
+        >
+          {dragLabel}
+        </div>
+      )}
+
+      {/* Large upload warning */}
+      <Dialog
+        open={!!pendingUpload}
+        onOpenChange={(o) => !o && setPendingUpload(null)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Large Upload Detected</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            You&apos;re about to upload{' '}
+            <strong>{pendingUpload?.files.length.toLocaleString()} files</strong>.
+            Uploading hundreds of files at once may impact your browser. For large
+            uploads, consider using SFTP instead.
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPendingUpload(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (pendingUpload)
+                  uploadFilesToDir(
+                    serverId,
+                    pendingUpload.dir,
+                    pendingUpload.files,
+                    () => refreshDir(pendingUpload.dir)
+                  )
+                setPendingUpload(null)
+              }}
+            >
+              Upload Anyway
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </TreeContext.Provider>
   )
 }

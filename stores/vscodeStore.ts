@@ -86,6 +86,39 @@ interface VscodeState {
 const inflightDirs = new Map<string, Promise<FileObject[]>>()
 const inflightContent = new Map<string, Promise<string | null>>()
 
+// Per-server session persistence (open tabs / active tab / expanded folders).
+const stateKey = (id: string) => `vscode:state:${id}`
+
+interface PersistedState {
+  tabs: OpenTab[]
+  activePath: string | null
+  expanded: Record<string, boolean>
+}
+
+const persistState = (s: VscodeState) => {
+  if (typeof window === 'undefined' || !s.serverId) return
+  try {
+    const data: PersistedState = {
+      tabs: s.tabs.map((t) => ({ ...t, dirty: false })),
+      activePath: s.activePath,
+      expanded: s.expanded,
+    }
+    window.localStorage.setItem(stateKey(s.serverId), JSON.stringify(data))
+  } catch {
+    // ignore quota / serialization errors
+  }
+}
+
+const loadPersisted = (id: string): PersistedState | null => {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(stateKey(id))
+    return raw ? (JSON.parse(raw) as PersistedState) : null
+  } catch {
+    return null
+  }
+}
+
 const LS_SIDEBAR = 'vscode:sidebarWidth'
 const LS_TERMINAL_H = 'vscode:terminalHeight'
 const LS_TERMINAL_OPEN = 'vscode:terminalOpen'
@@ -121,17 +154,18 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
   setServerId: (id) => {
     const current = get().serverId
     if (current === id) return
-    // Switching servers: wipe everything tied to the previous server.
+    // Switching servers: wipe transient caches, then restore the saved session.
     inflightDirs.clear()
     inflightContent.clear()
+    const saved = loadPersisted(id)
     set({
       serverId: id,
-      expanded: { '/': true },
+      expanded: saved?.expanded ?? { '/': true },
       dirCache: {},
       loadingDirs: {},
       contentCache: {},
-      tabs: [],
-      activePath: null,
+      tabs: saved?.tabs ?? [],
+      activePath: saved?.activePath ?? null,
     })
   },
 
@@ -199,10 +233,13 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
     const open = !get().expanded[path]
     set((s) => ({ expanded: { ...s.expanded, [path]: open } }))
     if (open) get().prefetchDir(path)
+    persistState(get())
   },
 
-  setExpanded: (path, value) =>
-    set((s) => ({ expanded: { ...s.expanded, [path]: value } })),
+  setExpanded: (path, value) => {
+    set((s) => ({ expanded: { ...s.expanded, [path]: value } }))
+    persistState(get())
+  },
 
   invalidateDir: (path) => {
     if (get().serverId) inflightDirs.delete(`${get().serverId}:${path}`)
@@ -223,6 +260,7 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
         activePath: tab.path,
       }
     })
+    persistState(get())
   },
 
   closeTab: (path) => {
@@ -237,6 +275,7 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
       }
       return { tabs, activePath }
     })
+    persistState(get())
   },
 
   openSettings: () => {
@@ -259,6 +298,7 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
         activePath: SETTINGS_PATH,
       }
     })
+    persistState(get())
   },
 
   closeOtherTabs: (path) => {
@@ -266,6 +306,7 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
       tabs: s.tabs.filter((t) => t.path === path),
       activePath: path,
     }))
+    persistState(get())
   },
 
   moveTab: (fromIndex, toIndex) => {
@@ -283,9 +324,13 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
       tabs.splice(toIndex, 0, moved)
       return { tabs }
     })
+    persistState(get())
   },
 
-  setActive: (path) => set({ activePath: path }),
+  setActive: (path) => {
+    set({ activePath: path })
+    persistState(get())
+  },
 
   setDirty: (path, dirty) =>
     set((s) => {
@@ -329,6 +374,7 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
         expanded,
       }
     })
+    persistState(get())
   },
 
   removePathFromState: (path) => {
@@ -345,6 +391,7 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
       }
       return { tabs, activePath, contentCache }
     })
+    persistState(get())
   },
 
   setSidebarWidth: (w) => {

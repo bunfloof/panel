@@ -7,7 +7,6 @@ import Editor, {
   type Monaco,
 } from '@monaco-editor/react'
 import type { editor as MonacoEditor } from 'monaco-editor'
-import { toast } from 'sonner'
 import { Download, FileQuestion } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useVscodeStore, SETTINGS_PATH } from '@/stores/vscodeStore'
@@ -15,7 +14,8 @@ import { useVscodeSettings } from '@/stores/vscodeSettingsStore'
 import { getFileContents, saveFileContents, getFileDownload } from '@/api/server/files'
 import { httpErrorToHuman } from '@/api/http'
 import { monacoLanguageFor } from '../lib/language'
-import { registerThemes } from '../lib/themes'
+import { registerThemes, VSCODE_EDITOR_FONT } from '../lib/themes'
+import { vscError } from '../lib/toast'
 import { Spinner } from '@/components/ui/spinner'
 import SettingsView from './SettingsView'
 
@@ -81,7 +81,7 @@ export default function MonacoEditorPane({ serverId }: Props) {
         setCachedContent(path, value)
         setDirty(path, false)
       } catch (e) {
-        toast.error(httpErrorToHuman(e))
+        vscError(httpErrorToHuman(e))
       }
     },
     [serverId, setCachedContent, setDirty]
@@ -143,7 +143,7 @@ export default function MonacoEditorPane({ serverId }: Props) {
     if (activeContent === undefined) {
       getFileContents(serverId, path, false)
         .then((c) => setCachedContent(path, c))
-        .catch((e) => toast.error(httpErrorToHuman(e)))
+        .catch((e) => vscError(httpErrorToHuman(e)))
       return
     }
 
@@ -233,24 +233,32 @@ export default function MonacoEditorPane({ serverId }: Props) {
 
   return (
     <div className="relative h-full w-full bg-[var(--vsc-bg)]">
-      <Editor
-        beforeMount={beforeMount}
-        onMount={onMount}
-        theme={theme}
-        options={{
-          fontSize,
-          lineHeight: Math.round(fontSize * 1.5),
-          minimap: { enabled: minimap },
-          wordWrap,
-          renderWhitespace,
-          scrollBeyondLastLine: false,
-          smoothScrolling: true,
-          automaticLayout: true,
-          tabSize,
-          fixedOverflowWidgets: true,
-          padding: { top: 4 },
-        }}
-      />
+      {/* Hide (don't unmount) the editor when previewing an image / settings so
+          the previous file's minimap & content can't bleed through. */}
+      <div
+        className="absolute inset-0"
+        style={{ display: showEditor ? 'block' : 'none' }}
+      >
+        <Editor
+          beforeMount={beforeMount}
+          onMount={onMount}
+          theme={theme}
+          options={{
+            fontSize,
+            fontFamily: VSCODE_EDITOR_FONT,
+            lineHeight: Math.round(fontSize * 1.5),
+            minimap: { enabled: minimap },
+            wordWrap,
+            renderWhitespace,
+            scrollBeyondLastLine: false,
+            smoothScrolling: true,
+            automaticLayout: true,
+            tabSize,
+            fixedOverflowWidgets: true,
+            padding: { top: 4 },
+          }}
+        />
+      </div>
 
       {isSettings && <SettingsView />}
 
@@ -338,10 +346,10 @@ function BinaryPreview({
             const url = await getFileDownload(serverId, path)
             window.open(url, '_blank')
           } catch (e) {
-            toast.error(httpErrorToHuman(e))
+            vscError(httpErrorToHuman(e))
           }
         }}
-        className="flex items-center gap-2 rounded-sm bg-[var(--vsc-accent)] px-3 py-1.5 text-sm text-[var(--vsc-accent-fg)] hover:opacity-90"
+        className="flex cursor-pointer items-center gap-2 rounded-sm bg-[var(--vsc-accent)] px-3 py-1.5 text-sm text-[var(--vsc-accent-fg)] hover:opacity-90"
       >
         <Download className="h-4 w-4" />
         Download

@@ -25,7 +25,7 @@ export default function Breadcrumb() {
   }
 
   return (
-    <div className="flex h-[22px] shrink-0 items-center overflow-x-auto whitespace-nowrap border-b border-[var(--vsc-border)] bg-[var(--vsc-bg)] px-3 text-[12px] text-[var(--vsc-fg-muted)]">
+    <div className="vsc-scroll-x flex h-[22px] shrink-0 items-center overflow-x-auto whitespace-nowrap bg-[var(--vsc-bg)] px-3 text-[12px] text-[var(--vsc-fg-muted)]">
       {parts.map((part, i) => {
         const isLast = i === parts.length - 1
         return (
@@ -34,7 +34,7 @@ export default function Breadcrumb() {
             <button
               onClick={() => !isLast && revealDir(i)}
               className={`flex items-center gap-1 px-1 hover:text-[var(--vsc-fg)] ${
-                isLast ? 'text-[var(--vsc-fg)]' : ''
+                isLast ? 'text-[var(--vsc-fg)]' : 'cursor-pointer'
               }`}
             >
               {isLast && <Icon className={`h-3.5 w-3.5 ${className}`} />}

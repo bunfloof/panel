@@ -10,6 +10,8 @@ export interface VscodeSettings {
   minimap: boolean
   autoSave: boolean
   renderWhitespace: 'none' | 'selection' | 'all'
+  activityBar: boolean
+  terminalFontSize: number
 }
 
 const DEFAULTS: VscodeSettings = {
@@ -20,6 +22,8 @@ const DEFAULTS: VscodeSettings = {
   minimap: true,
   autoSave: true,
   renderWhitespace: 'selection',
+  activityBar: true,
+  terminalFontSize: 12,
 }
 
 const LS_KEY = 'vscode:settings'
@@ -52,6 +56,8 @@ const persist = (s: VscodeSettings) => {
       minimap: s.minimap,
       autoSave: s.autoSave,
       renderWhitespace: s.renderWhitespace,
+      activityBar: s.activityBar,
+      terminalFontSize: s.terminalFontSize,
     })
   )
 }

@@ -19,6 +19,7 @@ import {
   Settings as SettingsIcon,
   Maximize2,
   Minimize2,
+  PanelLeft,
 } from 'lucide-react'
 import { useServerStore } from '@/stores/serverStore'
 import { useShallow } from 'zustand/react/shallow'
@@ -26,12 +27,12 @@ import { useVscodeStore, SETTINGS_PATH } from '@/stores/vscodeStore'
 import { useVscodeSettings } from '@/stores/vscodeSettingsStore'
 import { FileObject } from '@/api/server/files'
 import { isImageName, monacoLanguageFor } from './lib/language'
-import { uiCssVars, getTheme } from './lib/themes'
+import { uiCssVars, getTheme, VSCODE_UI_FONT } from './lib/themes'
 import FileTree from './components/FileTree'
 import EditorTabs from './components/EditorTabs'
 import Breadcrumb from './components/Breadcrumb'
 import MonacoEditorPane from './components/MonacoEditorPane'
-import TerminalPanel from './components/TerminalPanel'
+import BottomPanel from './components/BottomPanel'
 import { Spinner } from '@/components/ui/spinner'
 import './vscode.css'
 
@@ -69,6 +70,7 @@ export default function VscodePage() {
 
   const theme = useVscodeSettings((s) => s.theme)
   const wordWrap = useVscodeSettings((s) => s.wordWrap)
+  const activityBar = useVscodeSettings((s) => s.activityBar)
   const setSetting = useVscodeSettings((s) => s.set)
 
   const rootRef = useRef<HTMLDivElement>(null)
@@ -98,10 +100,10 @@ export default function VscodePage() {
     return () => window.removeEventListener('resize', recalc)
   }, [fullscreen])
 
-  // Resizer drag handling.
+  // Resizer drag handling (pointer events so it works on touch/iPad too).
   useEffect(() => {
     if (!dragging) return
-    const onMove = (e: MouseEvent) => {
+    const onMove = (e: PointerEvent) => {
       if (dragging === 'sidebar') {
         const rect = sidebarRef.current?.getBoundingClientRect()
         if (rect) setSidebarWidth(e.clientX - rect.left)
@@ -110,12 +112,18 @@ export default function VscodePage() {
         if (rect) setTerminalHeight(rect.bottom - e.clientY)
       }
     }
-    const onUp = () => setDragging(null)
-    document.addEventListener('mousemove', onMove)
-    document.addEventListener('mouseup', onUp)
+    const onUp = () => {
+      setDragging(null)
+      document.body.style.userSelect = ''
+    }
+    document.body.style.userSelect = 'none'
+    document.addEventListener('pointermove', onMove)
+    document.addEventListener('pointerup', onUp)
+    document.addEventListener('pointercancel', onUp)
     return () => {
-      document.removeEventListener('mousemove', onMove)
-      document.removeEventListener('mouseup', onUp)
+      document.removeEventListener('pointermove', onMove)
+      document.removeEventListener('pointerup', onUp)
+      document.removeEventListener('pointercancel', onUp)
     }
   }, [dragging, setSidebarWidth, setTerminalHeight])
 
@@ -201,8 +209,13 @@ export default function VscodePage() {
       className={`flex w-full flex-col overflow-hidden bg-[var(--vsc-bg)] text-[var(--vsc-fg)] ${
         fullscreen ? 'fixed inset-0 z-[60]' : ''
       }`}
-      style={{ height: height || undefined, ...uiCssVars(theme) }}
+      style={{
+        height: height || undefined,
+        fontFamily: VSCODE_UI_FONT,
+        ...uiCssVars(theme),
+      }}
       onPointerDown={refreshVisible}
+      onMouseMove={refreshVisible}
     >
       {/* Top toolbar / title bar */}
       <div className="flex h-[30px] shrink-0 items-center justify-between border-b border-[var(--vsc-border)] bg-[var(--vsc-tabbar)] px-2">
@@ -211,6 +224,13 @@ export default function VscodePage() {
           <span className="truncate">{server?.name || 'Editor'}</span>
         </div>
         <div className="flex items-center gap-0.5">
+          <ToolbarBtn
+            title={activityBar ? 'Hide Activity Bar' : 'Show Activity Bar'}
+            active={activityBar}
+            onClick={() => setSetting('activityBar', !activityBar)}
+          >
+            <PanelLeft className="h-4 w-4" />
+          </ToolbarBtn>
           <ToolbarBtn
             title="Save (Ctrl+S)"
             onClick={() => document.dispatchEvent(new CustomEvent('vscode:save'))}
@@ -249,14 +269,15 @@ export default function VscodePage() {
 
       <div className="flex min-h-0 flex-1">
         {/* Activity bar */}
-        <div className="flex w-[48px] shrink-0 flex-col items-center bg-[var(--vsc-activitybar)] py-1">
+        {activityBar && (
+        <div className="flex w-[48px] shrink-0 flex-col items-center border-r border-[var(--vsc-border)] bg-[var(--vsc-activitybar)] py-1">
           <div className="flex h-10 w-full items-center justify-center border-l-2 border-[var(--vsc-fg)] text-[var(--vsc-fg)]">
             <Files className="h-6 w-6" />
           </div>
           <button
             onClick={() => setTerminalOpen(!terminalOpen)}
             title="Toggle Terminal"
-            className={`flex h-10 w-full items-center justify-center border-l-2 ${
+            className={`flex h-10 w-full cursor-pointer items-center justify-center border-l-2 ${
               terminalOpen
                 ? 'border-[var(--vsc-fg)] text-[var(--vsc-fg)]'
                 : 'border-transparent text-[var(--vsc-fg-muted)] hover:text-[var(--vsc-fg)]'
@@ -268,11 +289,12 @@ export default function VscodePage() {
           <button
             onClick={openSettings}
             title="Settings"
-            className="flex h-10 w-full items-center justify-center border-l-2 border-transparent text-[var(--vsc-fg-muted)] hover:text-[var(--vsc-fg)]"
+            className="flex h-10 w-full cursor-pointer items-center justify-center border-l-2 border-transparent text-[var(--vsc-fg-muted)] hover:text-[var(--vsc-fg)]"
           >
             <SettingsIcon className="h-6 w-6" />
           </button>
         </div>
+        )}
 
         {/* Sidebar (Explorer) */}
         <div
@@ -349,7 +371,7 @@ export default function VscodePage() {
                 onStart={() => setDragging('terminal')}
               />
               <div style={{ height: terminalHeight }} className="shrink-0">
-                <TerminalPanel
+                <BottomPanel
                   serverId={serverId}
                   onClose={() => setTerminalOpen(false)}
                 />
@@ -360,7 +382,7 @@ export default function VscodePage() {
       </div>
 
       {/* Status bar */}
-      <div className="flex h-[22px] shrink-0 items-center justify-between bg-[var(--vsc-accent)] px-3 text-[12px] text-[var(--vsc-accent-fg)]">
+      <div className="flex h-[22px] shrink-0 items-center justify-between border-t border-[var(--vsc-border)] bg-[var(--vsc-status-bg)] px-3 text-[12px] text-[var(--vsc-status-fg)]">
         <div className="flex items-center gap-3">
           <span className="truncate">
             {activeTab
@@ -402,7 +424,7 @@ function ToolbarBtn({
     <button
       title={title}
       onClick={onClick}
-      className={`flex h-6 w-6 items-center justify-center rounded-sm hover:bg-white/10 ${
+      className={`flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm hover:bg-white/10 ${
         active ? 'text-[var(--vsc-fg)]' : 'text-[var(--vsc-fg-muted)]'
       }`}
       style={active ? { background: 'color-mix(in srgb, var(--vsc-accent) 30%, transparent)' } : undefined}
@@ -425,7 +447,7 @@ function IconBtn({
     <button
       title={title}
       onClick={onClick}
-      className="flex h-6 w-6 items-center justify-center rounded-sm text-[var(--vsc-fg-muted)] hover:bg-white/10 hover:text-[var(--vsc-fg)]"
+      className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm text-[var(--vsc-fg-muted)] hover:bg-white/10 hover:text-[var(--vsc-fg)]"
     >
       {children}
     </button>
@@ -444,23 +466,22 @@ function Resizer({
   const isV = orientation === 'vertical'
   return (
     <div
-      onMouseDown={(e) => {
+      onPointerDown={(e) => {
         e.preventDefault()
         onStart()
       }}
-      className={`group relative z-10 shrink-0 ${
-        isV ? 'w-px cursor-ew-resize' : 'h-px cursor-ns-resize'
-      } bg-[var(--vsc-border)]`}
+      className={`relative z-10 shrink-0 touch-none ${
+        isV
+          ? 'w-px cursor-ew-resize hover:bg-[var(--vsc-accent)]'
+          : 'h-px cursor-ns-resize hover:bg-[var(--vsc-accent)]'
+      }`}
+      style={{ backgroundColor: active ? 'var(--vsc-accent)' : 'var(--vsc-border)' }}
     >
+      {/* Wider invisible hit area for easier grabbing (visible line stays 1px). */}
       <div
         className={`absolute ${
-          isV ? '-left-1 -right-1 top-0 bottom-0' : '-top-1 -bottom-1 left-0 right-0'
+          isV ? '-left-1 -right-1 inset-y-0' : '-top-1 -bottom-1 inset-x-0'
         }`}
-        style={
-          active
-            ? { background: 'var(--vsc-accent)' }
-            : undefined
-        }
       />
     </div>
   )
