@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import { Play, Square, RotateCw, Minus, Plus, X, RefreshCw } from 'lucide-react'
+import { Play, Square, RotateCw, Minus, Plus, X } from 'lucide-react'
 import { useServerStore } from '@/stores/serverStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
 import { useVscodeSettings } from '@/stores/vscodeSettingsStore'
@@ -27,7 +27,6 @@ export default function BottomPanel({ serverId, onClose }: Props) {
 
   const [tab, setTab] = useState<Tab>('terminal')
   const [stopRequested, setStopRequested] = useState(false)
-  const [portsReload, setPortsReload] = useState(0)
 
   useEffect(() => {
     if (status === 'offline' || status == null) setStopRequested(false)
@@ -37,6 +36,14 @@ export default function BottomPanel({ serverId, onClose }: Props) {
   const offline = status === 'offline' || status == null
   const running = status === 'running'
   const killMode = stopRequested || status === 'stopping'
+
+  // Status dot reflects the server state (not the websocket).
+  const statusColor =
+    status === 'running'
+      ? 'bg-green-500'
+      : status === 'starting' || status === 'stopping' || status === 'restoring_backup'
+      ? 'bg-amber-400'
+      : 'bg-red-500'
 
   const onStopOrKill = () => {
     if (killMode) sendPowerAction('kill')
@@ -55,18 +62,14 @@ export default function BottomPanel({ serverId, onClose }: Props) {
           <PanelTab label="Ports" active={tab === 'ports'} onClick={() => setTab('ports')} />
           {tab === 'terminal' && (
             <span className="flex items-center gap-1.5 text-[11px] text-[var(--vsc-fg-muted)]">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  isConnected ? 'bg-green-500' : 'bg-zinc-600'
-                }`}
-              />
-              {isConnected ? status ?? 'connected' : 'connecting…'}
+              <span className={`h-2 w-2 rounded-full ${statusColor}`} />
+              {status ?? 'offline'}
             </span>
           )}
         </div>
 
         <div className="flex items-center gap-1">
-          {tab === 'terminal' ? (
+          {tab === 'terminal' && (
             <>
               <IconBtn title="Start" disabled={disabled || running} onClick={() => sendPowerAction('start')}>
                 <Play className="h-3.5 w-3.5" />
@@ -95,13 +98,9 @@ export default function BottomPanel({ serverId, onClose }: Props) {
               >
                 <Plus className="h-3.5 w-3.5" />
               </IconBtn>
+              <div className="mx-1 h-4 w-px bg-[var(--vsc-border)]" />
             </>
-          ) : (
-            <IconBtn title="Refresh ports" onClick={() => setPortsReload((n) => n + 1)}>
-              <RefreshCw className="h-3.5 w-3.5" />
-            </IconBtn>
           )}
-          <div className="mx-1 h-4 w-px bg-[var(--vsc-border)]" />
           <IconBtn title="Close panel" onClick={onClose}>
             <X className="h-3.5 w-3.5" />
           </IconBtn>
@@ -113,7 +112,7 @@ export default function BottomPanel({ serverId, onClose }: Props) {
         {tab === 'terminal' ? (
           <TerminalBody serverId={serverId} />
         ) : (
-          <PortsPanel serverId={serverId} reloadSignal={portsReload} />
+          <PortsPanel serverId={serverId} />
         )}
       </div>
     </div>

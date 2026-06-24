@@ -482,3 +482,30 @@ export const uiCssVars = (id: string): React.CSSProperties => {
     '--vsc-status-fg': ui.statusFg ?? ui.accentFg,
   } as React.CSSProperties
 }
+
+/**
+ * Map the active VSCode theme onto the panel's shadcn CSS variables. Wrapping a
+ * shadcn-styled component (e.g. the shared upload overlay) in an element with
+ * these vars re-themes it to match VSCode without rewriting the component.
+ */
+export const shadcnOverrideVars = (id: string): React.CSSProperties => {
+  const t = getTheme(id)
+  const ui = t.ui
+  const widget = t.editor['editorWidget.background'] || ui.sidebar
+  return {
+    '--background': widget,
+    '--foreground': ui.fg,
+    '--card': widget,
+    '--card-foreground': ui.fg,
+    '--popover': ui.sidebar,
+    '--popover-foreground': ui.fg,
+    '--muted': ui.tabInactive,
+    '--muted-foreground': ui.fgMuted,
+    '--accent': ui.accent,
+    '--accent-foreground': ui.accentFg,
+    '--border': ui.border,
+    '--input': ui.inputBg,
+    '--destructive': '#f14c4c',
+    '--ring': ui.accent,
+  } as React.CSSProperties
+}

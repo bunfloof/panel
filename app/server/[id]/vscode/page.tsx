@@ -27,7 +27,8 @@ import { useVscodeStore, SETTINGS_PATH } from '@/stores/vscodeStore'
 import { useVscodeSettings } from '@/stores/vscodeSettingsStore'
 import { FileObject } from '@/api/server/files'
 import { isImageName, monacoLanguageFor } from './lib/language'
-import { uiCssVars, getTheme, VSCODE_UI_FONT } from './lib/themes'
+import { uiCssVars, getTheme, VSCODE_UI_FONT, shadcnOverrideVars } from './lib/themes'
+import UploadOverlay from '@/components/UploadOverlay'
 import FileTree from './components/FileTree'
 import EditorTabs from './components/EditorTabs'
 import Breadcrumb from './components/Breadcrumb'
@@ -71,6 +72,7 @@ export default function VscodePage() {
   const theme = useVscodeSettings((s) => s.theme)
   const wordWrap = useVscodeSettings((s) => s.wordWrap)
   const activityBar = useVscodeSettings((s) => s.activityBar)
+  const explorerOpen = useVscodeSettings((s) => s.explorerOpen)
   const setSetting = useVscodeSettings((s) => s.set)
 
   const rootRef = useRef<HTMLDivElement>(null)
@@ -271,9 +273,17 @@ export default function VscodePage() {
         {/* Activity bar */}
         {activityBar && (
         <div className="flex w-[48px] shrink-0 flex-col items-center border-r border-[var(--vsc-border)] bg-[var(--vsc-activitybar)] py-1">
-          <div className="flex h-10 w-full items-center justify-center border-l-2 border-[var(--vsc-fg)] text-[var(--vsc-fg)]">
+          <button
+            onClick={() => setSetting('explorerOpen', !explorerOpen)}
+            title="Explorer"
+            className={`flex h-10 w-full cursor-pointer items-center justify-center border-l-2 ${
+              explorerOpen
+                ? 'border-[var(--vsc-fg)] text-[var(--vsc-fg)]'
+                : 'border-transparent text-[var(--vsc-fg-muted)] hover:text-[var(--vsc-fg)]'
+            }`}
+          >
             <Files className="h-6 w-6" />
-          </div>
+          </button>
           <button
             onClick={() => setTerminalOpen(!terminalOpen)}
             title="Toggle Terminal"
@@ -297,6 +307,7 @@ export default function VscodePage() {
         )}
 
         {/* Sidebar (Explorer) */}
+        {explorerOpen && (
         <div
           ref={sidebarRef}
           className="flex shrink-0 flex-col bg-[var(--vsc-sidebar)]"
@@ -347,13 +358,16 @@ export default function VscodePage() {
             <FileTree serverId={serverId} onOpenFile={openFile} />
           </div>
         </div>
+        )}
 
         {/* Sidebar resize handle */}
-        <Resizer
-          orientation="vertical"
-          active={dragging === 'sidebar'}
-          onStart={() => setDragging('sidebar')}
-        />
+        {explorerOpen && (
+          <Resizer
+            orientation="vertical"
+            active={dragging === 'sidebar'}
+            onStart={() => setDragging('sidebar')}
+          />
+        )}
 
         {/* Editor area */}
         <div ref={workbenchRef} className="flex min-w-0 flex-1 flex-col">
@@ -405,6 +419,11 @@ export default function VscodePage() {
           }`}
         />
       )}
+
+      {/* VSCode-themed copy of the upload overlay (the global one hides on this route). */}
+      <div style={shadcnOverrideVars(theme)}>
+        <UploadOverlay forceShow />
+      </div>
     </div>
   )
 }

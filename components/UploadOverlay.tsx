@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useFilesStore, formatFileSize } from '@/stores/filesStore'
 import { useShallow } from 'zustand/react/shallow'
+import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
 
 // Maximum number of items to display at once to prevent performance issues
@@ -74,7 +75,12 @@ function ProgressRing({
 
 type Tab = 'in-progress' | 'completed' | 'failed'
 
-export default function UploadOverlay() {
+export default function UploadOverlay({
+  forceShow = false,
+}: {
+  forceShow?: boolean
+}) {
+  const pathname = usePathname()
   const [activeTab, setActiveTab] = useState<Tab>('in-progress')
 
   // Use useShallow for stable references to prevent unnecessary re-renders
@@ -155,6 +161,9 @@ export default function UploadOverlay() {
     clearCompletedUploads()
     clearFailedUploads()
   }
+
+  // The VSCode page renders its own theme-matched copy of this overlay.
+  if (!forceShow && pathname?.includes('/vscode')) return null
 
   return (
     <AnimatePresence mode="wait">

@@ -11,18 +11,20 @@ export interface VscodeSettings {
   autoSave: boolean
   renderWhitespace: 'none' | 'selection' | 'all'
   activityBar: boolean
+  explorerOpen: boolean
   terminalFontSize: number
 }
 
 const DEFAULTS: VscodeSettings = {
-  theme: 'vs-dark',
+  theme: 'github-dark',
   wordWrap: 'off',
-  fontSize: 13,
+  fontSize: 14,
   tabSize: 2,
   minimap: true,
   autoSave: true,
   renderWhitespace: 'selection',
   activityBar: true,
+  explorerOpen: true,
   terminalFontSize: 12,
 }
 
@@ -57,6 +59,7 @@ const persist = (s: VscodeSettings) => {
       autoSave: s.autoSave,
       renderWhitespace: s.renderWhitespace,
       activityBar: s.activityBar,
+      explorerOpen: s.explorerOpen,
       terminalFontSize: s.terminalFontSize,
     })
   )

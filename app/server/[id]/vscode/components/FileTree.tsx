@@ -42,14 +42,6 @@ import {
   VscMenuItem,
   VscMenuSeparator,
 } from './vsc-menu'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
 
 const sortEntries = (files: FileObject[]): FileObject[] =>
   [...files].sort((a, b) => {
@@ -76,6 +68,8 @@ interface TreeCtx {
   dropDir: string | null
   startPointerDrag: (e: React.PointerEvent, sourcePath: string) => void
   consumeDrag: () => boolean
+  onFilesDragOver: (e: React.DragEvent, dir: string) => void
+  onFilesDrop: (e: React.DragEvent, dir: string) => void
 }
 
 const TreeContext = createContext<TreeCtx | null>(null)
@@ -179,6 +173,8 @@ function FileNode({ file, path, depth }: { file: FileObject; path: string; depth
         <div
           data-drop-dir={parentDir}
           onPointerDown={(e) => ctx.startPointerDrag(e, path)}
+          onDragOver={(e) => ctx.onFilesDragOver(e, parentDir)}
+          onDrop={(e) => ctx.onFilesDrop(e, parentDir)}
           onClick={() => {
             if (ctx.consumeDrag()) return
             ctx.openFile(file, path)
@@ -273,6 +269,8 @@ function DirNode({ path, depth }: { path: string; depth: number }) {
             <div
               data-drop-dir={path}
               onPointerDown={(e) => ctx.startPointerDrag(e, path)}
+              onDragOver={(e) => ctx.onFilesDragOver(e, path)}
+              onDrop={(e) => ctx.onFilesDrop(e, path)}
               onClick={() => {
                 if (ctx.consumeDrag()) return
                 toggleExpanded(path)
@@ -345,6 +343,7 @@ function DirChildren({
   loading: boolean
   entries: FileObject[] | undefined
 }) {
+  const ctx = useTree()
   if (entries === undefined) {
     return loading ? (
       <div
@@ -360,6 +359,8 @@ function DirChildren({
     return (
       <div
         data-drop-dir={path}
+        onDragOver={(e) => ctx.onFilesDragOver(e, path)}
+        onDrop={(e) => ctx.onFilesDrop(e, path)}
         className="py-0.5 text-[12px] italic text-[var(--vsc-fg-muted)]"
         style={{ paddingLeft: ROW_BASE_PADDING + depth * INDENT + 16 }}
       >
@@ -681,19 +682,28 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
   }, [endDrag])
 
   // ---- OS file upload via native drag/drop ----
-  const handleUploadDrop = useCallback(
-    async (e: React.DragEvent) => {
+  const onFilesDragOver = useCallback((e: React.DragEvent, dir: string) => {
+    if (!e.dataTransfer.types.includes('Files')) return
+    e.preventDefault()
+    e.stopPropagation()
+    e.dataTransfer.dropEffect = 'copy'
+    dropDirRef.current = dir
+    setDropDir(dir)
+  }, [])
+
+  const onFilesDrop = useCallback(
+    async (e: React.DragEvent, dir: string) => {
       if (!e.dataTransfer.types.includes('Files')) return
       e.preventDefault()
-      const targetDir = dropDirRef.current ?? '/'
+      e.stopPropagation()
       setDropDir(null)
       dropDirRef.current = null
       const files = await extractFilesFromDataTransfer(e.dataTransfer)
       if (files.length === 0) return
       if (files.length >= LARGE_UPLOAD_THRESHOLD) {
-        setPendingUpload({ dir: targetDir, files })
+        setPendingUpload({ dir, files })
       } else {
-        uploadFilesToDir(serverId, targetDir, files, () => refreshDir(targetDir))
+        uploadFilesToDir(serverId, dir, files, () => refreshDir(dir))
       }
     },
     [serverId, refreshDir]
@@ -720,6 +730,8 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
     dropDir,
     startPointerDrag,
     consumeDrag,
+    onFilesDragOver,
+    onFilesDrop,
   }
 
   const sorted = rootChildren ? sortEntries(rootChildren.slice(0, 250)) : []
@@ -739,24 +751,11 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
               }
             : undefined
         }
-        onDragOver={(e) => {
-          if (e.dataTransfer.types.includes('Files')) {
-            e.preventDefault()
-            const el = document.elementFromPoint(
-              e.clientX,
-              e.clientY
-            ) as HTMLElement | null
-            const dir =
-              el?.closest('[data-drop-dir]')?.getAttribute('data-drop-dir') ??
-              '/'
-            dropDirRef.current = dir
-            setDropDir(dir)
-          }
-        }}
+        onDragOver={(e) => onFilesDragOver(e, '/')}
         onDragLeave={(e) => {
           if (e.currentTarget === e.target) setDropDir(null)
         }}
-        onDrop={handleUploadDrop}
+        onDrop={(e) => onFilesDrop(e, '/')}
       >
         {creating?.dir === '/' && (
           <CreateRow dir="/" type={creating.type} depth={0} />
@@ -794,42 +793,52 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
         </div>
       )}
 
-      {/* Large upload warning */}
-      <Dialog
-        open={!!pendingUpload}
-        onOpenChange={(o) => !o && setPendingUpload(null)}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Large Upload Detected</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            You&apos;re about to upload{' '}
-            <strong>{pendingUpload?.files.length.toLocaleString()} files</strong>.
-            Uploading hundreds of files at once may impact your browser. For large
-            uploads, consider using SFTP instead.
-          </p>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPendingUpload(null)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() => {
-                if (pendingUpload)
+      {/* Large upload warning (VSCode-themed) */}
+      {pendingUpload && (
+        <div
+          className="fixed inset-0 z-[120] flex items-start justify-center bg-black/50 pt-[15vh]"
+          onClick={() => setPendingUpload(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-[460px] max-w-[90vw] rounded-[6px] border border-[var(--vsc-border)] bg-[var(--vsc-sidebar)] text-[var(--vsc-fg)] shadow-[0_8px_30px_rgba(0,0,0,0.5)]"
+          >
+            <div className="px-4 py-3 text-[14px] font-semibold">
+              Large Upload Detected
+            </div>
+            <div className="px-4 pb-3 text-[13px] text-[var(--vsc-fg-muted)]">
+              You&apos;re about to upload{' '}
+              <strong className="text-[var(--vsc-fg)]">
+                {pendingUpload.files.length.toLocaleString()} files
+              </strong>
+              . Uploading hundreds of files at once may impact your browser. For
+              large uploads, consider using SFTP instead.
+            </div>
+            <div className="flex justify-end gap-2 px-4 py-3">
+              <button
+                onClick={() => setPendingUpload(null)}
+                className="cursor-pointer rounded-[3px] border border-[var(--vsc-border)] px-3 py-1 text-[13px] text-[var(--vsc-fg)] hover:bg-[var(--vsc-hover)]"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
                   uploadFilesToDir(
                     serverId,
                     pendingUpload.dir,
                     pendingUpload.files,
                     () => refreshDir(pendingUpload.dir)
                   )
-                setPendingUpload(null)
-              }}
-            >
-              Upload Anyway
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+                  setPendingUpload(null)
+                }}
+                className="cursor-pointer rounded-[3px] bg-[var(--vsc-accent)] px-3 py-1 text-[13px] text-[var(--vsc-accent-fg)] hover:opacity-90"
+              >
+                Upload Anyway
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </TreeContext.Provider>
   )
 }

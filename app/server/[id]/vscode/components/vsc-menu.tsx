@@ -1,48 +1,53 @@
 'use client'
 
 import React from 'react'
+import * as ContextMenuPrimitive from '@radix-ui/react-context-menu'
 import { cn } from '@/lib/utils'
-import {
-  ContextMenu,
-  ContextMenuTrigger,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-} from '@/components/ui/context-menu'
 import { uiCssVars } from '../lib/themes'
 import { useVscodeSettings } from '@/stores/vscodeSettingsStore'
 
-export { ContextMenu, ContextMenuTrigger }
+export const ContextMenu = ContextMenuPrimitive.Root
+export const ContextMenuTrigger = ContextMenuPrimitive.Trigger
 
 export function VscMenuContent({
   className,
   style,
   ...props
-}: React.ComponentProps<typeof ContextMenuContent>) {
+}: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
   const theme = useVscodeSettings((s) => s.theme)
   return (
-    <ContextMenuContent
-      className={cn('rounded-[3px] border p-1 shadow-lg', className)}
-      style={{
-        ...uiCssVars(theme),
-        background: 'var(--vsc-sidebar)',
-        color: 'var(--vsc-fg)',
-        borderColor: 'var(--vsc-border)',
-        ...style,
-      }}
-      {...props}
-    />
+    <ContextMenuPrimitive.Portal>
+      <ContextMenuPrimitive.Content
+        className={cn(
+          'z-50 min-w-[9rem] overflow-hidden rounded-[5px] border p-1 shadow-[0_2px_8px_rgba(0,0,0,0.36)]',
+          className
+        )}
+        style={{
+          ...uiCssVars(theme),
+          background: 'var(--vsc-sidebar)',
+          color: 'var(--vsc-fg)',
+          borderColor: 'var(--vsc-border)',
+          ...style,
+        }}
+        {...props}
+      />
+    </ContextMenuPrimitive.Portal>
   )
 }
 
 export function VscMenuItem({
   className,
+  variant = 'default',
   ...props
-}: React.ComponentProps<typeof ContextMenuItem>) {
+}: React.ComponentProps<typeof ContextMenuPrimitive.Item> & {
+  variant?: 'default' | 'destructive'
+}) {
   return (
-    <ContextMenuItem
+    <ContextMenuPrimitive.Item
       className={cn(
-        'cursor-pointer rounded-[3px] text-[var(--vsc-fg)] focus:bg-[var(--vsc-accent)] focus:text-white data-[variant=destructive]:text-red-400 data-[variant=destructive]:focus:bg-red-500/20 data-[variant=destructive]:focus:text-red-300',
+        'relative flex h-[22px] cursor-pointer items-center rounded-[3px] px-2 text-[13px] outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-[var(--vsc-accent)] data-[highlighted]:text-white',
+        variant === 'destructive' &&
+          'text-red-400 data-[highlighted]:bg-red-500/25 data-[highlighted]:text-red-200',
         className
       )}
       {...props}
@@ -53,10 +58,10 @@ export function VscMenuItem({
 export function VscMenuSeparator({
   className,
   ...props
-}: React.ComponentProps<typeof ContextMenuSeparator>) {
+}: React.ComponentProps<typeof ContextMenuPrimitive.Separator>) {
   return (
-    <ContextMenuSeparator
-      className={cn('bg-[var(--vsc-border)]', className)}
+    <ContextMenuPrimitive.Separator
+      className={cn('my-1 h-px bg-[var(--vsc-border)]', className)}
       {...props}
     />
   )
