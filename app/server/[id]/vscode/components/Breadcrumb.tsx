@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { ChevronRight } from 'lucide-react'
+import { VscChevronRight } from 'react-icons/vsc'
 import { useVscodeStore, SETTINGS_PATH } from '@/stores/vscodeStore'
 import { fileIconFor } from '../lib/language'
 
@@ -32,7 +32,7 @@ export default function Breadcrumb({ groupId }: { groupId: string }) {
         const isLast = i === parts.length - 1
         return (
           <span key={i} className="flex items-center">
-            {i > 0 && <ChevronRight className="h-3.5 w-3.5 opacity-50" />}
+            {i > 0 && <VscChevronRight className="h-3.5 w-3.5 opacity-50" />}
             <button
               onClick={() => !isLast && revealDir(i)}
               className={`flex items-center gap-1 px-1 hover:text-[var(--vsc-fg)] ${

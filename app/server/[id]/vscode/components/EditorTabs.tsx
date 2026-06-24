@@ -2,11 +2,11 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  X,
-  Settings as SettingsIcon,
-  SplitSquareHorizontal,
-  SplitSquareVertical,
-} from 'lucide-react'
+  VscClose,
+  VscSettingsGear,
+  VscSplitHorizontal,
+  VscSplitVertical,
+} from 'react-icons/vsc'
 import { useShallow } from 'zustand/react/shallow'
 import { useVscodeStore, SETTINGS_PATH } from '@/stores/vscodeStore'
 import { fileIconFor } from '../lib/language'
@@ -271,7 +271,7 @@ export default function EditorTabs({ groupId }: { groupId: string }) {
                       <span className="absolute inset-x-0 top-0 h-[1px] bg-[var(--vsc-accent)]" />
                     )}
                     {isSettings ? (
-                      <SettingsIcon className="h-4 w-4 shrink-0 text-[var(--vsc-fg-muted)]" />
+                      <VscSettingsGear className="h-4 w-4 shrink-0 text-[var(--vsc-fg-muted)]" />
                     ) : (
                       <Icon className={`h-4 w-4 shrink-0 ${className}`} />
                     )}
@@ -287,7 +287,7 @@ export default function EditorTabs({ groupId }: { groupId: string }) {
                       {tab.dirty ? (
                         <span className="h-2 w-2 rounded-full bg-current group-hover:hidden" />
                       ) : null}
-                      <X
+                      <VscClose
                         className={`h-3.5 w-3.5 ${
                           tab.dirty ? 'hidden group-hover:block' : ''
                         } ${active ? '' : 'opacity-0 group-hover:opacity-100'}`}
@@ -336,14 +336,14 @@ export default function EditorTabs({ groupId }: { groupId: string }) {
               onClick={() => splitTab(activePath, groupId, 'row', 'after', true)}
               className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm text-[var(--vsc-fg-muted)] hover:bg-white/10 hover:text-[var(--vsc-fg)]"
             >
-              <SplitSquareHorizontal className="h-4 w-4" />
+              <VscSplitHorizontal className="h-4 w-4" />
             </button>
             <button
               title="Split Editor Down"
               onClick={() => splitTab(activePath, groupId, 'column', 'after', true)}
               className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm text-[var(--vsc-fg-muted)] hover:bg-white/10 hover:text-[var(--vsc-fg)]"
             >
-              <SplitSquareVertical className="h-4 w-4" />
+              <VscSplitVertical className="h-4 w-4" />
             </button>
           </>
         )}
@@ -353,7 +353,7 @@ export default function EditorTabs({ groupId }: { groupId: string }) {
             onClick={() => closeGroup(groupId)}
             className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm text-[var(--vsc-fg-muted)] hover:bg-white/10 hover:text-[var(--vsc-fg)]"
           >
-            <X className="h-4 w-4" />
+            <VscClose className="h-4 w-4" />
           </button>
         )}
       </div>

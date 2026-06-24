@@ -8,19 +8,19 @@ import React, {
   useState,
 } from 'react'
 import {
-  Files,
-  FilePlus2,
-  FolderPlus,
-  RefreshCw,
-  TerminalSquare,
-  ChevronsDownUp,
-  Settings as SettingsIcon,
-  Maximize2,
-  Minimize2,
-  PanelLeft,
-  Loader2,
-  Check,
-} from 'lucide-react'
+  VscFiles,
+  VscNewFile,
+  VscNewFolder,
+  VscRefresh,
+  VscTerminal,
+  VscCollapseAll,
+  VscSettingsGear,
+  VscScreenFull,
+  VscScreenNormal,
+  VscLayoutSidebarLeft,
+  VscLoading,
+  VscCheck,
+} from 'react-icons/vsc'
 import { useServerStore } from '@/stores/serverStore'
 import { useShallow } from 'zustand/react/shallow'
 import {
@@ -324,26 +324,26 @@ export default function VscodePage() {
             active={activityBar}
             onClick={() => setSetting('activityBar', !activityBar)}
           >
-            <PanelLeft className="h-4 w-4" />
+            <VscLayoutSidebarLeft className="h-4 w-4" />
           </ToolbarBtn>
           <ToolbarBtn
             title="Toggle Terminal"
             active={terminalOpen}
             onClick={() => setTerminalOpen(!terminalOpen)}
           >
-            <TerminalSquare className="h-4 w-4" />
+            <VscTerminal className="h-4 w-4" />
           </ToolbarBtn>
           <ToolbarBtn title="Settings" onClick={() => openSettings()}>
-            <SettingsIcon className="h-4 w-4" />
+            <VscSettingsGear className="h-4 w-4" />
           </ToolbarBtn>
           <ToolbarBtn
             title={fullscreen ? 'Exit Fullscreen (Esc)' : 'Fullscreen'}
             onClick={() => setFullscreen((v) => !v)}
           >
             {fullscreen ? (
-              <Minimize2 className="h-4 w-4" />
+              <VscScreenNormal className="h-4 w-4" />
             ) : (
-              <Maximize2 className="h-4 w-4" />
+              <VscScreenFull className="h-4 w-4" />
             )}
           </ToolbarBtn>
         </div>
@@ -362,7 +362,7 @@ export default function VscodePage() {
                 : 'border-transparent text-[var(--vsc-fg-muted)] hover:text-[var(--vsc-fg)]'
             }`}
           >
-            <Files className="h-6 w-6" />
+            <VscFiles className="h-6 w-6" />
           </button>
           <button
             onClick={() => setTerminalOpen(!terminalOpen)}
@@ -373,7 +373,7 @@ export default function VscodePage() {
                 : 'border-transparent text-[var(--vsc-fg-muted)] hover:text-[var(--vsc-fg)]'
             }`}
           >
-            <TerminalSquare className="h-6 w-6" />
+            <VscTerminal className="h-6 w-6" />
           </button>
           <div className="flex-1" />
           <button
@@ -381,7 +381,7 @@ export default function VscodePage() {
             title="Settings"
             className="flex h-10 w-full cursor-pointer items-center justify-center border-l-2 border-transparent text-[var(--vsc-fg-muted)] hover:text-[var(--vsc-fg)]"
           >
-            <SettingsIcon className="h-6 w-6" />
+            <VscSettingsGear className="h-6 w-6" />
           </button>
         </div>
         )}
@@ -404,7 +404,7 @@ export default function VscodePage() {
                   )
                 }
               >
-                <FilePlus2 className="h-4 w-4" />
+                <VscNewFile className="h-4 w-4" />
               </IconBtn>
               <IconBtn
                 title="New Folder"
@@ -416,7 +416,7 @@ export default function VscodePage() {
                   )
                 }
               >
-                <FolderPlus className="h-4 w-4" />
+                <VscNewFolder className="h-4 w-4" />
               </IconBtn>
               <IconBtn
                 title="Refresh Explorer"
@@ -425,10 +425,10 @@ export default function VscodePage() {
                   refreshVisible()
                 }}
               >
-                <RefreshCw className="h-4 w-4" />
+                <VscRefresh className="h-4 w-4" />
               </IconBtn>
               <IconBtn title="Collapse Folders" onClick={collapseAll}>
-                <ChevronsDownUp className="h-4 w-4" />
+                <VscCollapseAll className="h-4 w-4" />
               </IconBtn>
             </div>
           </div>
@@ -483,13 +483,13 @@ export default function VscodePage() {
           </span>
           {saveState === 'saving' && (
             <span className="flex shrink-0 items-center gap-1">
-              <Loader2 className="h-3 w-3 animate-spin" />
+              <VscLoading className="h-3 w-3 animate-spin" />
               Saving…
             </span>
           )}
           {saveState === 'saved' && (
             <span className="flex shrink-0 items-center gap-1">
-              <Check className="h-3 w-3" />
+              <VscCheck className="h-3 w-3" />
               Saved
             </span>
           )}
@@ -577,18 +577,27 @@ function Resizer({
         e.preventDefault()
         onStart()
       }}
-      className={`relative z-10 shrink-0 touch-none ${
-        isV
-          ? 'w-px cursor-ew-resize hover:bg-[var(--vsc-accent)]'
-          : 'h-px cursor-ns-resize hover:bg-[var(--vsc-accent)]'
+      className={`group relative z-10 shrink-0 touch-none ${
+        isV ? 'w-px cursor-ew-resize' : 'h-px cursor-ns-resize'
       }`}
-      style={{ backgroundColor: active ? 'var(--vsc-accent)' : 'var(--vsc-border)' }}
+      style={{ backgroundColor: 'var(--vsc-border)' }}
     >
-      {/* Wider invisible hit area for easier grabbing (visible line stays 1px). */}
+      {/* Wide invisible hit area for easy grabbing (no color, no layout shift). */}
       <div
         className={`absolute ${
           isV ? '-left-1 -right-1 inset-y-0' : '-top-1 -bottom-1 inset-x-0'
         }`}
+      />
+      {/* Thin highlight, centered over the 1px line. Appears only after ~1s of
+          hovering (delay applies on hover-in only, so it reverts instantly on
+          leave); instant while actively dragging. */}
+      <div
+        className={`absolute transition-colors ${
+          active
+            ? 'bg-[var(--vsc-accent)]'
+            : 'group-hover:bg-[var(--vsc-accent)] group-hover:delay-300'
+        } ${isV ? '-left-px -right-px inset-y-0' : '-top-px -bottom-px inset-x-0'}`}
+        style={active ? { transitionDelay: '0ms' } : undefined}
       />
     </div>
   )

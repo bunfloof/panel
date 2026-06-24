@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Anser from 'anser'
-import { ChevronRight } from 'lucide-react'
+import { VscChevronRight } from 'react-icons/vsc'
 import { useShallow } from 'zustand/react/shallow'
 import { useConsoleStore } from '@/stores/consoleStore'
 import { useServerStore } from '@/stores/serverStore'
@@ -90,7 +90,7 @@ export default function TerminalBody({ serverId }: Props) {
       </div>
 
       <div className="flex h-[28px] shrink-0 items-center gap-1 bg-[var(--vsc-bg)] px-3">
-        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-green-500" />
+        <VscChevronRight className="h-3.5 w-3.5 shrink-0 text-green-500" />
         <input
           ref={inputRef}
           value={command}

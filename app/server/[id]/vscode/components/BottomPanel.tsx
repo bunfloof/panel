@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import { Play, Square, RotateCw, Minus, Plus, X } from 'lucide-react'
+import { VscPlay, VscDebugStop, VscRefresh, VscRemove, VscAdd, VscClose } from 'react-icons/vsc'
 import { useServerStore } from '@/stores/serverStore'
 import { useWebSocketStore } from '@/stores/websocketStore'
 import { useVscodeSettings } from '@/stores/vscodeSettingsStore'
@@ -72,13 +72,13 @@ export default function BottomPanel({ serverId, onClose }: Props) {
           {tab === 'terminal' && (
             <>
               <IconBtn title="Start" disabled={disabled || running} onClick={() => sendPowerAction('start')}>
-                <Play className="h-3.5 w-3.5" />
+                <VscPlay className="h-3.5 w-3.5" />
               </IconBtn>
               <IconBtn title="Restart" disabled={disabled || offline} onClick={() => sendPowerAction('restart')}>
-                <RotateCw className="h-3.5 w-3.5" />
+                <VscRefresh className="h-3.5 w-3.5" />
               </IconBtn>
               <IconBtn title={killMode ? 'Kill' : 'Stop'} disabled={disabled || offline} onClick={onStopOrKill}>
-                <Square className="h-3.5 w-3.5" />
+                <VscDebugStop className="h-3.5 w-3.5" />
               </IconBtn>
               <div className="mx-1 h-4 w-px bg-[var(--vsc-border)]" />
               <IconBtn
@@ -86,7 +86,7 @@ export default function BottomPanel({ serverId, onClose }: Props) {
                 disabled={fontSize <= 8}
                 onClick={() => setSetting('terminalFontSize', fontSize - 1)}
               >
-                <Minus className="h-3.5 w-3.5" />
+                <VscRemove className="h-3.5 w-3.5" />
               </IconBtn>
               <span className="w-5 text-center text-[11px] text-[var(--vsc-fg-muted)]">
                 {fontSize}
@@ -96,13 +96,13 @@ export default function BottomPanel({ serverId, onClose }: Props) {
                 disabled={fontSize >= 28}
                 onClick={() => setSetting('terminalFontSize', fontSize + 1)}
               >
-                <Plus className="h-3.5 w-3.5" />
+                <VscAdd className="h-3.5 w-3.5" />
               </IconBtn>
               <div className="mx-1 h-4 w-px bg-[var(--vsc-border)]" />
             </>
           )}
           <IconBtn title="Close panel" onClick={onClose}>
-            <X className="h-3.5 w-3.5" />
+            <VscClose className="h-3.5 w-3.5" />
           </IconBtn>
         </div>
       </div>

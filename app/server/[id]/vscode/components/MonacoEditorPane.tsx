@@ -7,7 +7,7 @@ import Editor, {
   type Monaco,
 } from '@monaco-editor/react'
 import type { editor as MonacoEditor } from 'monaco-editor'
-import { Download, FileQuestion } from 'lucide-react'
+import { VscDesktopDownload, VscQuestion } from 'react-icons/vsc'
 import { useShallow } from 'zustand/react/shallow'
 import { useVscodeStore, SETTINGS_PATH } from '@/stores/vscodeStore'
 import { useVscodeSettings } from '@/stores/vscodeSettingsStore'
@@ -207,7 +207,7 @@ export default function MonacoEditorPane({ serverId, groupId }: Props) {
 
       {!activeTab && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[var(--vsc-bg)] text-[var(--vsc-fg-muted)]">
-          <FileQuestion className="h-10 w-10" />
+          <VscQuestion className="h-10 w-10" />
           <p className="text-sm">Select a file from the explorer to start editing.</p>
         </div>
       )}
@@ -278,7 +278,7 @@ function BinaryPreview({
 }) {
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[var(--vsc-bg)] text-[var(--vsc-fg-muted)]">
-      <FileQuestion className="h-10 w-10" />
+      <VscQuestion className="h-10 w-10" />
       <p className="text-sm">
         <span className="text-[var(--vsc-fg)]">{name}</span> can&apos;t be opened
         in the editor.
@@ -294,7 +294,7 @@ function BinaryPreview({
         }}
         className="flex cursor-pointer items-center gap-2 rounded-sm bg-[var(--vsc-accent)] px-3 py-1.5 text-sm text-[var(--vsc-accent-fg)] hover:opacity-90"
       >
-        <Download className="h-4 w-4" />
+        <VscDesktopDownload className="h-4 w-4" />
         Download
       </button>
     </div>

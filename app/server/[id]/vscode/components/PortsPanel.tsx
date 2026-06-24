@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useState } from 'react'
-import { Copy, Star, RefreshCw, Trash2, Plus, Check, X } from 'lucide-react'
+import { VscCopy, VscStarFull, VscRefresh, VscTrash, VscAdd, VscCheck, VscClose } from 'react-icons/vsc'
 import {
   getServerAllocations,
   createServerAllocation,
@@ -94,7 +94,7 @@ export default function PortsPanel({ serverId }: Props) {
             title={atLimit ? 'Allocation limit reached' : 'Allocate a new port'}
             className="flex cursor-pointer items-center gap-1 rounded-[3px] bg-[var(--vsc-accent)] px-2 py-0.5 text-[12px] text-[var(--vsc-accent-fg)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <VscAdd className="h-3.5 w-3.5" />
             Allocate Port
           </button>
           <span className="text-[11px] text-[var(--vsc-fg-muted)]">
@@ -107,7 +107,7 @@ export default function PortsPanel({ serverId }: Props) {
           title="Refresh"
           className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-sm text-[var(--vsc-fg-muted)] hover:bg-white/10 hover:text-[var(--vsc-fg)]"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <VscRefresh className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
@@ -151,7 +151,7 @@ export default function PortsPanel({ serverId }: Props) {
                           a.isDefault ? '' : 'cursor-pointer'
                         }`}
                       >
-                        <Star
+                        <VscStarFull
                           className={`h-3.5 w-3.5 ${
                             a.isDefault
                               ? 'fill-amber-400 text-amber-400'
@@ -192,10 +192,10 @@ export default function PortsPanel({ serverId }: Props) {
                         {editing ? (
                           <>
                             <ActBtn title="Save" onClick={() => saveNotes(a.id)}>
-                              <Check className="h-3.5 w-3.5" />
+                              <VscCheck className="h-3.5 w-3.5" />
                             </ActBtn>
                             <ActBtn title="Cancel" onClick={() => setEditingId(null)}>
-                              <X className="h-3.5 w-3.5" />
+                              <VscClose className="h-3.5 w-3.5" />
                             </ActBtn>
                           </>
                         ) : (
@@ -205,7 +205,7 @@ export default function PortsPanel({ serverId }: Props) {
                               hoverOnly
                               onClick={() => navigator.clipboard.writeText(address)}
                             >
-                              <Copy className="h-3.5 w-3.5" />
+                              <VscCopy className="h-3.5 w-3.5" />
                             </ActBtn>
                             <ActBtn
                               title={
@@ -218,7 +218,7 @@ export default function PortsPanel({ serverId }: Props) {
                               danger
                               onClick={() => remove(a)}
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <VscTrash className="h-3.5 w-3.5" />
                             </ActBtn>
                           </>
                         )}

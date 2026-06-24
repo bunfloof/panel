@@ -1,17 +1,15 @@
-import type { LucideIcon } from 'lucide-react'
+import type { IconType } from 'react-icons'
 import {
-  File,
-  FileCode,
-  FileText,
-  FileJson,
-  FileImage,
-  FileArchive,
-  FileCog,
-  FileTerminal,
-  FileType,
-  FileLock,
-  Braces,
-} from 'lucide-react'
+  VscFile,
+  VscFileCode,
+  VscJson,
+  VscFileMedia,
+  VscFileZip,
+  VscSettingsGear,
+  VscTerminal,
+  VscMarkdown,
+  VscLock,
+} from 'react-icons/vsc'
 
 const ext = (name: string): string => {
   const i = name.lastIndexOf('.')
@@ -144,7 +142,7 @@ const ARCHIVE_EXTS = new Set([
 ])
 
 export interface FileIconSpec {
-  Icon: LucideIcon
+  Icon: IconType
   className: string
 }
 
@@ -154,42 +152,42 @@ export const fileIconFor = (name: string): FileIconSpec => {
   const e = ext(name)
 
   if (lower === 'dockerfile' || e === 'dockerfile')
-    return { Icon: FileCog, className: 'text-sky-400' }
+    return { Icon: VscSettingsGear, className: 'text-sky-400' }
   if (lower.startsWith('.env') || ['ini', 'cfg', 'conf', 'properties', 'toml'].includes(e))
-    return { Icon: FileCog, className: 'text-zinc-400' }
+    return { Icon: VscSettingsGear, className: 'text-zinc-400' }
   if (['key', 'pem', 'lock'].includes(e))
-    return { Icon: FileLock, className: 'text-amber-400' }
+    return { Icon: VscLock, className: 'text-amber-400' }
 
   if (['js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx'].includes(e))
-    return { Icon: FileCode, className: 'text-yellow-400' }
+    return { Icon: VscFileCode, className: 'text-yellow-400' }
   if (['json', 'json5', 'jsonc'].includes(e))
-    return { Icon: Braces, className: 'text-amber-300' }
+    return { Icon: VscJson, className: 'text-amber-300' }
   if (['html', 'htm', 'xml', 'svg', 'vue'].includes(e))
-    return { Icon: FileCode, className: 'text-orange-400' }
+    return { Icon: VscFileCode, className: 'text-orange-400' }
   if (['css', 'scss', 'less'].includes(e))
-    return { Icon: FileCode, className: 'text-sky-400' }
-  if (['php'].includes(e)) return { Icon: FileCode, className: 'text-indigo-400' }
-  if (['py'].includes(e)) return { Icon: FileCode, className: 'text-blue-400' }
-  if (['go'].includes(e)) return { Icon: FileCode, className: 'text-cyan-400' }
-  if (['rs'].includes(e)) return { Icon: FileCode, className: 'text-orange-500' }
+    return { Icon: VscFileCode, className: 'text-sky-400' }
+  if (['php'].includes(e)) return { Icon: VscFileCode, className: 'text-indigo-400' }
+  if (['py'].includes(e)) return { Icon: VscFileCode, className: 'text-blue-400' }
+  if (['go'].includes(e)) return { Icon: VscFileCode, className: 'text-cyan-400' }
+  if (['rs'].includes(e)) return { Icon: VscFileCode, className: 'text-orange-500' }
   if (['java', 'kt', 'kts', 'c', 'cpp', 'cc', 'h', 'hpp', 'cs'].includes(e))
-    return { Icon: FileCode, className: 'text-red-400' }
-  if (['lua'].includes(e)) return { Icon: FileCode, className: 'text-blue-500' }
+    return { Icon: VscFileCode, className: 'text-red-400' }
+  if (['lua'].includes(e)) return { Icon: VscFileCode, className: 'text-blue-500' }
 
   if (['sh', 'bash', 'zsh', 'bat', 'cmd', 'ps1'].includes(e))
-    return { Icon: FileTerminal, className: 'text-green-400' }
+    return { Icon: VscTerminal, className: 'text-green-400' }
 
   if (['yml', 'yaml'].includes(e))
-    return { Icon: FileCode, className: 'text-pink-400' }
+    return { Icon: VscFileCode, className: 'text-pink-400' }
   if (['md', 'markdown'].includes(e))
-    return { Icon: FileType, className: 'text-blue-300' }
-  if (['sql'].includes(e)) return { Icon: FileCode, className: 'text-teal-400' }
+    return { Icon: VscMarkdown, className: 'text-blue-300' }
+  if (['sql'].includes(e)) return { Icon: VscFileCode, className: 'text-teal-400' }
 
-  if (isImageName(name)) return { Icon: FileImage, className: 'text-purple-400' }
-  if (ARCHIVE_EXTS.has(e)) return { Icon: FileArchive, className: 'text-yellow-500' }
+  if (isImageName(name)) return { Icon: VscFileMedia, className: 'text-purple-400' }
+  if (ARCHIVE_EXTS.has(e)) return { Icon: VscFileZip, className: 'text-yellow-500' }
   if (['txt', 'log'].includes(e))
-    return { Icon: FileText, className: 'text-zinc-400' }
-  if (e === 'json') return { Icon: FileJson, className: 'text-amber-300' }
+    return { Icon: VscFile, className: 'text-zinc-400' }
+  if (e === 'json') return { Icon: VscJson, className: 'text-amber-300' }
 
-  return { Icon: File, className: 'text-zinc-400' }
+  return { Icon: VscFile, className: 'text-zinc-400' }
 }

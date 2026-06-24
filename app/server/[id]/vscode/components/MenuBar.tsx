@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 import * as DM from '@radix-ui/react-dropdown-menu'
-import { Check, ChevronRight } from 'lucide-react'
+import { VscCheck, VscChevronRight } from 'react-icons/vsc'
 import { useShallow } from 'zustand/react/shallow'
 import { cn } from '@/lib/utils'
 import { useVscodeStore } from '@/stores/vscodeStore'
@@ -78,7 +78,7 @@ function Item({
       <span className="flex min-w-0 items-center gap-2">
         {hasCheck && (
           <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-            {checked && <Check className="h-3.5 w-3.5" />}
+            {checked && <VscCheck className="h-3.5 w-3.5" />}
           </span>
         )}
         <span className="truncate">{children}</span>
@@ -103,7 +103,7 @@ function Sub({ label, children }: { label: string; children: React.ReactNode }) 
         )}
       >
         <span className="truncate">{label}</span>
-        <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+        <VscChevronRight className="h-3.5 w-3.5 shrink-0" />
       </DM.SubTrigger>
       <DM.Portal>
         <DM.SubContent className={PANEL_CLASS} style={panelStyle(theme)}>

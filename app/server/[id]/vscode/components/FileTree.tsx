@@ -9,7 +9,7 @@ import React, {
   useState,
 } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ChevronRight, Folder, FolderOpen } from 'lucide-react'
+import { VscChevronRight, VscFolder, VscFolderOpened } from 'react-icons/vsc'
 import { toast } from 'sonner'
 import {
   useVscodeStore,
@@ -24,13 +24,14 @@ import {
   renameFiles,
   createDirectory,
   deleteFiles,
+  decompressFiles,
   saveFileContents,
   getFileDownload,
   FileObject,
 } from '@/api/server/files'
 import { httpErrorToHuman } from '@/api/http'
 import { fileIconFor, isImageName } from '../lib/language'
-import { vscError } from '../lib/toast'
+import { vscError, vscInfo } from '../lib/toast'
 import {
   extractFilesFromDataTransfer,
   uploadFilesToDir,
@@ -229,7 +230,7 @@ function FileNode({ file, path, depth }: { file: FileObject; path: string; depth
           }}
           onMouseEnter={() => canPrefetch && prefetchContent(path)}
           title={file.name}
-          className={`group flex h-[22px] cursor-pointer items-center gap-1 pr-2 text-[13px] leading-none text-[var(--vsc-fg)] select-none ${
+          className={`group flex h-[22px] cursor-pointer items-center gap-1 pr-2 text-[13px] leading-[18px] text-[var(--vsc-fg)] select-none ${
             ctx.selection.has(path)
               ? 'bg-[var(--vsc-active)]'
               : 'hover:bg-[var(--vsc-hover)]'
@@ -294,8 +295,8 @@ function DirNode({ path, depth }: { path: string; depth: number }) {
           className="flex h-[22px] items-center gap-1 pr-2"
           style={{ paddingLeft: ROW_BASE_PADDING + depth * INDENT }}
         >
-          <ChevronRight className="h-4 w-4 shrink-0 opacity-60" />
-          <Folder className="h-4 w-4 shrink-0 text-sky-300/80" />
+          <VscChevronRight className="h-4 w-4 shrink-0 opacity-60" />
+          <VscFolder className="h-4 w-4 shrink-0 text-sky-300/80" />
           <NameInput
             initial={name}
             onCancel={ctx.cancelRename}
@@ -328,7 +329,7 @@ function DirNode({ path, depth }: { path: string; depth: number }) {
               }}
               onMouseEnter={() => prefetchDir(path)}
               title={name}
-              className={`group flex h-[22px] cursor-pointer items-center gap-1 pr-2 text-[13px] leading-none text-[var(--vsc-fg)] select-none ${
+              className={`group flex h-[22px] cursor-pointer items-center gap-1 pr-2 text-[13px] leading-[18px] text-[var(--vsc-fg)] select-none ${
                 isSelected ? 'bg-[var(--vsc-active)]' : 'hover:bg-[var(--vsc-hover)]'
               }`}
               style={{
@@ -336,15 +337,15 @@ function DirNode({ path, depth }: { path: string; depth: number }) {
                 ...(dropActive ? dropHighlightStyle : {}),
               }}
             >
-              <ChevronRight
+              <VscChevronRight
                 className={`h-4 w-4 shrink-0 opacity-60 transition-transform ${
                   expanded ? 'rotate-90' : ''
                 }`}
               />
               {expanded ? (
-                <FolderOpen className="h-4 w-4 shrink-0 text-sky-300/80" />
+                <VscFolderOpened className="h-4 w-4 shrink-0 text-sky-300/80" />
               ) : (
-                <Folder className="h-4 w-4 shrink-0 text-sky-300/80" />
+                <VscFolder className="h-4 w-4 shrink-0 text-sky-300/80" />
               )}
               <span className="truncate">{name}</span>
             </div>
@@ -462,7 +463,7 @@ function CreateRow({
       style={{ paddingLeft: ROW_BASE_PADDING + depth * INDENT }}
     >
       {type === 'folder' ? (
-        <Folder className="h-4 w-4 shrink-0 text-sky-300/80" />
+        <VscFolder className="h-4 w-4 shrink-0 text-sky-300/80" />
       ) : (
         <span className="w-4 shrink-0" />
       )}
