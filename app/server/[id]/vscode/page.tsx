@@ -14,8 +14,6 @@ import {
   RefreshCw,
   TerminalSquare,
   ChevronsDownUp,
-  Save,
-  WrapText,
   Settings as SettingsIcon,
   Maximize2,
   Minimize2,
@@ -38,9 +36,8 @@ import { uiCssVars, getTheme, VSCODE_UI_FONT, shadcnOverrideVars } from './lib/t
 import { disposeUnused, disposeAllModels } from './lib/monacoModels'
 import UploadOverlay from '@/components/UploadOverlay'
 import FileTree from './components/FileTree'
-import EditorTabs from './components/EditorTabs'
-import Breadcrumb from './components/Breadcrumb'
-import MonacoEditorPane from './components/MonacoEditorPane'
+import MenuBar from './components/MenuBar'
+import EditorGrid from './components/EditorGrid'
 import BottomPanel from './components/BottomPanel'
 import { Spinner } from '@/components/ui/spinner'
 import './vscode.css'
@@ -59,7 +56,6 @@ export default function VscodePage() {
     setServerId,
     openTab,
     openSettings,
-    setActiveGroup,
     setExpanded,
   } = useVscodeStore(
     useShallow((s) => ({
@@ -72,7 +68,6 @@ export default function VscodePage() {
       setServerId: s.setServerId,
       openTab: s.openTab,
       openSettings: s.openSettings,
-      setActiveGroup: s.setActiveGroup,
       setExpanded: s.setExpanded,
     }))
   )
@@ -87,7 +82,6 @@ export default function VscodePage() {
   const saveState = useVscodeStore((s) => s.saveState)
 
   const theme = useVscodeSettings((s) => s.theme)
-  const wordWrap = useVscodeSettings((s) => s.wordWrap)
   const activityBar = useVscodeSettings((s) => s.activityBar)
   const explorerOpen = useVscodeSettings((s) => s.explorerOpen)
   const setSetting = useVscodeSettings((s) => s.set)
@@ -95,35 +89,14 @@ export default function VscodePage() {
   const rootRef = useRef<HTMLDivElement>(null)
   const sidebarRef = useRef<HTMLDivElement>(null)
   const workbenchRef = useRef<HTMLDivElement>(null)
-  const groupsRowRef = useRef<HTMLDivElement>(null)
   const lastRefreshRef = useRef(0)
   const [height, setHeight] = useState<number>(0)
   const [dragging, setDragging] = useState<null | 'sidebar' | 'terminal'>(null)
   const [fullscreen, setFullscreen] = useState(false)
 
-  // Per-group flex sizes (resizable splits). One entry per group.
-  const [groupFlex, setGroupFlex] = useState<number[]>([])
-  const groupFlexRef = useRef<number[]>([])
-  groupFlexRef.current = groupFlex
-  const groupDrag = useRef<{
-    index: number
-    startX: number
-    total: number
-    rowW: number
-    minFlex: number
-    a: number
-    b: number
-  } | null>(null)
-  const [groupResizing, setGroupResizing] = useState(false)
-
   useEffect(() => {
     if (serverId) setServerId(serverId)
   }, [serverId, setServerId])
-
-  // Keep the flex array length in sync with the number of groups (reset to even).
-  useEffect(() => {
-    setGroupFlex((prev) => (prev.length === groups.length ? prev : groups.map(() => 1)))
-  }, [groups.length])
 
   // Dispose Monaco models no longer open in any group; tear everything down on exit.
   useEffect(() => {
@@ -174,68 +147,6 @@ export default function VscodePage() {
       document.removeEventListener('pointercancel', onUp)
     }
   }, [dragging, setSidebarWidth, setTerminalHeight])
-
-  // Editor-group boundary resize.
-  useEffect(() => {
-    if (!groupResizing) return
-    const onMove = (e: PointerEvent) => {
-      const gd = groupDrag.current
-      if (!gd) return
-      const dFlex = (((e.clientX - gd.startX) * gd.total) / gd.rowW) || 0
-      let a = gd.a + dFlex
-      let b = gd.b - dFlex
-      if (a < gd.minFlex) {
-        b -= gd.minFlex - a
-        a = gd.minFlex
-      }
-      if (b < gd.minFlex) {
-        a -= gd.minFlex - b
-        b = gd.minFlex
-      }
-      setGroupFlex((prev) => {
-        const next = [...prev]
-        next[gd.index] = a
-        next[gd.index + 1] = b
-        return next
-      })
-    }
-    const onUp = () => {
-      setGroupResizing(false)
-      groupDrag.current = null
-      document.body.style.userSelect = ''
-    }
-    document.body.style.userSelect = 'none'
-    document.addEventListener('pointermove', onMove)
-    document.addEventListener('pointerup', onUp)
-    document.addEventListener('pointercancel', onUp)
-    return () => {
-      document.removeEventListener('pointermove', onMove)
-      document.removeEventListener('pointerup', onUp)
-      document.removeEventListener('pointercancel', onUp)
-    }
-  }, [groupResizing])
-
-  const startGroupResize = useCallback(
-    (index: number, clientX: number) => {
-      const row = groupsRowRef.current
-      if (!row) return
-      const flex = groupFlexRef.current
-      const total = flex.reduce((s, f) => s + (f || 1), 0) || groups.length || 1
-      const rowW = row.clientWidth
-      const minFlex = rowW > 0 ? (120 * total) / rowW : 0.2
-      groupDrag.current = {
-        index,
-        startX: clientX,
-        total,
-        rowW,
-        minFlex,
-        a: flex[index] ?? 1,
-        b: flex[index + 1] ?? 1,
-      }
-      setGroupResizing(true)
-    },
-    [groups.length]
-  )
 
   // Exit fullscreen with Escape.
   useEffect(() => {
@@ -381,11 +292,11 @@ export default function VscodePage() {
       onMouseMove={refreshVisible}
     >
       {/* Top toolbar / title bar */}
-      <div className="flex h-[30px] shrink-0 items-center justify-between border-b border-[var(--vsc-border)] bg-[var(--vsc-tabbar)] px-2">
-        <div className="flex items-center gap-2 text-[12px] text-[var(--vsc-fg-muted)]">
-          <Files className="h-4 w-4" />
-          <span className="truncate">{server?.name || 'Editor'}</span>
-        </div>
+      <div className="relative flex h-[30px] shrink-0 items-center justify-between border-b border-[var(--vsc-border)] bg-[var(--vsc-tabbar)] px-2">
+        <MenuBar />
+        <span className="pointer-events-none absolute left-1/2 hidden -translate-x-1/2 truncate text-[12px] text-[var(--vsc-fg-muted)] md:block">
+          {server?.name || 'Editor'}
+        </span>
         <div className="flex items-center gap-0.5">
           <ToolbarBtn
             title={activityBar ? 'Hide Activity Bar' : 'Show Activity Bar'}
@@ -393,19 +304,6 @@ export default function VscodePage() {
             onClick={() => setSetting('activityBar', !activityBar)}
           >
             <PanelLeft className="h-4 w-4" />
-          </ToolbarBtn>
-          <ToolbarBtn
-            title="Save (Ctrl+S)"
-            onClick={() => document.dispatchEvent(new CustomEvent('vscode:save'))}
-          >
-            <Save className="h-4 w-4" />
-          </ToolbarBtn>
-          <ToolbarBtn
-            title="Toggle Word Wrap"
-            active={wordWrap === 'on'}
-            onClick={() => setSetting('wordWrap', wordWrap === 'on' ? 'off' : 'on')}
-          >
-            <WrapText className="h-4 w-4" />
           </ToolbarBtn>
           <ToolbarBtn
             title="Toggle Terminal"
@@ -528,42 +426,10 @@ export default function VscodePage() {
           />
         )}
 
-        {/* Editor area */}
+        {/* Editor area (recursive split grid) */}
         <div ref={workbenchRef} className="flex min-w-0 flex-1 flex-col">
-          <div ref={groupsRowRef} className="flex min-h-0 flex-1">
-            {groups.map((g, i) => (
-              <React.Fragment key={g.id}>
-                {i > 0 && (
-                  <div
-                    onPointerDown={(e) => {
-                      e.preventDefault()
-                      startGroupResize(i - 1, e.clientX)
-                    }}
-                    className="relative z-10 w-px shrink-0 touch-none cursor-ew-resize hover:bg-[var(--vsc-accent)]"
-                    style={{
-                      backgroundColor:
-                        groupResizing && groupDrag.current?.index === i - 1
-                          ? 'var(--vsc-accent)'
-                          : 'var(--vsc-border)',
-                    }}
-                  >
-                    <div className="absolute inset-y-0 -left-1 -right-1" />
-                  </div>
-                )}
-                <div
-                  data-editor-group={g.id}
-                  className="flex min-w-0 flex-col"
-                  style={{ flexGrow: groupFlex[i] ?? 1, flexBasis: 0, minWidth: 120 }}
-                  onPointerDownCapture={() => setActiveGroup(g.id)}
-                >
-                  <EditorTabs groupId={g.id} />
-                  <Breadcrumb groupId={g.id} />
-                  <div className="min-h-0 flex-1">
-                    <MonacoEditorPane serverId={serverId} groupId={g.id} />
-                  </div>
-                </div>
-              </React.Fragment>
-            ))}
+          <div className="flex min-h-0 min-w-0 flex-1">
+            <EditorGrid serverId={serverId} />
           </div>
 
           {terminalOpen && (
@@ -613,7 +479,7 @@ export default function VscodePage() {
         </div>
       </div>
 
-      {(dragging || groupResizing) && (
+      {dragging && (
         <div
           className={`fixed inset-0 z-[70] ${
             dragging === 'terminal' ? 'cursor-ns-resize' : 'cursor-ew-resize'

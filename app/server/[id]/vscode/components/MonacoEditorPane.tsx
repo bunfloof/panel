@@ -106,6 +106,22 @@ export default function MonacoEditorPane({ serverId, groupId }: Props) {
     return () => document.removeEventListener('vscode:save', handler)
   }, [])
 
+  // Edit / Selection / View menu commands, routed to the active group's editor.
+  useEffect(() => {
+    const handler = (e: Event) => {
+      if (!isActiveGroupRef.current) return
+      const editor = editorRef.current
+      const action = (e as CustomEvent).detail?.action as string | undefined
+      if (!editor || !action) return
+      editor.focus()
+      const act = editor.getAction(action)
+      if (act) act.run()
+      else editor.trigger('menubar', action, null)
+    }
+    document.addEventListener('vscode:editor-action', handler)
+    return () => document.removeEventListener('vscode:editor-action', handler)
+  }, [])
+
   // Keep tab size in sync across all open models.
   useEffect(() => {
     updateAllTabSizes(tabSize)

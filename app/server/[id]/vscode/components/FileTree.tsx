@@ -628,7 +628,12 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
           }
           const store = useVscodeStore.getState()
           if (editorTarget.kind === 'split' && editorTarget.side)
-            store.openTabInNewGroup(tab, editorTarget.groupId, editorTarget.side)
+            store.openTabInNewGroup(
+              tab,
+              editorTarget.groupId,
+              editorTarget.direction ?? 'row',
+              editorTarget.side
+            )
           else store.openTab(tab, editorTarget.groupId)
         } else if (dropDirRef.current != null) {
           void moveEntry(state.source, dropDirRef.current)

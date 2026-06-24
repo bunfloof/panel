@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import type { Orientation, SplitSide } from '@/stores/vscodeStore'
 
 /**
  * Shared drop-target detection for dragging tabs (across groups) and files
@@ -11,14 +12,15 @@ export interface EditorDropTarget {
   groupId: string
   /** 'group' = add to that group; 'split' = open in a new group on `side`. */
   kind: 'group' | 'split'
-  side?: 'left' | 'right'
+  direction?: Orientation
+  side?: SplitSide
   rect: { left: number; top: number; width: number; height: number }
   /** Insertion index when hovering over a tab strip (else append). */
   insertIndex?: number
 }
 
 // Outer fraction of an editor group that triggers a split rather than an add.
-const SPLIT_EDGE = 0.28
+const SPLIT_EDGE = 0.25
 
 export function detectEditorDropTarget(
   x: number,
@@ -48,36 +50,54 @@ export function detectEditorDropTarget(
     }
   }
 
-  // Over the editor body → split to a side, or add if near the center.
+  // Over the editor body → split toward whichever edge is nearest, or add to
+  // the group when near the center. Any edge is allowed, so splits nest 2D.
   const groupEl = el.closest('[data-editor-group]') as HTMLElement | null
   if (groupEl) {
     const groupId = groupEl.getAttribute('data-editor-group') || ''
     const box = groupEl.getBoundingClientRect()
+    const full = { left: box.left, top: box.top, width: box.width, height: box.height }
     const fx = (x - box.left) / box.width
-    if (fx < SPLIT_EDGE)
+    const fy = (y - box.top) / box.height
+    const left = fx
+    const right = 1 - fx
+    const top = fy
+    const bottom = 1 - fy
+    const min = Math.min(left, right, top, bottom)
+    if (min < SPLIT_EDGE) {
+      if (min === left)
+        return {
+          groupId,
+          kind: 'split',
+          direction: 'row',
+          side: 'before',
+          rect: { ...full, width: box.width / 2 },
+        }
+      if (min === right)
+        return {
+          groupId,
+          kind: 'split',
+          direction: 'row',
+          side: 'after',
+          rect: { ...full, left: box.left + box.width / 2, width: box.width / 2 },
+        }
+      if (min === top)
+        return {
+          groupId,
+          kind: 'split',
+          direction: 'column',
+          side: 'before',
+          rect: { ...full, height: box.height / 2 },
+        }
       return {
         groupId,
         kind: 'split',
-        side: 'left',
-        rect: { left: box.left, top: box.top, width: box.width / 2, height: box.height },
+        direction: 'column',
+        side: 'after',
+        rect: { ...full, top: box.top + box.height / 2, height: box.height / 2 },
       }
-    if (fx > 1 - SPLIT_EDGE)
-      return {
-        groupId,
-        kind: 'split',
-        side: 'right',
-        rect: {
-          left: box.left + box.width / 2,
-          top: box.top,
-          width: box.width / 2,
-          height: box.height,
-        },
-      }
-    return {
-      groupId,
-      kind: 'group',
-      rect: { left: box.left, top: box.top, width: box.width, height: box.height },
     }
+    return { groupId, kind: 'group', rect: full }
   }
 
   return null
@@ -86,14 +106,13 @@ export function detectEditorDropTarget(
 export function EditorDropOverlay({ target }: { target: EditorDropTarget }) {
   return (
     <div
-      className="pointer-events-none fixed z-[90] rounded-sm"
+      className="pointer-events-none fixed z-[90]"
       style={{
         left: target.rect.left,
         top: target.rect.top,
         width: target.rect.width,
         height: target.rect.height,
         background: 'color-mix(in srgb, var(--vsc-accent) 20%, transparent)',
-        boxShadow: 'inset 0 0 0 2px var(--vsc-accent)',
         transition:
           'left 80ms ease, top 80ms ease, width 80ms ease, height 80ms ease',
       }}

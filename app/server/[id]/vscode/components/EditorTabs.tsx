@@ -1,7 +1,12 @@
 'use client'
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { X, Settings as SettingsIcon, SplitSquareHorizontal } from 'lucide-react'
+import {
+  X,
+  Settings as SettingsIcon,
+  SplitSquareHorizontal,
+  SplitSquareVertical,
+} from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useVscodeStore, SETTINGS_PATH } from '@/stores/vscodeStore'
 import { fileIconFor } from '../lib/language'
@@ -31,7 +36,7 @@ export default function EditorTabs({ groupId }: { groupId: string }) {
     closeOtherTabs,
     moveTab,
     moveTabToGroup,
-    splitTabToSide,
+    splitTab,
     closeGroup,
     setActiveGroup,
   } = useVscodeStore(
@@ -46,7 +51,7 @@ export default function EditorTabs({ groupId }: { groupId: string }) {
         closeOtherTabs: s.closeOtherTabs,
         moveTab: s.moveTab,
         moveTabToGroup: s.moveTabToGroup,
-        splitTabToSide: s.splitTabToSide,
+        splitTab: s.splitTab,
         closeGroup: s.closeGroup,
         setActiveGroup: s.setActiveGroup,
       }
@@ -175,7 +180,7 @@ export default function EditorTabs({ groupId }: { groupId: string }) {
           if (to !== from) moveTab(groupId, from, to)
         } else if (target && path) {
           if (target.kind === 'split' && target.side) {
-            splitTabToSide(path, groupId, target.side, false)
+            splitTab(path, groupId, target.direction ?? 'row', target.side, false)
           } else if (target.kind === 'group' && target.groupId !== groupId) {
             moveTabToGroup(path, groupId, target.groupId, target.insertIndex)
           }
@@ -286,9 +291,16 @@ export default function EditorTabs({ groupId }: { groupId: string }) {
                     <>
                       <VscMenuSeparator />
                       <VscMenuItem
-                        onClick={() => splitTabToSide(tab.path, groupId, 'right', true)}
+                        onClick={() => splitTab(tab.path, groupId, 'row', 'after', true)}
                       >
                         Split Right
+                      </VscMenuItem>
+                      <VscMenuItem
+                        onClick={() =>
+                          splitTab(tab.path, groupId, 'column', 'after', true)
+                        }
+                      >
+                        Split Down
                       </VscMenuItem>
                     </>
                   )}
@@ -303,13 +315,22 @@ export default function EditorTabs({ groupId }: { groupId: string }) {
       {/* Per-group actions (split / close group). */}
       <div className="flex shrink-0 items-center gap-0.5 border-l border-[var(--vsc-border)] px-1">
         {activePath && (
-          <button
-            title="Split Editor Right"
-            onClick={() => splitTabToSide(activePath, groupId, 'right', true)}
-            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm text-[var(--vsc-fg-muted)] hover:bg-white/10 hover:text-[var(--vsc-fg)]"
-          >
-            <SplitSquareHorizontal className="h-4 w-4" />
-          </button>
+          <>
+            <button
+              title="Split Editor Right"
+              onClick={() => splitTab(activePath, groupId, 'row', 'after', true)}
+              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm text-[var(--vsc-fg-muted)] hover:bg-white/10 hover:text-[var(--vsc-fg)]"
+            >
+              <SplitSquareHorizontal className="h-4 w-4" />
+            </button>
+            <button
+              title="Split Editor Down"
+              onClick={() => splitTab(activePath, groupId, 'column', 'after', true)}
+              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm text-[var(--vsc-fg-muted)] hover:bg-white/10 hover:text-[var(--vsc-fg)]"
+            >
+              <SplitSquareVertical className="h-4 w-4" />
+            </button>
+          </>
         )}
         {groupCount > 1 && (
           <button

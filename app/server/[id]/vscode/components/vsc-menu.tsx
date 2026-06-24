@@ -19,7 +19,8 @@ export function VscMenuContent({
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.Content
         className={cn(
-          'z-50 min-w-[9rem] overflow-hidden rounded-[5px] border p-1 shadow-[0_2px_8px_rgba(0,0,0,0.36)]',
+          // z above the fullscreen layer (z-60) so right-click menus show in fullscreen.
+          'z-[110] min-w-[9rem] overflow-hidden rounded-[5px] border p-1 shadow-[0_2px_8px_rgba(0,0,0,0.36)]',
           className
         )}
         // Don't yank focus back to the trigger row on close — a menu action may
