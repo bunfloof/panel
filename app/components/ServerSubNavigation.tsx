@@ -41,6 +41,11 @@ export default function ServerSubNavigation({
       permission: 'file.read',
     },
     {
+      name: 'VSCode',
+      path: `/server/${serverId}/vscode`,
+      permission: 'file.read',
+    },
+    {
       name: 'Mods',
       path: `/server/${serverId}/mods/curseforge`,
       permission: 'file.read',
