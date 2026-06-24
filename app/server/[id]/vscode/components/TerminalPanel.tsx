@@ -2,10 +2,11 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Anser from 'anser'
-import { ChevronRight, X } from 'lucide-react'
+import { ChevronRight, Play, Square, RotateCw, Skull, X } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useConsoleStore } from '@/stores/consoleStore'
 import { useServerStore } from '@/stores/serverStore'
+import { useWebSocketStore } from '@/stores/websocketStore'
 
 interface Props {
   serverId: string
@@ -18,6 +19,7 @@ export default function TerminalPanel({ serverId, onClose }: Props) {
   const isNodeUnderMaintenance = useServerStore(
     (s) => s.server?.isNodeUnderMaintenance
   )
+  const sendPowerAction = useWebSocketStore((s) => s.sendPowerAction)
 
   const {
     consoleLines,
@@ -60,16 +62,18 @@ export default function TerminalPanel({ serverId, onClose }: Props) {
   )
 
   const disabled = !isConnected || !!isNodeUnderMaintenance
+  const offline = status === 'offline' || status == null
+  const running = status === 'running'
 
   return (
-    <div className="flex h-full flex-col bg-[#1e1e1e]">
+    <div className="flex h-full flex-col bg-[var(--vsc-bg)]">
       {/* Header */}
-      <div className="flex h-[28px] shrink-0 items-center justify-between border-b border-[#2b2b2b] bg-[#252526] px-3">
+      <div className="flex h-[28px] shrink-0 items-center justify-between border-y border-[var(--vsc-border)] bg-[var(--vsc-tabbar)] px-3">
         <div className="flex items-center gap-3">
-          <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-300">
+          <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--vsc-fg)]">
             Terminal
           </span>
-          <span className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+          <span className="flex items-center gap-1.5 text-[11px] text-[var(--vsc-fg-muted)]">
             <span
               className={`h-2 w-2 rounded-full ${
                 isConnected ? 'bg-green-500' : 'bg-zinc-600'
@@ -78,13 +82,51 @@ export default function TerminalPanel({ serverId, onClose }: Props) {
             {isConnected ? status ?? 'connected' : 'connecting…'}
           </span>
         </div>
-        <button
-          onClick={onClose}
-          title="Close panel"
-          className="flex h-5 w-5 items-center justify-center rounded-sm text-zinc-400 hover:bg-white/10"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
+        <div className="flex items-center gap-1">
+          <PowerBtn
+            title="Start"
+            disabled={disabled || running}
+            className="text-green-500 hover:bg-green-500/15"
+            onClick={() => sendPowerAction('start')}
+          >
+            <Play className="h-3.5 w-3.5" />
+          </PowerBtn>
+          <PowerBtn
+            title="Restart"
+            disabled={disabled || offline}
+            className="text-sky-400 hover:bg-sky-500/15"
+            onClick={() => sendPowerAction('restart')}
+          >
+            <RotateCw className="h-3.5 w-3.5" />
+          </PowerBtn>
+          <PowerBtn
+            title="Stop"
+            disabled={disabled || offline}
+            className="text-red-400 hover:bg-red-500/15"
+            onClick={() => sendPowerAction('stop')}
+          >
+            <Square className="h-3.5 w-3.5" />
+          </PowerBtn>
+          <PowerBtn
+            title="Kill"
+            disabled={disabled || offline}
+            className="text-red-500 hover:bg-red-500/15"
+            onClick={() => {
+              if (window.confirm('Force kill the server process?'))
+                sendPowerAction('kill')
+            }}
+          >
+            <Skull className="h-3.5 w-3.5" />
+          </PowerBtn>
+          <div className="mx-1 h-4 w-px bg-[var(--vsc-border)]" />
+          <button
+            onClick={onClose}
+            title="Close panel"
+            className="flex h-5 w-5 items-center justify-center rounded-sm text-[var(--vsc-fg-muted)] hover:bg-white/10"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
       </div>
 
       {/* Output */}
@@ -95,7 +137,7 @@ export default function TerminalPanel({ serverId, onClose }: Props) {
           if (!el) return
           setAtBottom(el.scrollTop + el.clientHeight >= el.scrollHeight - 24)
         }}
-        className="min-h-0 flex-1 overflow-auto px-3 py-1 font-mono text-[12px] leading-[1.35] text-zinc-200"
+        className="vsc-scroll min-h-0 flex-1 overflow-auto px-3 py-1 font-mono text-[12px] leading-[1.35] text-[var(--vsc-fg)]"
         style={{
           fontFamily:
             'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
@@ -105,7 +147,9 @@ export default function TerminalPanel({ serverId, onClose }: Props) {
         onClick={() => inputRef.current?.focus()}
       >
         {html.length === 0 ? (
-          <div className="text-zinc-600">Waiting for console output…</div>
+          <div className="text-[var(--vsc-fg-muted)]">
+            Waiting for console output…
+          </div>
         ) : (
           html.map((h, i) => (
             <div key={i} dangerouslySetInnerHTML={{ __html: h }} />
@@ -114,7 +158,7 @@ export default function TerminalPanel({ serverId, onClose }: Props) {
       </div>
 
       {/* Input */}
-      <div className="flex h-[28px] shrink-0 items-center gap-1 border-t border-[#2b2b2b] bg-[#1e1e1e] px-3">
+      <div className="flex h-[28px] shrink-0 items-center gap-1 border-t border-[var(--vsc-border)] bg-[var(--vsc-bg)] px-3">
         <ChevronRight className="h-3.5 w-3.5 shrink-0 text-green-500" />
         <input
           ref={inputRef}
@@ -138,9 +182,34 @@ export default function TerminalPanel({ serverId, onClose }: Props) {
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
-          className="h-full flex-1 bg-transparent font-mono text-[12px] text-zinc-100 outline-none placeholder:text-zinc-600 disabled:opacity-50"
+          className="h-full flex-1 bg-transparent font-mono text-[12px] text-[var(--vsc-fg)] outline-none placeholder:text-[var(--vsc-fg-muted)] disabled:opacity-50"
         />
       </div>
     </div>
+  )
+}
+
+function PowerBtn({
+  title,
+  disabled,
+  className,
+  onClick,
+  children,
+}: {
+  title: string
+  disabled: boolean
+  className: string
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      title={title}
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex h-5 w-5 items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-30 ${className}`}
+    >
+      {children}
+    </button>
   )
 }

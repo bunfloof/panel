@@ -1,0 +1,37 @@
+/* VSCode-style scrollbars for the workbench chrome (explorer, terminal, tabs). */
+.vsc-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(121, 121, 121, 0.4) transparent;
+}
+.vsc-scroll::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+.vsc-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.vsc-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(121, 121, 121, 0.4);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 0;
+}
+.vsc-scroll:hover::-webkit-scrollbar-thumb,
+.vsc-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(100, 100, 100, 0.7);
+  background-clip: content-box;
+}
+.vsc-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Thin horizontal-only variant for the tab strip. */
+.vsc-scroll-x::-webkit-scrollbar {
+  height: 3px;
+}
+.vsc-scroll-x::-webkit-scrollbar-thumb {
+  background-color: rgba(121, 121, 121, 0.4);
+}
+.vsc-scroll-x::-webkit-scrollbar-track {
+  background: transparent;
+}

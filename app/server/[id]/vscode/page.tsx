@@ -14,17 +14,26 @@ import {
   RefreshCw,
   TerminalSquare,
   ChevronsDownUp,
+  Save,
+  WrapText,
+  Settings as SettingsIcon,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react'
 import { useServerStore } from '@/stores/serverStore'
 import { useShallow } from 'zustand/react/shallow'
-import { useVscodeStore } from '@/stores/vscodeStore'
+import { useVscodeStore, SETTINGS_PATH } from '@/stores/vscodeStore'
+import { useVscodeSettings } from '@/stores/vscodeSettingsStore'
 import { FileObject } from '@/api/server/files'
 import { isImageName, monacoLanguageFor } from './lib/language'
+import { uiCssVars, getTheme } from './lib/themes'
 import FileTree from './components/FileTree'
 import EditorTabs from './components/EditorTabs'
+import Breadcrumb from './components/Breadcrumb'
 import MonacoEditorPane from './components/MonacoEditorPane'
 import TerminalPanel from './components/TerminalPanel'
 import { Spinner } from '@/components/ui/spinner'
+import './vscode.css'
 
 export default function VscodePage() {
   const server = useServerStore((s) => s.server)
@@ -39,7 +48,8 @@ export default function VscodePage() {
     setTerminalOpen,
     setServerId,
     openTab,
-    activePath,
+    openSettings,
+    activeTab,
     setExpanded,
   } = useVscodeStore(
     useShallow((s) => ({
@@ -51,23 +61,34 @@ export default function VscodePage() {
       setTerminalOpen: s.setTerminalOpen,
       setServerId: s.setServerId,
       openTab: s.openTab,
-      activePath: s.activePath,
+      openSettings: s.openSettings,
+      activeTab: s.tabs.find((t) => t.path === s.activePath) || null,
       setExpanded: s.setExpanded,
     }))
   )
 
+  const theme = useVscodeSettings((s) => s.theme)
+  const wordWrap = useVscodeSettings((s) => s.wordWrap)
+  const setSetting = useVscodeSettings((s) => s.set)
+
   const rootRef = useRef<HTMLDivElement>(null)
+  const sidebarRef = useRef<HTMLDivElement>(null)
   const workbenchRef = useRef<HTMLDivElement>(null)
+  const lastRefreshRef = useRef(0)
   const [height, setHeight] = useState<number>(0)
   const [dragging, setDragging] = useState<null | 'sidebar' | 'terminal'>(null)
+  const [fullscreen, setFullscreen] = useState(false)
 
   useEffect(() => {
     if (serverId) setServerId(serverId)
   }, [serverId, setServerId])
 
-  // Fill the viewport from our top offset down to the bottom edge.
   useLayoutEffect(() => {
     const recalc = () => {
+      if (fullscreen) {
+        setHeight(window.innerHeight)
+        return
+      }
       if (!rootRef.current) return
       const top = rootRef.current.getBoundingClientRect().top
       setHeight(Math.max(320, window.innerHeight - top))
@@ -75,19 +96,18 @@ export default function VscodePage() {
     recalc()
     window.addEventListener('resize', recalc)
     return () => window.removeEventListener('resize', recalc)
-  }, [])
+  }, [fullscreen])
 
   // Resizer drag handling.
   useEffect(() => {
     if (!dragging) return
     const onMove = (e: MouseEvent) => {
-      const wb = workbenchRef.current
-      if (!wb) return
-      const rect = wb.getBoundingClientRect()
       if (dragging === 'sidebar') {
-        setSidebarWidth(e.clientX - rect.left)
+        const rect = sidebarRef.current?.getBoundingClientRect()
+        if (rect) setSidebarWidth(e.clientX - rect.left)
       } else {
-        setTerminalHeight(rect.bottom - e.clientY)
+        const rect = workbenchRef.current?.getBoundingClientRect()
+        if (rect) setTerminalHeight(rect.bottom - e.clientY)
       }
     }
     const onUp = () => setDragging(null)
@@ -98,6 +118,44 @@ export default function VscodePage() {
       document.removeEventListener('mouseup', onUp)
     }
   }, [dragging, setSidebarWidth, setTerminalHeight])
+
+  // Exit fullscreen with Escape.
+  useEffect(() => {
+    if (!fullscreen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFullscreen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [fullscreen])
+
+  // Refresh the tree on interaction (focus/visibility/click) — throttled so we
+  // never hammer the API, but new files (e.g. a generated `world/`) show up.
+  const refreshVisible = useCallback(() => {
+    const now = Date.now()
+    if (now - lastRefreshRef.current < 1500) return
+    lastRefreshRef.current = now
+    const { expanded, dirCache, loadDir } = useVscodeStore.getState()
+    void loadDir('/', true)
+    for (const [path, open] of Object.entries(expanded)) {
+      if (open && path !== '/' && dirCache[path] !== undefined) {
+        void loadDir(path, true)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    const onFocus = () => refreshVisible()
+    const onVis = () => {
+      if (document.visibilityState === 'visible') refreshVisible()
+    }
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [refreshVisible])
 
   const openFile = useCallback(
     (file: FileObject, path: string) => {
@@ -119,10 +177,6 @@ export default function VscodePage() {
     }
   }, [setExpanded])
 
-  const refreshRoot = useCallback(() => {
-    void useVscodeStore.getState().loadDir('/', true)
-  }, [])
-
   if (!serverId) {
     return (
       <div className="flex h-[60vh] items-center justify-center">
@@ -131,16 +185,72 @@ export default function VscodePage() {
     )
   }
 
+  const langLabel = !activeTab
+    ? ''
+    : activeTab.path === SETTINGS_PATH
+    ? ''
+    : activeTab.isImage
+    ? 'Image'
+    : !activeTab.editable
+    ? 'Binary'
+    : monacoLanguageFor(activeTab.name)
+
   return (
     <div
       ref={rootRef}
-      className="flex w-full flex-col overflow-hidden bg-[#1e1e1e] text-zinc-300"
-      style={{ height: height || undefined }}
+      className={`flex w-full flex-col overflow-hidden bg-[var(--vsc-bg)] text-[var(--vsc-fg)] ${
+        fullscreen ? 'fixed inset-0 z-[60]' : ''
+      }`}
+      style={{ height: height || undefined, ...uiCssVars(theme) }}
+      onPointerDown={refreshVisible}
     >
+      {/* Top toolbar / title bar */}
+      <div className="flex h-[30px] shrink-0 items-center justify-between border-b border-[var(--vsc-border)] bg-[var(--vsc-tabbar)] px-2">
+        <div className="flex items-center gap-2 text-[12px] text-[var(--vsc-fg-muted)]">
+          <Files className="h-4 w-4" />
+          <span className="truncate">{server?.name || 'Editor'}</span>
+        </div>
+        <div className="flex items-center gap-0.5">
+          <ToolbarBtn
+            title="Save (Ctrl+S)"
+            onClick={() => document.dispatchEvent(new CustomEvent('vscode:save'))}
+          >
+            <Save className="h-4 w-4" />
+          </ToolbarBtn>
+          <ToolbarBtn
+            title="Toggle Word Wrap"
+            active={wordWrap === 'on'}
+            onClick={() => setSetting('wordWrap', wordWrap === 'on' ? 'off' : 'on')}
+          >
+            <WrapText className="h-4 w-4" />
+          </ToolbarBtn>
+          <ToolbarBtn
+            title="Toggle Terminal"
+            active={terminalOpen}
+            onClick={() => setTerminalOpen(!terminalOpen)}
+          >
+            <TerminalSquare className="h-4 w-4" />
+          </ToolbarBtn>
+          <ToolbarBtn title="Settings" onClick={openSettings}>
+            <SettingsIcon className="h-4 w-4" />
+          </ToolbarBtn>
+          <ToolbarBtn
+            title={fullscreen ? 'Exit Fullscreen (Esc)' : 'Fullscreen'}
+            onClick={() => setFullscreen((v) => !v)}
+          >
+            {fullscreen ? (
+              <Minimize2 className="h-4 w-4" />
+            ) : (
+              <Maximize2 className="h-4 w-4" />
+            )}
+          </ToolbarBtn>
+        </div>
+      </div>
+
       <div className="flex min-h-0 flex-1">
         {/* Activity bar */}
-        <div className="flex w-[48px] shrink-0 flex-col items-center gap-1 bg-[#333333] py-2">
-          <div className="flex h-10 w-full items-center justify-center border-l-2 border-white text-white">
+        <div className="flex w-[48px] shrink-0 flex-col items-center bg-[var(--vsc-activitybar)] py-1">
+          <div className="flex h-10 w-full items-center justify-center border-l-2 border-[var(--vsc-fg)] text-[var(--vsc-fg)]">
             <Files className="h-6 w-6" />
           </div>
           <button
@@ -148,23 +258,30 @@ export default function VscodePage() {
             title="Toggle Terminal"
             className={`flex h-10 w-full items-center justify-center border-l-2 ${
               terminalOpen
-                ? 'border-white text-white'
-                : 'border-transparent text-zinc-500 hover:text-white'
+                ? 'border-[var(--vsc-fg)] text-[var(--vsc-fg)]'
+                : 'border-transparent text-[var(--vsc-fg-muted)] hover:text-[var(--vsc-fg)]'
             }`}
           >
             <TerminalSquare className="h-6 w-6" />
+          </button>
+          <div className="flex-1" />
+          <button
+            onClick={openSettings}
+            title="Settings"
+            className="flex h-10 w-full items-center justify-center border-l-2 border-transparent text-[var(--vsc-fg-muted)] hover:text-[var(--vsc-fg)]"
+          >
+            <SettingsIcon className="h-6 w-6" />
           </button>
         </div>
 
         {/* Sidebar (Explorer) */}
         <div
-          className="flex shrink-0 flex-col bg-[#252526]"
+          ref={sidebarRef}
+          className="flex shrink-0 flex-col bg-[var(--vsc-sidebar)]"
           style={{ width: sidebarWidth }}
         >
-          <div className="flex h-[35px] shrink-0 items-center justify-between pl-4 pr-2 text-[11px] font-medium uppercase tracking-wide text-zinc-400">
-            <span className="truncate" title={server?.name}>
-              Explorer{server?.name ? ` — ${server.name}` : ''}
-            </span>
+          <div className="flex h-[35px] shrink-0 items-center justify-between pl-4 pr-2 text-[11px] font-medium uppercase tracking-wide text-[var(--vsc-fg-muted)]">
+            <span className="truncate">Explorer</span>
             <div className="flex items-center gap-0.5">
               <IconBtn
                 title="New File"
@@ -190,7 +307,13 @@ export default function VscodePage() {
               >
                 <FolderPlus className="h-4 w-4" />
               </IconBtn>
-              <IconBtn title="Refresh Explorer" onClick={refreshRoot}>
+              <IconBtn
+                title="Refresh Explorer"
+                onClick={() => {
+                  lastRefreshRef.current = 0
+                  refreshVisible()
+                }}
+              >
                 <RefreshCw className="h-4 w-4" />
               </IconBtn>
               <IconBtn title="Collapse Folders" onClick={collapseAll}>
@@ -213,6 +336,7 @@ export default function VscodePage() {
         {/* Editor area */}
         <div ref={workbenchRef} className="flex min-w-0 flex-1 flex-col">
           <EditorTabs />
+          <Breadcrumb />
           <div className="min-h-0 flex-1">
             <MonacoEditorPane serverId={serverId} />
           </div>
@@ -236,21 +360,55 @@ export default function VscodePage() {
       </div>
 
       {/* Status bar */}
-      <div className="flex h-[22px] shrink-0 items-center justify-between bg-[#007acc] px-3 text-[12px] text-white">
+      <div className="flex h-[22px] shrink-0 items-center justify-between bg-[var(--vsc-accent)] px-3 text-[12px] text-[var(--vsc-accent-fg)]">
         <div className="flex items-center gap-3">
-          <span className="truncate">{activePath ?? 'No file open'}</span>
+          <span className="truncate">
+            {activeTab
+              ? activeTab.path === SETTINGS_PATH
+                ? 'Settings'
+                : activeTab.path
+              : 'No file open'}
+          </span>
         </div>
         <div className="flex items-center gap-3">
-          {activePath && (
-            <span className="uppercase">
-              {monacoLanguageFor(activePath.split('/').pop() || '')}
-            </span>
-          )}
+          <span>{getTheme(theme).label}</span>
+          {langLabel && <span className="uppercase">{langLabel}</span>}
         </div>
       </div>
 
-      {dragging && <div className="fixed inset-0 z-50 cursor-col-resize" />}
+      {dragging && (
+        <div
+          className={`fixed inset-0 z-[70] ${
+            dragging === 'sidebar' ? 'cursor-ew-resize' : 'cursor-ns-resize'
+          }`}
+        />
+      )}
     </div>
+  )
+}
+
+function ToolbarBtn({
+  title,
+  active,
+  onClick,
+  children,
+}: {
+  title: string
+  active?: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      title={title}
+      onClick={onClick}
+      className={`flex h-6 w-6 items-center justify-center rounded-sm hover:bg-white/10 ${
+        active ? 'text-[var(--vsc-fg)]' : 'text-[var(--vsc-fg-muted)]'
+      }`}
+      style={active ? { background: 'color-mix(in srgb, var(--vsc-accent) 30%, transparent)' } : undefined}
+    >
+      {children}
+    </button>
   )
 }
 
@@ -267,7 +425,7 @@ function IconBtn({
     <button
       title={title}
       onClick={onClick}
-      className="flex h-6 w-6 items-center justify-center rounded-sm text-zinc-400 hover:bg-white/10 hover:text-white"
+      className="flex h-6 w-6 items-center justify-center rounded-sm text-[var(--vsc-fg-muted)] hover:bg-white/10 hover:text-[var(--vsc-fg)]"
     >
       {children}
     </button>
@@ -290,17 +448,19 @@ function Resizer({
         e.preventDefault()
         onStart()
       }}
-      className={`group relative shrink-0 ${
-        isV ? 'w-px cursor-col-resize' : 'h-px cursor-row-resize'
-      } bg-[#1e1e1e]`}
+      className={`group relative z-10 shrink-0 ${
+        isV ? 'w-px cursor-ew-resize' : 'h-px cursor-ns-resize'
+      } bg-[var(--vsc-border)]`}
     >
-      {/* Wider invisible hit area + hover highlight */}
       <div
         className={`absolute ${
-          isV
-            ? '-left-1 -right-1 top-0 bottom-0'
-            : '-top-1 -bottom-1 left-0 right-0'
-        } ${active ? 'bg-[#007acc]' : 'hover:bg-[#007acc]/60'}`}
+          isV ? '-left-1 -right-1 top-0 bottom-0' : '-top-1 -bottom-1 left-0 right-0'
+        }`}
+        style={
+          active
+            ? { background: 'var(--vsc-accent)' }
+            : undefined
+        }
       />
     </div>
   )

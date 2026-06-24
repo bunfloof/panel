@@ -26,6 +26,7 @@ import {
   getFileDownload,
   FileObject,
 } from '@/api/server/files'
+import { httpErrorToHuman } from '@/api/http'
 import { fileIconFor, isImageName } from '../lib/language'
 import {
   ContextMenu,
@@ -58,6 +59,8 @@ interface TreeCtx {
   beginRename: (path: string) => void
   cancelRename: () => void
   deleteEntry: (path: string, isFile: boolean) => void
+  dropTarget: string | null
+  setDropTarget: (dir: string | null) => void
 }
 
 const TreeContext = createContext<TreeCtx | null>(null)
@@ -82,7 +85,6 @@ function NameInput({
 
   useEffect(() => {
     ref.current?.focus()
-    // Select the basename (without extension) like VSCode does.
     const dot = initial.lastIndexOf('.')
     if (dot > 0) ref.current?.setSelectionRange(0, dot)
     else ref.current?.select()
@@ -111,7 +113,7 @@ function NameInput({
       spellCheck={false}
       autoCapitalize="off"
       autoCorrect="off"
-      className="h-[20px] flex-1 min-w-0 rounded-sm border border-sky-500 bg-[#1e1e1e] px-1 text-[13px] text-zinc-100 outline-none"
+      className="h-[20px] flex-1 min-w-0 rounded-sm border border-[var(--vsc-accent)] bg-[var(--vsc-input-bg)] px-1 text-[13px] text-[var(--vsc-fg)] outline-none"
       style={{ marginLeft: depth * INDENT }}
     />
   )
@@ -128,6 +130,7 @@ function FileNode({ file, path, depth }: { file: FileObject; path: string; depth
   const editable = file.isEditable()
   const image = isImageName(file.name, file.mimetype)
   const canPrefetch = editable && !image
+  const parentDir = dirnamePath(path)
 
   const row = (
     <div
@@ -136,20 +139,27 @@ function FileNode({ file, path, depth }: { file: FileObject; path: string; depth
         e.dataTransfer.setData('text/ptero-path', path)
         e.dataTransfer.effectAllowed = 'move'
       }}
+      onDragEnd={() => ctx.setDropTarget(null)}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('text/ptero-path')) {
+          e.preventDefault()
+          e.stopPropagation()
+          e.dataTransfer.dropEffect = 'move'
+          ctx.setDropTarget(parentDir)
+        }
+      }}
       onClick={() => ctx.openFile(file, path)}
       onMouseEnter={() => {
         if (canPrefetch) prefetchContent(path)
       }}
       title={file.name}
-      className={`group flex h-[22px] cursor-pointer items-center gap-1 pr-2 text-[13px] leading-none select-none ${
-        isActive
-          ? 'bg-[#37373d] text-white'
-          : 'text-zinc-300 hover:bg-[#2a2d2e]'
+      className={`group flex h-[22px] cursor-pointer items-center gap-1 pr-2 text-[13px] leading-none text-[var(--vsc-fg)] select-none ${
+        isActive ? 'bg-[var(--vsc-active)]' : 'hover:bg-[var(--vsc-hover)]'
       }`}
       style={{ paddingLeft: ROW_BASE_PADDING + depth * INDENT + 16 }}
     >
       <Icon className={`h-4 w-4 shrink-0 ${className}`} />
-      <span className={`truncate ${isOpen && !isActive ? 'text-zinc-100' : ''}`}>
+      <span className={`truncate ${isOpen && !isActive ? 'italic' : ''}`}>
         {file.name}
       </span>
     </div>
@@ -168,15 +178,14 @@ function FileNode({ file, path, depth }: { file: FileObject; path: string; depth
           onCancel={ctx.cancelRename}
           onSubmit={(value) => {
             ctx.cancelRename()
-            const parent = dirnamePath(path)
-            renameFiles(ctx.serverId, parent, [{ from: file.name, to: value }])
+            renameFiles(ctx.serverId, parentDir, [{ from: file.name, to: value }])
               .then(() => {
                 useVscodeStore
                   .getState()
-                  .applyPathRename(path, joinPath(parent, value))
-                ctx.refreshDir(parent)
+                  .applyPathRename(path, joinPath(parentDir, value))
+                ctx.refreshDir(parentDir)
               })
-              .catch(() => toast.error('Failed to rename file'))
+              .catch((e) => toast.error(httpErrorToHuman(e)))
           }}
         />
       </div>
@@ -198,8 +207,8 @@ function FileNode({ file, path, depth }: { file: FileObject; path: string; depth
             try {
               const url = await getFileDownload(ctx.serverId, path)
               window.open(url, '_blank')
-            } catch {
-              toast.error('Failed to get download link')
+            } catch (e) {
+              toast.error(httpErrorToHuman(e))
             }
           }}
         >
@@ -232,27 +241,18 @@ function DirNode({ path, depth }: { path: string; depth: number }) {
   const expanded = useVscodeStore((s) => !!s.expanded[path])
   const loading = useVscodeStore((s) => !!s.loadingDirs[path])
   const children = useVscodeStore((s) => s.dirCache[path])
+  const dropActive = ctx.dropTarget === path
   const toggleExpanded = useVscodeStore((s) => s.toggleExpanded)
   const prefetchDir = useVscodeStore((s) => s.prefetchDir)
   const loadDir = useVscodeStore((s) => s.loadDir)
 
-  const [dragOver, setDragOver] = useState(false)
   const renaming = ctx.renaming === path
 
-  // When expanded but children not yet loaded, fetch them.
   useEffect(() => {
     if (expanded && children === undefined && !loading) {
       void loadDir(path)
     }
   }, [expanded, children, loading, loadDir, path])
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    setDragOver(false)
-    const source = e.dataTransfer.getData('text/ptero-path')
-    if (source) ctx.moveEntry(source, path)
-  }
 
   const row = (
     <div
@@ -261,25 +261,32 @@ function DirNode({ path, depth }: { path: string; depth: number }) {
         e.dataTransfer.setData('text/ptero-path', path)
         e.dataTransfer.effectAllowed = 'move'
       }}
+      onDragEnd={() => ctx.setDropTarget(null)}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('text/ptero-path')) {
           e.preventDefault()
+          e.stopPropagation()
           e.dataTransfer.dropEffect = 'move'
-          if (!dragOver) setDragOver(true)
+          ctx.setDropTarget(path)
         }
       }}
-      onDragLeave={() => setDragOver(false)}
-      onDrop={handleDrop}
       onClick={() => toggleExpanded(path)}
       onMouseEnter={() => prefetchDir(path)}
       title={name}
-      className={`group flex h-[22px] cursor-pointer items-center gap-1 pr-2 text-[13px] leading-none text-zinc-300 select-none hover:bg-[#2a2d2e] ${
-        dragOver ? 'bg-[#062f4a] ring-1 ring-inset ring-sky-500' : ''
-      }`}
-      style={{ paddingLeft: ROW_BASE_PADDING + depth * INDENT }}
+      className="group flex h-[22px] cursor-pointer items-center gap-1 pr-2 text-[13px] leading-none text-[var(--vsc-fg)] select-none hover:bg-[var(--vsc-hover)]"
+      style={{
+        paddingLeft: ROW_BASE_PADDING + depth * INDENT,
+        ...(dropActive
+          ? {
+              boxShadow: 'inset 0 0 0 1px var(--vsc-accent)',
+              backgroundColor:
+                'color-mix(in srgb, var(--vsc-accent) 18%, transparent)',
+            }
+          : {}),
+      }}
     >
       <ChevronRight
-        className={`h-4 w-4 shrink-0 text-zinc-500 transition-transform ${
+        className={`h-4 w-4 shrink-0 opacity-60 transition-transform ${
           expanded ? 'rotate-90' : ''
         }`}
       />
@@ -299,7 +306,7 @@ function DirNode({ path, depth }: { path: string; depth: number }) {
           className="flex h-[22px] items-center pr-2"
           style={{ paddingLeft: ROW_BASE_PADDING + depth * INDENT }}
         >
-          <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" />
+          <ChevronRight className="h-4 w-4 shrink-0 opacity-60" />
           <Folder className="h-4 w-4 shrink-0 text-sky-300/80" />
           <NameInput
             depth={0}
@@ -315,7 +322,7 @@ function DirNode({ path, depth }: { path: string; depth: number }) {
                     .applyPathRename(path, joinPath(parent, value))
                   ctx.refreshDir(parent)
                 })
-                .catch(() => toast.error('Failed to rename folder'))
+                .catch((e) => toast.error(httpErrorToHuman(e)))
             }}
           />
         </div>
@@ -386,7 +393,7 @@ function DirChildren({
   if (entries === undefined) {
     return loading ? (
       <div
-        className="py-0.5 text-[12px] text-zinc-500"
+        className="py-0.5 text-[12px] text-[var(--vsc-fg-muted)]"
         style={{ paddingLeft: ROW_BASE_PADDING + depth * INDENT }}
       >
         Loading…
@@ -397,7 +404,7 @@ function DirChildren({
   if (entries.length === 0) {
     return (
       <div
-        className="py-0.5 text-[12px] italic text-zinc-600"
+        className="py-0.5 text-[12px] italic text-[var(--vsc-fg-muted)]"
         style={{ paddingLeft: ROW_BASE_PADDING + depth * INDENT + 16 }}
       >
         (empty)
@@ -458,7 +465,7 @@ function CreateRow({
           if (type === 'folder') {
             createDirectory(ctx.serverId, dir, value)
               .then(() => ctx.refreshDir(dir))
-              .catch(() => toast.error('Failed to create folder'))
+              .catch((e) => toast.error(httpErrorToHuman(e)))
           } else {
             const newPath = joinPath(dir, value)
             saveFileContents(ctx.serverId, newPath, '')
@@ -466,7 +473,6 @@ function CreateRow({
                 useVscodeStore.getState().setCachedContent(newPath, '')
                 ctx.refreshDir(dir)
                 ctx.openFile(
-                  // Minimal synthetic FileObject for opening a brand-new file.
                   {
                     name: value,
                     isFile: true,
@@ -476,7 +482,7 @@ function CreateRow({
                   newPath
                 )
               })
-              .catch(() => toast.error('Failed to create file'))
+              .catch((e) => toast.error(httpErrorToHuman(e)))
           }
         }}
       />
@@ -490,24 +496,26 @@ interface FileTreeProps {
 }
 
 export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
-  const { rootChildren, rootLoading, loadDir, invalidateDir, setExpanded } =
+  const { storeServerId, rootChildren, rootLoading, loadDir, setExpanded } =
     useVscodeStore(
       useShallow((s) => ({
+        storeServerId: s.serverId,
         rootChildren: s.dirCache['/'],
         rootLoading: !!s.loadingDirs['/'],
         loadDir: s.loadDir,
-        invalidateDir: s.invalidateDir,
         setExpanded: s.setExpanded,
       }))
     )
 
   const [creating, setCreating] = useState<CreatingState | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
-  const [rootDragOver, setRootDragOver] = useState(false)
+  const [dropTarget, setDropTarget] = useState<string | null>(null)
 
+  // Load the root once the store knows which server we're on (avoids the
+  // child-effect-before-parent-effect race that left the tree empty).
   useEffect(() => {
-    void loadDir('/')
-  }, [loadDir])
+    if (storeServerId === serverId) void loadDir('/')
+  }, [storeServerId, serverId, loadDir])
 
   // Toolbar "New File / New Folder" buttons dispatch this event for the root.
   useEffect(() => {
@@ -520,12 +528,13 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
     return () => document.removeEventListener('vscode:new', handler)
   }, [])
 
+  // Reload a directory in place — keep the old entries visible so the tree
+  // never flashes "Loading" during an operation.
   const refreshDir = useCallback(
     (dir: string) => {
-      invalidateDir(dir)
       void loadDir(dir, true)
     },
-    [invalidateDir, loadDir]
+    [loadDir]
   )
 
   const moveEntry = useCallback(
@@ -547,8 +556,8 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
         refreshDir(sourceParent)
         refreshDir(destDir)
         toast.success(`Moved ${name}`)
-      } catch {
-        toast.error(`Failed to move ${name}`)
+      } catch (e) {
+        toast.error(httpErrorToHuman(e))
       }
     },
     [serverId, refreshDir, setExpanded]
@@ -570,7 +579,7 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
           refreshDir(parent)
           toast.success(`Deleted ${name}`)
         })
-        .catch(() => toast.error(`Failed to delete ${name}`))
+        .catch((e) => toast.error(httpErrorToHuman(e)))
     },
     [serverId, refreshDir]
   )
@@ -594,32 +603,39 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
     },
     cancelRename: () => setRenaming(null),
     deleteEntry,
+    dropTarget,
+    setDropTarget,
   }
 
   const sorted = rootChildren ? sortEntries(rootChildren.slice(0, 250)) : []
+  const rootDropActive = dropTarget === '/'
 
   return (
     <TreeContext.Provider value={ctxValue}>
       <div
-        className={`h-full overflow-auto pb-8 ${
-          rootDragOver ? 'bg-[#062f4a]/30' : ''
-        }`}
+        className="vsc-scroll h-full overflow-auto pb-8"
+        style={
+          rootDropActive
+            ? {
+                backgroundColor:
+                  'color-mix(in srgb, var(--vsc-accent) 10%, transparent)',
+              }
+            : undefined
+        }
         onDragOver={(e) => {
+          // Fires only over empty space (rows stopPropagation on dragover).
           if (e.dataTransfer.types.includes('text/ptero-path')) {
             e.preventDefault()
-            setRootDragOver(true)
+            setDropTarget('/')
           }
         }}
-        onDragLeave={(e) => {
-          if (e.currentTarget === e.target) setRootDragOver(false)
-        }}
         onDrop={(e) => {
-          // Only handle drops that land directly on the root background.
-          if (e.currentTarget !== e.target) return
+          if (!e.dataTransfer.types.includes('text/ptero-path')) return
           e.preventDefault()
-          setRootDragOver(false)
           const source = e.dataTransfer.getData('text/ptero-path')
-          if (source) moveEntry(source, '/')
+          const dest = dropTarget ?? '/'
+          setDropTarget(null)
+          if (source) moveEntry(source, dest)
         }}
       >
         {creating?.dir === '/' && (
@@ -628,10 +644,12 @@ export default function FileTree({ serverId, onOpenFile }: FileTreeProps) {
 
         {rootChildren === undefined ? (
           rootLoading ? (
-            <div className="px-3 py-2 text-[12px] text-zinc-500">Loading…</div>
+            <div className="px-3 py-2 text-[12px] text-[var(--vsc-fg-muted)]">
+              Loading…
+            </div>
           ) : null
         ) : sorted.length === 0 && !creating ? (
-          <div className="px-3 py-2 text-[12px] italic text-zinc-600">
+          <div className="px-3 py-2 text-[12px] italic text-[var(--vsc-fg-muted)]">
             This directory is empty.
           </div>
         ) : (

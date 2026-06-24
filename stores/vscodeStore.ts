@@ -26,6 +26,8 @@ export const basenamePath = (path: string): string => {
 /** Strip the leading slash so a path can be used relative to root '/'. */
 export const toRootRelative = (path: string): string => path.replace(/^\/+/, '')
 
+export const SETTINGS_PATH = 'vscode://settings'
+
 export interface OpenTab {
   path: string
   name: string
@@ -63,8 +65,10 @@ interface VscodeState {
   invalidateDir: (path: string) => void
 
   openTab: (tab: Omit<OpenTab, 'dirty'>) => void
+  openSettings: () => void
   closeTab: (path: string) => void
   closeOtherTabs: (path: string) => void
+  moveTab: (fromIndex: number, toIndex: number) => void
   setActive: (path: string | null) => void
   setDirty: (path: string, dirty: boolean) => void
   setCachedContent: (path: string, content: string) => void
@@ -235,11 +239,50 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
     })
   },
 
+  openSettings: () => {
+    set((s) => {
+      if (s.tabs.some((t) => t.path === SETTINGS_PATH)) {
+        return { activePath: SETTINGS_PATH }
+      }
+      return {
+        tabs: [
+          ...s.tabs,
+          {
+            path: SETTINGS_PATH,
+            name: 'Settings',
+            mimetype: '',
+            editable: false,
+            isImage: false,
+            dirty: false,
+          },
+        ],
+        activePath: SETTINGS_PATH,
+      }
+    })
+  },
+
   closeOtherTabs: (path) => {
     set((s) => ({
       tabs: s.tabs.filter((t) => t.path === path),
       activePath: path,
     }))
+  },
+
+  moveTab: (fromIndex, toIndex) => {
+    set((s) => {
+      if (
+        fromIndex === toIndex ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= s.tabs.length ||
+        toIndex >= s.tabs.length
+      )
+        return s
+      const tabs = [...s.tabs]
+      const [moved] = tabs.splice(fromIndex, 1)
+      tabs.splice(toIndex, 0, moved)
+      return { tabs }
+    })
   },
 
   setActive: (path) => set({ activePath: path }),

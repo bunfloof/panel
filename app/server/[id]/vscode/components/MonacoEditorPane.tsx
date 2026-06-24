@@ -1,15 +1,23 @@
 'use client'
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import Editor, { type OnMount, type Monaco } from '@monaco-editor/react'
+import Editor, {
+  type OnMount,
+  type BeforeMount,
+  type Monaco,
+} from '@monaco-editor/react'
 import type { editor as MonacoEditor } from 'monaco-editor'
 import { toast } from 'sonner'
 import { Download, FileQuestion } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
-import { useVscodeStore } from '@/stores/vscodeStore'
+import { useVscodeStore, SETTINGS_PATH } from '@/stores/vscodeStore'
+import { useVscodeSettings } from '@/stores/vscodeSettingsStore'
 import { getFileContents, saveFileContents, getFileDownload } from '@/api/server/files'
+import { httpErrorToHuman } from '@/api/http'
 import { monacoLanguageFor } from '../lib/language'
+import { registerThemes } from '../lib/themes'
 import { Spinner } from '@/components/ui/spinner'
+import SettingsView from './SettingsView'
 
 interface Props {
   serverId: string
@@ -25,6 +33,18 @@ export default function MonacoEditorPane({ serverId }: Props) {
     }))
   )
 
+  const { theme, wordWrap, fontSize, minimap, tabSize, renderWhitespace } =
+    useVscodeSettings(
+      useShallow((s) => ({
+        theme: s.theme,
+        wordWrap: s.wordWrap,
+        fontSize: s.fontSize,
+        minimap: s.minimap,
+        tabSize: s.tabSize,
+        renderWhitespace: s.renderWhitespace,
+      }))
+    )
+
   const editorRef = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null)
   const monacoRef = useRef<Monaco | null>(null)
   const modelsRef = useRef<Map<string, MonacoEditor.ITextModel>>(new Map())
@@ -33,31 +53,46 @@ export default function MonacoEditorPane({ serverId }: Props) {
     new Map()
   )
   const disposablesRef = useRef<Map<string, { dispose: () => void }>>(new Map())
+  const autosaveTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(
+    new Map()
+  )
   const currentPathRef = useRef<string | null>(null)
   const [ready, setReady] = useState(false)
 
   const activeTab = tabs.find((t) => t.path === activePath) || null
+  const isSettings = activeTab?.path === SETTINGS_PATH
   const showEditor = !!activeTab && activeTab.editable && !activeTab.isImage
 
-  const saveActive = useCallback(async () => {
-    const path = currentPathRef.current
-    if (!path) return
-    const model = modelsRef.current.get(path)
-    if (!model) return
-    const value = model.getValue()
-    try {
-      await saveFileContents(serverId, path, value)
-      baselineRef.current.set(path, value)
-      setCachedContent(path, value)
-      setDirty(path, false)
-      toast.success('Saved')
-    } catch {
-      toast.error('Failed to save file')
-    }
-  }, [serverId, setCachedContent, setDirty])
+  // Reactive: re-render (and re-run model effect) when the active file's
+  // content arrives in the cache. This is what fixes the stuck spinner.
+  const activeContent = useVscodeStore((s) =>
+    activeTab && showEditor ? s.contentCache[activeTab.path] : undefined
+  )
 
-  const saveRef = useRef(saveActive)
-  saveRef.current = saveActive
+  const saveModel = useCallback(
+    async (path: string) => {
+      const model = modelsRef.current.get(path)
+      if (!model) return
+      const value = model.getValue()
+      if (value === baselineRef.current.get(path)) return
+      try {
+        await saveFileContents(serverId, path, value)
+        baselineRef.current.set(path, value)
+        setCachedContent(path, value)
+        setDirty(path, false)
+      } catch (e) {
+        toast.error(httpErrorToHuman(e))
+      }
+    },
+    [serverId, setCachedContent, setDirty]
+  )
+
+  const saveRef = useRef(saveModel)
+  saveRef.current = saveModel
+
+  const beforeMount: BeforeMount = (monaco) => {
+    registerThemes(monaco)
+  }
 
   const onMount: OnMount = (editor, monaco) => {
     editorRef.current = editor
@@ -67,11 +102,30 @@ export default function MonacoEditorPane({ serverId }: Props) {
       label: 'Save File',
       keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
       run: () => {
-        void saveRef.current()
+        if (currentPathRef.current) void saveRef.current(currentPathRef.current)
       },
     })
     setReady(true)
   }
+
+  // Apply the selected theme.
+  useEffect(() => {
+    if (monacoRef.current && ready) monacoRef.current.editor.setTheme(theme)
+  }, [theme, ready])
+
+  // Toolbar "Save" button.
+  useEffect(() => {
+    const handler = () => {
+      if (currentPathRef.current) void saveRef.current(currentPathRef.current)
+    }
+    document.addEventListener('vscode:save', handler)
+    return () => document.removeEventListener('vscode:save', handler)
+  }, [])
+
+  // Keep tab size in sync across all open models.
+  useEffect(() => {
+    modelsRef.current.forEach((m) => m.updateOptions({ tabSize }))
+  }, [tabSize])
 
   // Ensure a model exists for the active editable tab and switch to it.
   useEffect(() => {
@@ -79,7 +133,6 @@ export default function MonacoEditorPane({ serverId }: Props) {
     const monaco = monacoRef.current
     if (!editor || !monaco || !ready) return
     if (!activeTab || !showEditor) {
-      // Detach so a stale model isn't shown beneath an overlay.
       if (currentPathRef.current) {
         viewStateRef.current.set(currentPathRef.current, editor.saveViewState())
       }
@@ -87,12 +140,10 @@ export default function MonacoEditorPane({ serverId }: Props) {
     }
 
     const path = activeTab.path
-    const content = useVscodeStore.getState().contentCache[path]
-
-    if (content === undefined) {
+    if (activeContent === undefined) {
       getFileContents(serverId, path, false)
         .then((c) => setCachedContent(path, c))
-        .catch(() => toast.error('Failed to open file'))
+        .catch((e) => toast.error(httpErrorToHuman(e)))
       return
     }
 
@@ -101,25 +152,39 @@ export default function MonacoEditorPane({ serverId }: Props) {
       const uri = monaco.Uri.parse('inmemory://server' + path)
       model =
         monaco.editor.getModel(uri) ||
-        monaco.editor.createModel(content, monacoLanguageFor(activeTab.name), uri)
+        monaco.editor.createModel(
+          activeContent,
+          monacoLanguageFor(activeTab.name),
+          uri
+        )
+      model.updateOptions({ tabSize: useVscodeSettings.getState().tabSize })
       modelsRef.current.set(path, model)
-      baselineRef.current.set(path, content)
+      baselineRef.current.set(path, activeContent)
       const d = model.onDidChangeContent(() => {
         const m = modelsRef.current.get(path)
         if (!m) return
-        useVscodeStore
-          .getState()
-          .setDirty(path, m.getValue() !== baselineRef.current.get(path))
+        const dirty = m.getValue() !== baselineRef.current.get(path)
+        useVscodeStore.getState().setDirty(path, dirty)
+        // Debounced auto-save.
+        if (useVscodeSettings.getState().autoSave && dirty) {
+          const timers = autosaveTimers.current
+          const existing = timers.get(path)
+          if (existing) clearTimeout(existing)
+          timers.set(
+            path,
+            setTimeout(() => {
+              timers.delete(path)
+              void saveRef.current(path)
+            }, 700)
+          )
+        }
       })
       disposablesRef.current.set(path, d)
     }
 
     if (editor.getModel() !== model) {
       if (currentPathRef.current && currentPathRef.current !== path) {
-        viewStateRef.current.set(
-          currentPathRef.current,
-          editor.saveViewState()
-        )
+        viewStateRef.current.set(currentPathRef.current, editor.saveViewState())
       }
       editor.setModel(model)
       const vs = viewStateRef.current.get(path)
@@ -127,13 +192,18 @@ export default function MonacoEditorPane({ serverId }: Props) {
     }
     currentPathRef.current = path
     editor.focus()
-  }, [activeTab, showEditor, ready, serverId, setCachedContent])
+  }, [activeTab, showEditor, ready, serverId, setCachedContent, activeContent])
 
   // Dispose models for tabs that were closed.
   useEffect(() => {
     const openPaths = new Set(tabs.map((t) => t.path))
     for (const path of Array.from(modelsRef.current.keys())) {
       if (!openPaths.has(path)) {
+        const timer = autosaveTimers.current.get(path)
+        if (timer) {
+          clearTimeout(timer)
+          autosaveTimers.current.delete(path)
+        }
         disposablesRef.current.get(path)?.dispose()
         disposablesRef.current.delete(path)
         modelsRef.current.get(path)?.dispose()
@@ -145,42 +215,47 @@ export default function MonacoEditorPane({ serverId }: Props) {
     }
   }, [tabs])
 
-  // Dispose everything on unmount.
   useEffect(() => {
+    const timers = autosaveTimers.current
+    const disposables = disposablesRef.current
+    const models = modelsRef.current
     return () => {
-      disposablesRef.current.forEach((d) => d.dispose())
-      modelsRef.current.forEach((m) => m.dispose())
-      disposablesRef.current.clear()
-      modelsRef.current.clear()
+      timers.forEach((t) => clearTimeout(t))
+      disposables.forEach((d) => d.dispose())
+      models.forEach((m) => m.dispose())
+      timers.clear()
+      disposables.clear()
+      models.clear()
     }
   }, [])
 
-  const loadingContent =
-    showEditor &&
-    activeTab &&
-    useVscodeStore.getState().contentCache[activeTab.path] === undefined
+  const loadingContent = showEditor && activeTab && activeContent === undefined
 
   return (
-    <div className="relative h-full w-full bg-[#1e1e1e]">
+    <div className="relative h-full w-full bg-[var(--vsc-bg)]">
       <Editor
-        theme="vs-dark"
+        beforeMount={beforeMount}
         onMount={onMount}
+        theme={theme}
         options={{
-          fontSize: 13,
-          lineHeight: 18,
-          minimap: { enabled: true },
+          fontSize,
+          lineHeight: Math.round(fontSize * 1.5),
+          minimap: { enabled: minimap },
+          wordWrap,
+          renderWhitespace,
           scrollBeyondLastLine: false,
           smoothScrolling: true,
           automaticLayout: true,
-          renderWhitespace: 'selection',
-          tabSize: 2,
+          tabSize,
           fixedOverflowWidgets: true,
           padding: { top: 4 },
         }}
       />
 
+      {isSettings && <SettingsView />}
+
       {!activeTab && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#1e1e1e] text-zinc-600">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[var(--vsc-bg)] text-[var(--vsc-fg-muted)]">
           <FileQuestion className="h-10 w-10" />
           <p className="text-sm">Select a file from the explorer to start editing.</p>
         </div>
@@ -190,13 +265,13 @@ export default function MonacoEditorPane({ serverId }: Props) {
         <ImagePreview serverId={serverId} path={activeTab.path} />
       )}
 
-      {activeTab && !activeTab.editable && !activeTab.isImage && (
+      {activeTab && !isSettings && !activeTab.editable && !activeTab.isImage && (
         <BinaryPreview serverId={serverId} path={activeTab.path} name={activeTab.name} />
       )}
 
       {loadingContent && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#1e1e1e]">
-          <Spinner size="lg" className="text-zinc-400" />
+        <div className="absolute inset-0 flex items-center justify-center bg-[var(--vsc-bg)]">
+          <Spinner size="lg" className="text-[var(--vsc-fg-muted)]" />
         </div>
       )}
     </div>
@@ -220,9 +295,9 @@ function ImagePreview({ serverId, path }: { serverId: string; path: string }) {
   }, [serverId, path])
 
   return (
-    <div className="absolute inset-0 flex items-center justify-center overflow-auto bg-[#1e1e1e] p-4">
+    <div className="absolute inset-0 flex items-center justify-center overflow-auto bg-[var(--vsc-bg)] p-4">
       {error ? (
-        <p className="text-sm text-zinc-500">Failed to load image.</p>
+        <p className="text-sm text-[var(--vsc-fg-muted)]">Failed to load image.</p>
       ) : url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -230,13 +305,12 @@ function ImagePreview({ serverId, path }: { serverId: string; path: string }) {
           alt={path}
           className="max-h-full max-w-full object-contain"
           style={{
-            imageRendering: 'pixelated',
             background:
               'repeating-conic-gradient(#2a2a2a 0% 25%, #1e1e1e 0% 50%) 50% / 20px 20px',
           }}
         />
       ) : (
-        <Spinner size="lg" className="text-zinc-400" />
+        <Spinner size="lg" className="text-[var(--vsc-fg-muted)]" />
       )}
     </div>
   )
@@ -252,22 +326,22 @@ function BinaryPreview({
   name: string
 }) {
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#1e1e1e] text-zinc-500">
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[var(--vsc-bg)] text-[var(--vsc-fg-muted)]">
       <FileQuestion className="h-10 w-10" />
       <p className="text-sm">
-        <span className="text-zinc-300">{name}</span> can&apos;t be opened in the
-        editor.
+        <span className="text-[var(--vsc-fg)]">{name}</span> can&apos;t be opened
+        in the editor.
       </p>
       <button
         onClick={async () => {
           try {
             const url = await getFileDownload(serverId, path)
             window.open(url, '_blank')
-          } catch {
-            toast.error('Failed to get download link')
+          } catch (e) {
+            toast.error(httpErrorToHuman(e))
           }
         }}
-        className="flex items-center gap-2 rounded-sm bg-[#0e639c] px-3 py-1.5 text-sm text-white hover:bg-[#1177bb]"
+        className="flex items-center gap-2 rounded-sm bg-[var(--vsc-accent)] px-3 py-1.5 text-sm text-[var(--vsc-accent-fg)] hover:opacity-90"
       >
         <Download className="h-4 w-4" />
         Download
