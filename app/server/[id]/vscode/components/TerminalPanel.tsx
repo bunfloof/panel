@@ -54,7 +54,11 @@ export default function TerminalBody({ serverId }: Props) {
 
   const html = useMemo(
     () =>
-      consoleLines.map((line) => Anser.ansiToHtml(line, { use_classes: false })),
+      // Escape HTML first so chat like `<username>` isn't parsed as a tag and
+      // dropped (ANSI escape codes contain no <>&, so this is safe to do first).
+      consoleLines.map((line) =>
+        Anser.ansiToHtml(Anser.escapeForHtml(line), { use_classes: false })
+      ),
     [consoleLines]
   )
 

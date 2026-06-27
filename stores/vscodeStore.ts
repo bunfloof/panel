@@ -276,7 +276,10 @@ interface VscodeState {
     fromGroupId: string,
     direction: Orientation,
     side: SplitSide,
-    copy: boolean
+    copy: boolean,
+    /** Group the new split lands beside (defaults to `fromGroupId`). Used when
+     *  dragging a tab onto a *different* group to split that group. */
+    besideGroupId?: string
   ) => void
   splitActiveEditor: (direction: Orientation) => void
   setBranchSizes: (branchId: string, sizes: number[]) => void
@@ -754,7 +757,7 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
     persistState(get())
   },
 
-  splitTab: (path, fromGroupId, direction, side, copy) => {
+  splitTab: (path, fromGroupId, direction, side, copy, besideGroupId) => {
     set((s) => {
       const from = s.groups.find((g) => g.id === fromGroupId)
       if (!from) return s
@@ -762,12 +765,17 @@ export const useVscodeStore = create<VscodeState>((set, get) => ({
       if (srcIdx === -1) return s
       const tab = from.tabs[srcIdx]
 
+      const beside =
+        besideGroupId && s.groups.some((g) => g.id === besideGroupId)
+          ? besideGroupId
+          : fromGroupId
+
       const id = nextGroupId()
       let groups = [
         ...s.groups,
         { id, tabs: [{ ...tab }], activePath: path },
       ]
-      let layout = insertBeside(s.layout, fromGroupId, id, direction, side)
+      let layout = insertBeside(s.layout, beside, id, direction, side)
 
       if (!copy) {
         const srcTabs = from.tabs.filter((_, i) => i !== srcIdx)

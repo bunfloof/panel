@@ -195,7 +195,16 @@ export default function EditorTabs({ groupId }: { groupId: string }) {
           if (to !== from) moveTab(groupId, from, to)
         } else if (target && path) {
           if (target.kind === 'split' && target.side) {
-            splitTab(path, groupId, target.direction ?? 'row', target.side, false)
+            // Split the group we dropped on (target.groupId), moving this tab
+            // out of its source group (groupId).
+            splitTab(
+              path,
+              groupId,
+              target.direction ?? 'row',
+              target.side,
+              false,
+              target.groupId
+            )
           } else if (target.kind === 'group' && target.groupId !== groupId) {
             moveTabToGroup(path, groupId, target.groupId, target.insertIndex)
           }

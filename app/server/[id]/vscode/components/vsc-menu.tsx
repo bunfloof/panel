@@ -19,8 +19,9 @@ export function VscMenuContent({
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.Content
         className={cn(
-          // z above the fullscreen layer (z-60) so right-click menus show in fullscreen.
-          'z-[110] min-w-[9rem] overflow-hidden rounded-[5px] border p-1 shadow-[0_2px_8px_rgba(0,0,0,0.36)]',
+          // Matches the menu bar's dropdown styling; z above the fullscreen
+          // layer (z-60) so right-click menus show in fullscreen.
+          'z-[110] min-w-[13rem] overflow-hidden rounded-[5px] border p-1 shadow-[0_2px_12px_rgba(0,0,0,0.45)]',
           className
         )}
         // Don't yank focus back to the trigger row on close — a menu action may
@@ -49,7 +50,7 @@ export function VscMenuItem({
   return (
     <ContextMenuPrimitive.Item
       className={cn(
-        'relative flex h-[22px] cursor-pointer items-center rounded-[3px] px-2 text-[13px] outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-[var(--vsc-accent)] data-[highlighted]:text-white',
+        'relative flex h-[24px] cursor-pointer items-center rounded-[3px] px-2 text-[13px] outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[highlighted]:bg-[var(--vsc-accent)] data-[highlighted]:text-white',
         variant === 'destructive' &&
           'text-red-400 data-[highlighted]:bg-red-500/25 data-[highlighted]:text-red-200',
         className

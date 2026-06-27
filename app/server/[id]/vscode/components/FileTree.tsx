@@ -57,6 +57,14 @@ const sortEntries = (files: FileObject[]): FileObject[] =>
     return a.name.localeCompare(b.name)
   })
 
+// Archive types Pterodactyl can decompress — by mimetype (like its file
+// manager) plus an extension fallback for when the mimetype isn't recognised.
+const ARCHIVE_NAME_RE =
+  /\.(zip|rar|7z|tar|tgz|tbz2|tbz|txz|tzst|gz|bz2|xz|zst|br|lz4|sz)$/i
+const isArchiveFile = (file: FileObject) =>
+  (typeof file.isArchiveType === 'function' && file.isArchiveType()) ||
+  ARCHIVE_NAME_RE.test(file.name)
+
 interface CreatingState {
   dir: string
   type: 'file' | 'folder'
@@ -258,6 +266,25 @@ function FileNode({ file, path, depth }: { file: FileObject; path: string; depth
         >
           Download
         </VscMenuItem>
+        {isArchiveFile(file) && (
+          <VscMenuItem
+            onClick={async () => {
+              const id = vscInfo(`Unarchiving ${file.name}…`, {
+                duration: Infinity,
+              })
+              try {
+                await decompressFiles(ctx.serverId, parentDir, file.name)
+                toast.dismiss(id)
+                ctx.refreshDir(parentDir)
+              } catch (e) {
+                toast.dismiss(id)
+                vscError(httpErr(e))
+              }
+            }}
+          >
+            Unarchive
+          </VscMenuItem>
+        )}
         <VscMenuItem onClick={() => navigator.clipboard.writeText(path)}>
           Copy Path
         </VscMenuItem>
@@ -432,7 +459,7 @@ function DirChildren({
           className="py-0.5 text-[11px] text-amber-500/80"
           style={{ paddingLeft: ROW_BASE_PADDING + depth * INDENT + 16 }}
         >
-          250+ entries — use SFTP for the rest
+          250+ entries - use SFTP for the rest
         </div>
       )}
       {sorted.map((child) => {

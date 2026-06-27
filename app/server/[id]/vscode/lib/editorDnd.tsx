@@ -22,85 +22,95 @@ export interface EditorDropTarget {
 // Outer fraction of an editor group that triggers a split rather than an add.
 const SPLIT_EDGE = 0.25
 
+const contains = (r: DOMRect, x: number, y: number) =>
+  x >= r.left && x < r.right && y >= r.top && y < r.bottom
+
 export function detectEditorDropTarget(
   x: number,
   y: number
 ): EditorDropTarget | null {
-  const el = document.elementFromPoint(x, y) as HTMLElement | null
-  if (!el) return null
+  // Resolve the target group *geometrically* by which cell's rect contains the
+  // cursor. The cells tile the editor area without overlap, so exactly one
+  // matches. We can't trust elementFromPoint/closest here because Monaco renders
+  // fixed/overflow widgets that belong to another group's DOM subtree and can
+  // sit over a different column — which would split the wrong group.
+  const cells = Array.from(
+    document.querySelectorAll('[data-editor-group]')
+  ) as HTMLElement[]
+  let groupEl: HTMLElement | null = null
+  for (const cell of cells) {
+    if (contains(cell.getBoundingClientRect(), x, y)) {
+      groupEl = cell
+      break
+    }
+  }
+  if (!groupEl) return null
 
-  // Over a tab strip → add to that group, remembering the insertion index.
-  const strip = el.closest('[data-tab-strip]') as HTMLElement | null
-  if (strip) {
-    const groupId = strip.getAttribute('data-tab-strip') || ''
-    const groupEl = strip.closest('[data-editor-group]') as HTMLElement | null
-    const box = (groupEl ?? strip).getBoundingClientRect()
-    const tabEl = el.closest('[data-tab-index]') as HTMLElement | null
+  const groupId = groupEl.getAttribute('data-editor-group') || ''
+  const box = groupEl.getBoundingClientRect()
+  const full = { left: box.left, top: box.top, width: box.width, height: box.height }
+
+  // Over this group's tab strip → add to it, remembering the insertion index.
+  const strip = groupEl.querySelector('[data-tab-strip]') as HTMLElement | null
+  if (strip && contains(strip.getBoundingClientRect(), x, y)) {
     let insertIndex: number | undefined
-    if (tabEl) {
-      const i = Number(tabEl.getAttribute('data-tab-index'))
-      const r = tabEl.getBoundingClientRect()
-      insertIndex = x < r.left + r.width / 2 ? i : i + 1
+    const tabEls = Array.from(
+      strip.querySelectorAll('[data-tab-index]')
+    ) as HTMLElement[]
+    for (const t of tabEls) {
+      const r = t.getBoundingClientRect()
+      if (x >= r.left && x < r.right) {
+        const i = Number(t.getAttribute('data-tab-index'))
+        insertIndex = x < r.left + r.width / 2 ? i : i + 1
+        break
+      }
     }
-    return {
-      groupId,
-      kind: 'group',
-      insertIndex,
-      rect: { left: box.left, top: box.top, width: box.width, height: box.height },
-    }
+    return { groupId, kind: 'group', insertIndex, rect: full }
   }
 
   // Over the editor body → split toward whichever edge is nearest, or add to
   // the group when near the center. Any edge is allowed, so splits nest 2D.
-  const groupEl = el.closest('[data-editor-group]') as HTMLElement | null
-  if (groupEl) {
-    const groupId = groupEl.getAttribute('data-editor-group') || ''
-    const box = groupEl.getBoundingClientRect()
-    const full = { left: box.left, top: box.top, width: box.width, height: box.height }
-    const fx = (x - box.left) / box.width
-    const fy = (y - box.top) / box.height
-    const left = fx
-    const right = 1 - fx
-    const top = fy
-    const bottom = 1 - fy
-    const min = Math.min(left, right, top, bottom)
-    if (min < SPLIT_EDGE) {
-      if (min === left)
-        return {
-          groupId,
-          kind: 'split',
-          direction: 'row',
-          side: 'before',
-          rect: { ...full, width: box.width / 2 },
-        }
-      if (min === right)
-        return {
-          groupId,
-          kind: 'split',
-          direction: 'row',
-          side: 'after',
-          rect: { ...full, left: box.left + box.width / 2, width: box.width / 2 },
-        }
-      if (min === top)
-        return {
-          groupId,
-          kind: 'split',
-          direction: 'column',
-          side: 'before',
-          rect: { ...full, height: box.height / 2 },
-        }
+  const fx = (x - box.left) / box.width
+  const fy = (y - box.top) / box.height
+  const left = fx
+  const right = 1 - fx
+  const top = fy
+  const bottom = 1 - fy
+  const min = Math.min(left, right, top, bottom)
+  if (min < SPLIT_EDGE) {
+    if (min === left)
+      return {
+        groupId,
+        kind: 'split',
+        direction: 'row',
+        side: 'before',
+        rect: { ...full, width: box.width / 2 },
+      }
+    if (min === right)
+      return {
+        groupId,
+        kind: 'split',
+        direction: 'row',
+        side: 'after',
+        rect: { ...full, left: box.left + box.width / 2, width: box.width / 2 },
+      }
+    if (min === top)
       return {
         groupId,
         kind: 'split',
         direction: 'column',
-        side: 'after',
-        rect: { ...full, top: box.top + box.height / 2, height: box.height / 2 },
+        side: 'before',
+        rect: { ...full, height: box.height / 2 },
       }
+    return {
+      groupId,
+      kind: 'split',
+      direction: 'column',
+      side: 'after',
+      rect: { ...full, top: box.top + box.height / 2, height: box.height / 2 },
     }
-    return { groupId, kind: 'group', rect: full }
   }
-
-  return null
+  return { groupId, kind: 'group', rect: full }
 }
 
 export function EditorDropOverlay({ target }: { target: EditorDropTarget }) {
