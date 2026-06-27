@@ -43,6 +43,10 @@ interface ManagedModel {
 
 const registry = new Map<string, ManagedModel>()
 const autosaveTimers = new Map<string, ReturnType<typeof setTimeout>>()
+// Paths with a save in flight — the periodic sync must not reload these, since
+// their baseline mtime is briefly stale (a reload would jump the cursor to the
+// top and wipe the undo stack, or discard edits typed during the save).
+const savingPaths = new Set<string>()
 
 const AUTOSAVE_DELAY = 700
 const SAVED_FLASH_MS = 1500
@@ -75,6 +79,9 @@ async function reconcileAgainstEntries(
   path: string,
   entries: FileObject[]
 ): Promise<'ok' | 'closed' | 'reloaded'> {
+  // A save in flight is about to (re)set this file's baseline; don't race it.
+  if (savingPaths.has(path)) return 'ok'
+
   const fo = entries.find((f) => f.name === basenamePath(path) && f.isFile)
   if (!fo) {
     // Deleted on the server — drop it from every group; the model is disposed
@@ -94,9 +101,21 @@ async function reconcileAgainstEntries(
     } catch {
       return 'ok'
     }
-    // Set the baseline first so the model's change listener sees a clean state.
-    entry.baseline = content
     entry.baselineMtime = serverMtime
+    // The server still holds exactly what we last saved → nothing external
+    // changed (the newer mtime is just our own write). Leave the editor and any
+    // edits typed since the save completely untouched; only adopt the mtime.
+    if (content === entry.baseline) return 'ok'
+    // The server matches the editor exactly (e.g. our own save reflected back) →
+    // resync the baseline without setValue, which would reset cursor + undo.
+    if (content === entry.model.getValue()) {
+      entry.baseline = content
+      useVscodeStore.getState().setCachedContent(path, content)
+      useVscodeStore.getState().setDirty(path, false)
+      return 'ok'
+    }
+    // Genuine external change → reset to the server copy (server has authority).
+    entry.baseline = content
     entry.model.setValue(content)
     useVscodeStore.getState().setCachedContent(path, content)
     useVscodeStore.getState().setDirty(path, false)
@@ -220,6 +239,9 @@ export async function saveModel(path: string): Promise<void> {
     return
   }
 
+  // Block the periodic sync from reloading this path until its baseline mtime
+  // has been refreshed below (otherwise our own write looks like a newer copy).
+  savingPaths.add(path)
   try {
     await saveFileContents(serverId, path, value)
     entry.baseline = value
@@ -240,6 +262,8 @@ export async function saveModel(path: string): Promise<void> {
   } catch (e) {
     useVscodeStore.getState().setSaveState('idle')
     vscError(httpErrorToHuman(e))
+  } finally {
+    savingPaths.delete(path)
   }
 }
 
