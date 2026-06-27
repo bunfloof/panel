@@ -221,6 +221,10 @@ export default function EditorGrid({ serverId }: { serverId: string }) {
       {/* Draggable split sashes overlaid on the branch boundaries. */}
       {sashes.map((s) => {
         const isRow = s.direction === 'row'
+        const activeSash =
+          resizing &&
+          drag.current?.branchId === s.branchId &&
+          drag.current?.index === s.index
         return (
           <div
             key={s.key}
@@ -249,19 +253,28 @@ export default function EditorGrid({ serverId }: { serverId: string }) {
                   }
             }
           >
-            {/* 1px separator line that lights up on hover/drag. */}
+            {/* Base 1px separator line. */}
             <div
-              className={`absolute bg-[var(--vsc-border)] group-hover:bg-[var(--vsc-accent)] ${
+              className={`absolute bg-[var(--vsc-border)] ${
                 isRow
                   ? 'inset-y-0 left-1/2 w-px -translate-x-1/2'
                   : 'inset-x-0 top-1/2 h-px -translate-y-1/2'
               }`}
-              style={
-                resizing && drag.current?.branchId === s.branchId &&
-                drag.current?.index === s.index
-                  ? { backgroundColor: 'var(--vsc-accent)' }
-                  : undefined
-              }
+            />
+            {/* 3px accent highlight — appears after a hover delay (instant on
+                hover-out and while actively dragging), matching the sidebar /
+                terminal resizers. */}
+            <div
+              className={`absolute transition-colors ${
+                activeSash
+                  ? 'bg-[var(--vsc-accent)]'
+                  : 'group-hover:bg-[var(--vsc-accent)] group-hover:delay-300'
+              } ${
+                isRow
+                  ? 'inset-y-0 left-1/2 w-[3px] -translate-x-1/2'
+                  : 'inset-x-0 top-1/2 h-[3px] -translate-y-1/2'
+              }`}
+              style={activeSash ? { transitionDelay: '0ms' } : undefined}
             />
           </div>
         )

@@ -56,7 +56,7 @@ export default function BottomPanel({ serverId, onClose }: Props) {
   return (
     <div className="flex h-full flex-col bg-[var(--vsc-bg)]">
       {/* Header: tabs (left) + actions (right) — seamless with the body bg */}
-      <div className="flex h-[28px] shrink-0 items-center justify-between bg-[var(--vsc-bg)] px-2">
+      <div className="flex h-[32px] shrink-0 items-center justify-between bg-[var(--vsc-bg)] px-2">
         <div className="flex h-full items-center gap-3 pl-1">
           <PanelTab label="Terminal" active={tab === 'terminal'} onClick={() => setTab('terminal')} />
           <PanelTab label="Ports" active={tab === 'ports'} onClick={() => setTab('ports')} />

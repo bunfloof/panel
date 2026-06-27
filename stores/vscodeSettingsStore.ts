@@ -17,7 +17,7 @@ export interface VscodeSettings {
 }
 
 const DEFAULTS: VscodeSettings = {
-  theme: 'github-dark',
+  theme: 'vs-dark',
   wordWrap: 'off',
   fontSize: 14,
   tabSize: 2,
@@ -26,7 +26,7 @@ const DEFAULTS: VscodeSettings = {
   renderWhitespace: 'selection',
   activityBar: true,
   explorerOpen: true,
-  terminalFontSize: 12,
+  terminalFontSize: 13,
   confirmMove: true,
 }
 
